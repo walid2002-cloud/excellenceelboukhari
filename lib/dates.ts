@@ -1,0 +1,74 @@
+export function todayInCasablanca(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Casablanca",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function currentMonth(now = new Date()): string {
+  return `${todayInCasablanca(now).slice(0, 7)}-01`;
+}
+
+export function parseMonth(value: string | undefined, now = new Date()): string {
+  if (value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return `${value}-01`;
+  if (value && /^\d{4}-(0[1-9]|1[0-2])-01$/.test(value)) return value;
+  return currentMonth(now);
+}
+
+export function monthInputValue(month: string): string {
+  return month.slice(0, 7);
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [year, monthIndex] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, monthIndex - 1 + delta, 1));
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}-01`;
+}
+
+export function monthEnd(month: string): string {
+  const next = shiftMonth(month, 1);
+  const [year, monthIndex, day] = next.split("-").map(Number);
+  const date = new Date(Date.UTC(year, monthIndex - 1, day - 1));
+  return date.toISOString().slice(0, 10);
+}
+
+export function formatMonth(month: string): string {
+  const [year, monthIndex] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, monthIndex - 1, 1)));
+}
+
+export function formatDay(iso: string): string {
+  const [year, monthIndex, day] = iso.slice(0, 10).split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, monthIndex - 1, day)));
+}
+
+export function formatTime(value: string): string {
+  return value.slice(0, 5);
+}
+
+export const WEEKDAYS = [
+  { value: 1, label: "Lundi" },
+  { value: 2, label: "Mardi" },
+  { value: 3, label: "Mercredi" },
+  { value: 4, label: "Jeudi" },
+  { value: 5, label: "Vendredi" },
+  { value: 6, label: "Samedi" },
+  { value: 7, label: "Dimanche" },
+] as const;
+
+export function weekdayLabel(value: number): string {
+  return WEEKDAYS.find((day) => day.value === value)?.label ?? "";
+}

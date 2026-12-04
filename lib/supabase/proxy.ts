@@ -1,0 +1,103 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { publicEnv } from "@/lib/supabase/env";
+import type { Role } from "@/lib/roles";
+
+const OPEN = ["/login", "/setup"];
+
+function copySession(from: NextResponse, to: NextResponse) {
+  from.cookies.getAll().forEach((cookie) => {
+    to.cookies.set(cookie);
+  });
+  for (const header of ["cache-control", "expires", "pragma"]) {
+    const value = from.headers.get(header);
+    if (value) to.headers.set(header, value);
+  }
+  return to;
+}
+
+function allowed(role: Role, pathname: string): boolean {
+  if (pathname.startsWith("/equipe") || pathname.startsWith("/parametres")) return role === "admin";
+  if (pathname.startsWith("/professeurs") || pathname.startsWith("/bilans")) {
+    return role === "admin" || role === "associate";
+  }
+  if (
+    pathname.startsWith("/eleves") ||
+    pathname.startsWith("/groupes") ||
+    pathname.startsWith("/paiements")
+  ) {
+    return role === "admin" || role === "secretary";
+  }
+  return true;
+}
+
+export async function updateSession(request: NextRequest) {
+  const env = publicEnv();
+  if (!env) {
+    if (OPEN.some((path) => request.nextUrl.pathname.startsWith(path))) {
+      return NextResponse.next({ request });
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
+  const supabase = createServerClient(env.url, env.key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => {
+          supabaseResponse.cookies.set(name, value, options);
+        });
+        Object.entries(headers ?? {}).forEach(([key, value]) => {
+          supabaseResponse.headers.set(key, value);
+        });
+      },
+    },
+  });
+
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  const pathname = request.nextUrl.pathname;
+  const isOpen = OPEN.some((path) => pathname.startsWith(path));
+
+  if (!userId && !isOpen && !pathname.startsWith("/api")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return copySession(supabaseResponse, NextResponse.redirect(url));
+  }
+
+  if (userId && !pathname.startsWith("/api")) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, active")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!profile?.active) {
+      if (!isOpen) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        url.searchParams.set("erreur", "acces");
+        return copySession(supabaseResponse, NextResponse.redirect(url));
+      }
+    } else if (isOpen) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return copySession(supabaseResponse, NextResponse.redirect(url));
+    } else if (!allowed(profile.role as Role, pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return copySession(supabaseResponse, NextResponse.redirect(url));
+    }
+  }
+
+  return supabaseResponse;
+}
