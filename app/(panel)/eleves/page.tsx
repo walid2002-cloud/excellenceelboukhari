@@ -1,61 +1,77 @@
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
-import { getLevels, listStudents } from "@/lib/data";
-import { formatDh } from "@/lib/format";
-import { Avatar, LevelBadge } from "@/components/ui";
+import { getLevels, getLevelsMonthMoney } from "@/lib/data";
+import { currentMonth, formatMonth, monthInputValue } from "@/lib/dates";
+import { formatDh, levelLabel } from "@/lib/format";
+import { LevelBadge } from "@/components/ui";
 
-export default async function StudentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; niveau?: string; statut?: string }>;
-}) {
+export default async function StudentsPage() {
   const { supabase } = await requireRoles(["admin", "secretary"]);
-  const filters = await searchParams;
-  const [students, levels] = await Promise.all([
-    listStudents(supabase, { q: filters.q, level: filters.niveau, status: filters.statut }),
+  const mois = monthInputValue(currentMonth());
+  const month = currentMonth();
+  const [levels, money] = await Promise.all([
     getLevels(supabase),
+    getLevelsMonthMoney(supabase, month),
   ]);
+  const totalStudents = [...money.values()].reduce((sum, item) => sum + item.students, 0);
+  const totalCollected = [...money.values()].reduce((sum, item) => sum + item.collected, 0);
+
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Élèves</p>
-          <h1>{students.length} fiche{students.length > 1 ? "s" : ""}</h1>
+          <h1>Groupes</h1>
+          <p className="lead" style={{ fontSize: 16 }}>
+            <strong style={{ color: "#524efd" }}>{totalStudents}</strong> élèves
+            {" · "}
+            encaissé {formatMonth(month)} :{" "}
+            <strong style={{ color: "#524efd" }}>{formatDh(totalCollected)}</strong>
+          </p>
         </div>
-        <Link className="btn-blue" href="/eleves/nouveau">Inscrire un élève</Link>
+        <div className="row">
+          <Link className="btn-blue" href="/eleves/nouveau">Inscrire un élève</Link>
+        </div>
       </div>
-      <form className="filters" method="get">
-        <label className="field">Niveau
-          <select name="niveau" defaultValue={filters.niveau ?? ""}>
-            <option value="">Tous</option>
-            {levels.map((level) => <option key={level.id} value={level.id}>{level.code}</option>)}
-          </select>
-        </label>
-        <label className="field">Recherche<input name="q" defaultValue={filters.q ?? ""} placeholder="Nom ou téléphone" /></label>
-        <label className="field">Statut
-          <select name="statut" defaultValue={filters.statut ?? "active"}>
-            <option value="active">Actifs</option>
-            <option value="archived">Archivés</option>
-          </select>
-        </label>
-        <button className="btn-blue" type="submit">Filtrer</button>
-      </form>
-      <div className="list">
-        {students.map((student) => (
-          <Link key={student.id} href={`/eleves/${student.id}`} className="person">
-            <Avatar id={student.id} first={student.firstName} last={student.lastName} hasPhoto={student.hasPhoto} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p><strong>{student.lastName} {student.firstName}</strong></p>
-              <p className="muted">{student.formula}</p>
-            </div>
-            <div style={{ textAlign: "right" }}>
-              <LevelBadge code={student.level.code} color={student.level.color} />
-              <p className="money">{formatDh(student.monthly)}</p>
-            </div>
-          </Link>
-        ))}
-        {students.length === 0 ? <p className="muted">Aucun élève pour ce filtre.</p> : null}
-      </div>
+
+      {levels.length === 0 ? (
+        <p className="muted">Aucun groupe pour l’instant.</p>
+      ) : (
+        <div className="class-list">
+          {levels.map((level) => {
+            const stats = money.get(level.id) ?? { students: 0, collected: 0, remaining: 0, due: 0 };
+            return (
+              <div key={level.id} className="class-row">
+                <Link
+                  href={`/eleves/niveaux/${level.id}`}
+                  className="class-row-main"
+                  style={{ flex: 1, textDecoration: "none", color: "inherit" }}
+                >
+                  <LevelBadge code={level.code} color={level.color} />
+                  <div>
+                    <strong>{levelLabel(level.code)}</strong>
+                    <p className="muted">{level.name}</p>
+                  </div>
+                </Link>
+                <div className="class-row-count">
+                  <span className="stat-value" style={{ fontSize: 22 }}>{stats.students}</span>
+                  <span className="muted">élèves</span>
+                  <strong style={{ marginTop: 8, color: "#1b1764", fontSize: 15 }}>
+                    {formatDh(stats.collected)}
+                  </strong>
+                  <span className="muted">encaissé</span>
+                  {stats.remaining > 0 ? (
+                    <span className="muted" style={{ marginTop: 4 }}>Reste {formatDh(stats.remaining)}</span>
+                  ) : null}
+                  <div className="row" style={{ marginTop: 10, gap: 8 }}>
+                    <Link className="btn-blue" href={`/eleves/niveaux/${level.id}`}>Ouvrir</Link>
+                    <a className="btn-quiet" href={`/api/reports/groupe?niveau=${level.id}&mois=${mois}`}>PDF</a>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

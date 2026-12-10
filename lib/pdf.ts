@@ -1,7 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, rgb, type PDFFont, type PDFPage, type PDFImage } from "pdf-lib";
+import {
+  PDFDocument,
+  rgb,
+  pushGraphicsState,
+  popGraphicsState,
+  rectangle,
+  clip,
+  endPath,
+  type PDFFont,
+  type PDFPage,
+  type PDFImage,
+} from "pdf-lib";
 import { formatMonth, formatDay } from "@/lib/dates";
 import { formatDh, methodLabel, statusLabel } from "@/lib/format";
 import type { InstallmentStatus } from "@/lib/domain/billing";
@@ -46,6 +57,57 @@ function glyphSafe(font: PDFFont, value: string) {
     }
   }
   return out;
+}
+
+/** Tronque le texte pour qu'il tienne dans la largeur de colonne. */
+function fitText(font: PDFFont, value: string, size: number, maxWidth: number) {
+  const safe = glyphSafe(font, value);
+  if (!safe) return "";
+  if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
+  let out = safe;
+  while (out.length > 1 && font.widthOfTextAtSize(`${out}…`, size) > maxWidth) {
+    out = out.slice(0, -1).trimEnd();
+  }
+  return out.length ? `${out}…` : "…";
+}
+
+/** Découpe sur largeur (et respect des \\n explicites). */
+function wrapText(font: PDFFont, value: string, size: number, maxWidth: number, maxLines = 2) {
+  const safe = glyphSafe(font, value);
+  if (!safe) return [""];
+
+  const paragraphs = safe.split(/\n/).map((part) => part.trim()).filter(Boolean);
+  const lines: string[] = [];
+
+  for (const paragraph of paragraphs.length ? paragraphs : [""]) {
+    if (font.widthOfTextAtSize(paragraph, size) <= maxWidth) {
+      lines.push(paragraph);
+      if (lines.length >= maxLines) return lines.slice(0, maxLines);
+      continue;
+    }
+
+    const words = paragraph.split(/\s+/).filter(Boolean);
+    let current = "";
+    for (let i = 0; i < words.length; i += 1) {
+      const word = words[i];
+      const next = current ? `${current} ${word}` : word;
+      if (font.widthOfTextAtSize(next, size) <= maxWidth) {
+        current = next;
+        continue;
+      }
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines - 1) {
+        const rest = [current, ...words.slice(i + 1)].join(" ");
+        lines.push(fitText(font, rest, size, maxWidth));
+        return lines.slice(0, maxLines);
+      }
+    }
+    if (current) lines.push(fitText(font, current, size, maxWidth));
+    if (lines.length >= maxLines) return lines.slice(0, maxLines);
+  }
+
+  return lines.length ? lines.slice(0, maxLines) : [fitText(font, safe.replace(/\n/g, " "), size, maxWidth)];
 }
 
 function drawHeader(
@@ -101,32 +163,70 @@ function drawTable(
   columns: Column[],
   rows: string[][],
 ) {
+  const tableX = 32;
+  const tableWidth = 531;
+  const contentX = 40;
+  const cellPad = 8;
+  const fontSize = 8.5;
+  const lineGap = 10;
+
   const drawHead = (page: PDFPage, y: number) => {
-    page.drawRectangle({ x: 32, y: y - 6, width: 531, height: 22, color: LAVENDER });
-    let x = 40;
+    page.drawRectangle({ x: tableX, y: y - 6, width: tableWidth, height: 22, color: LAVENDER });
+    let x = contentX;
     columns.forEach((column) => {
-      page.drawText(glyphSafe(assets.medium, column.title), { x, y, size: 8, font: assets.medium, color: NIGHT });
+      const title = fitText(assets.medium, column.title, 8, column.width - cellPad);
+      page.drawText(title, { x, y, size: 8, font: assets.medium, color: NIGHT });
       x += column.width;
     });
     return y - 20;
   };
+
   state.cursor = drawHead(state.page, state.cursor);
   rows.forEach((row) => {
-    if (state.cursor < 64) {
+    const wrapped = row.map((cell, index) => {
+      const column = columns[index];
+      const maxWidth = Math.max(20, column.width - cellPad);
+      const allowWrap = column.title === "Formule" || column.title === "Élève" || column.title === "Professeur";
+      return allowWrap
+        ? wrapText(assets.regular, cell, fontSize, maxWidth, 3)
+        : [fitText(assets.regular, cell, fontSize, maxWidth)];
+    });
+    const linesUsed = Math.max(1, ...wrapped.map((lines) => lines.length));
+    const rowHeight = 6 + linesUsed * lineGap;
+
+    if (state.cursor - rowHeight < 64) {
       const next = newPage(pdf, assets.logo, assets.semibold, assets.regular, meta.title, meta.period, meta.whatsapp);
       state.page = next.page;
       state.cursor = drawHead(next.page, next.cursor);
     }
-    let x = 40;
-    row.forEach((cell, index) => {
+
+    let x = contentX;
+    const topY = state.cursor;
+    const bottomY = topY - rowHeight + 4;
+    wrapped.forEach((lines, index) => {
       const column = columns[index];
-      const text = glyphSafe(assets.regular, cell.length > 42 ? `${cell.slice(0, 40)}…` : cell);
-      const width = assets.regular.widthOfTextAtSize(text, 9);
-      const drawX = column.align === "right" ? x + column.width - width - 12 : x;
-      state.page.drawText(text, { x: drawX, y: state.cursor, size: 9, font: assets.regular, color: NIGHT });
+      // Clip strict : le texte ne peut jamais déborder sur la colonne suivante.
+      state.page.pushOperators(
+        pushGraphicsState(),
+        rectangle(x - 1, bottomY, column.width - 2, rowHeight + 2),
+        clip(),
+        endPath(),
+      );
+      lines.forEach((line, lineIndex) => {
+        const width = assets.regular.widthOfTextAtSize(line, fontSize);
+        const drawX = column.align === "right" ? x + column.width - width - cellPad : x;
+        state.page.drawText(line, {
+          x: drawX,
+          y: topY - lineIndex * lineGap,
+          size: fontSize,
+          font: assets.regular,
+          color: NIGHT,
+        });
+      });
+      state.page.pushOperators(popGraphicsState());
       x += column.width;
     });
-    state.cursor -= 16;
+    state.cursor -= rowHeight;
   });
   return state.cursor;
 }
@@ -134,7 +234,9 @@ function drawTable(
 function drawTotal(page: PDFPage, y: number, semibold: PDFFont, label: string, value: string) {
   page.drawRectangle({ x: 32, y: y - 10, width: 531, height: 28, color: LAVENDER });
   page.drawText(glyphSafe(semibold, label), { x: 40, y: y, size: 10, font: semibold, color: NIGHT });
-  page.drawText(glyphSafe(semibold, value), { x: 380, y: y, size: 12, font: semibold, color: BLUE });
+  const safe = glyphSafe(semibold, value);
+  const valueWidth = semibold.widthOfTextAtSize(safe, 12);
+  page.drawText(safe, { x: 547 - valueWidth, y: y, size: 12, font: semibold, color: BLUE });
 }
 
 export async function receiptPdf(input: {
@@ -191,24 +293,260 @@ export async function receiptPdf(input: {
   return pdf.save();
 }
 
+export type StudentRosterPdfRow = {
+  name: string;
+  phone?: string | null;
+  subjects: string;
+  paid: string;
+  status?: string;
+  photo?: { bytes: Uint8Array; kind: "png" | "jpg" } | null;
+};
+
 export async function tablePdf(input: {
   title: string;
   period: string;
   whatsapp: string;
   columns: Column[];
-  rows: string[][];
+  rows?: string[][];
+  sections?: { heading: string; rows: string[][] }[];
   totalLabel: string;
   totalValue: string;
 }) {
   const { pdf, regular, medium, semibold, logo } = await document();
   const first = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
   const state = { page: first.page, cursor: first.cursor };
-  drawTable(pdf, state, { logo, semibold, medium, regular }, input, input.columns, input.rows);
+  const assets = { logo, semibold, medium, regular };
+  const meta = { title: input.title, period: input.period, whatsapp: input.whatsapp };
+
+  if (input.sections?.length) {
+    for (const section of input.sections) {
+      if (state.cursor < 100) {
+        const next = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
+        state.page = next.page;
+        state.cursor = next.cursor;
+      }
+      state.page.drawText(glyphSafe(semibold, section.heading), {
+        x: 40,
+        y: state.cursor,
+        size: 11,
+        font: semibold,
+        color: BLUE,
+      });
+      state.cursor -= 18;
+      if (section.rows.length === 0) {
+        state.page.drawText(glyphSafe(regular, "Aucun élève pour cette matière."), {
+          x: 40,
+          y: state.cursor,
+          size: 9,
+          font: regular,
+          color: MUTED,
+        });
+        state.cursor -= 22;
+        continue;
+      }
+      state.cursor = drawTable(pdf, state, assets, meta, input.columns, section.rows);
+      state.cursor -= 10;
+    }
+  } else {
+    drawTable(pdf, state, assets, meta, input.columns, input.rows ?? []);
+  }
+
   if (state.cursor < 80) {
     const next = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
     state.page = next.page;
     state.cursor = next.cursor;
   }
+  drawTotal(state.page, state.cursor - 8, semibold, input.totalLabel, input.totalValue);
+  return pdf.save();
+}
+
+/** PDF classe / professeur : photo, nom, matières, montant, statut. */
+export async function studentRosterPdf(input: {
+  title: string;
+  period: string;
+  whatsapp: string;
+  rows?: StudentRosterPdfRow[];
+  sections?: { heading: string; rows: StudentRosterPdfRow[] }[];
+  totalLabel: string;
+  totalValue: string;
+}) {
+  const { pdf, regular, medium, semibold, logo } = await document();
+  const first = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
+  const state = { page: first.page, cursor: first.cursor };
+  const photoSize = 34;
+  const col = {
+    photo: 36,
+    name: 84,
+    subjects: 230,
+    paid: 430,
+    status: 510,
+  } as const;
+  const nameWidth = col.subjects - col.name - 8;
+  const subjectsWidth = col.paid - col.subjects - 8;
+  const paidWidth = col.status - col.paid - 8;
+  const statusWidth = 52;
+  const lineGap = 10;
+  const fontSize = 8.5;
+
+  const ensureSpace = (needed: number) => {
+    if (state.cursor - needed >= 64) return;
+    const next = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
+    state.page = next.page;
+    state.cursor = next.cursor;
+  };
+
+  const drawPhotoFallback = (photoY: number, name: string) => {
+    state.page.drawRectangle({
+      x: col.photo,
+      y: photoY,
+      width: photoSize,
+      height: photoSize,
+      color: LAVENDER,
+    });
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    const initials = glyphSafe(
+      semibold,
+      `${parts[0]?.charAt(0) ?? "?"}${parts.length > 1 ? parts[parts.length - 1].charAt(0) : ""}`.toUpperCase(),
+    );
+    const iw = semibold.widthOfTextAtSize(initials, 11);
+    state.page.drawText(initials, {
+      x: col.photo + (photoSize - iw) / 2,
+      y: photoY + 12,
+      size: 11,
+      font: semibold,
+      color: BLUE,
+    });
+  };
+
+  const drawHead = () => {
+    const headH = 24;
+    const headSize = 8;
+    ensureSpace(headH + 8);
+    const barBottom = state.cursor - headH;
+    const textY = barBottom + (headH - headSize) / 2;
+    state.page.drawRectangle({ x: 32, y: barBottom, width: 531, height: headH, color: LAVENDER });
+    state.page.drawText("Élève", { x: col.name, y: textY, size: headSize, font: medium, color: NIGHT });
+    state.page.drawText("Matières", { x: col.subjects, y: textY, size: headSize, font: medium, color: NIGHT });
+    state.page.drawText("Encaissé", { x: col.paid, y: textY, size: headSize, font: medium, color: NIGHT });
+    state.page.drawText("Statut", { x: col.status, y: textY, size: headSize, font: medium, color: NIGHT });
+    state.cursor = barBottom - 8;
+  };
+
+  const drawRows = async (rows: StudentRosterPdfRow[]) => {
+    drawHead();
+    for (const row of rows) {
+      const subjectLines = wrapText(regular, row.subjects || "—", fontSize, subjectsWidth, 3);
+      const nameLines = wrapText(regular, row.name, fontSize, nameWidth, 2);
+      const phone = row.phone?.trim() ? fitText(regular, row.phone, 7.5, nameWidth) : "";
+      const textLines = Math.max(nameLines.length + (phone ? 1 : 0), subjectLines.length, 1);
+      const rowHeight = Math.max(photoSize + 10, 8 + textLines * lineGap);
+
+      ensureSpace(rowHeight + 4);
+      const topY = state.cursor;
+      const photoY = topY - photoSize + 4;
+
+      if (row.photo?.bytes?.length) {
+        try {
+          const image =
+            row.photo.kind === "png"
+              ? await pdf.embedPng(row.photo.bytes)
+              : await pdf.embedJpg(row.photo.bytes);
+          state.page.drawImage(image, { x: col.photo, y: photoY, width: photoSize, height: photoSize });
+        } catch {
+          drawPhotoFallback(photoY, row.name);
+        }
+      } else {
+        drawPhotoFallback(photoY, row.name);
+      }
+
+      nameLines.forEach((line, index) => {
+        state.page.drawText(line, {
+          x: col.name,
+          y: topY - index * lineGap,
+          size: fontSize,
+          font: regular,
+          color: NIGHT,
+        });
+      });
+      if (phone) {
+        state.page.drawText(phone, {
+          x: col.name,
+          y: topY - nameLines.length * lineGap,
+          size: 7.5,
+          font: regular,
+          color: MUTED,
+        });
+      }
+
+      subjectLines.forEach((line, index) => {
+        state.page.drawText(line, {
+          x: col.subjects,
+          y: topY - index * lineGap,
+          size: fontSize,
+          font: regular,
+          color: NIGHT,
+        });
+      });
+
+      const paid = fitText(regular, row.paid, fontSize, paidWidth);
+      const paidW = regular.widthOfTextAtSize(paid, fontSize);
+      state.page.drawText(paid, {
+        x: col.paid + paidWidth - paidW,
+        y: topY,
+        size: fontSize,
+        font: semibold,
+        color: NIGHT,
+      });
+
+      if (row.status) {
+        const status = fitText(regular, row.status, fontSize, statusWidth);
+        const statusColor =
+          row.status === "Payé" || row.status === "مدفوع" ? rgb(15 / 255, 122 / 255, 98 / 255)
+          : row.status === "En retard" || row.status === "متأخر" ? ROSE
+          : MUTED;
+        state.page.drawText(status, {
+          x: col.status,
+          y: topY,
+          size: fontSize,
+          font: medium,
+          color: statusColor,
+        });
+      }
+
+      state.cursor -= rowHeight;
+    }
+  };
+
+  if (input.sections?.length) {
+    for (const section of input.sections) {
+      ensureSpace(48);
+      state.page.drawText(glyphSafe(semibold, section.heading), {
+        x: 40,
+        y: state.cursor,
+        size: 12,
+        font: semibold,
+        color: BLUE,
+      });
+      state.cursor -= 18;
+      if (section.rows.length === 0) {
+        state.page.drawText(glyphSafe(regular, "Aucun élève pour cette matière."), {
+          x: 40,
+          y: state.cursor,
+          size: 9,
+          font: regular,
+          color: MUTED,
+        });
+        state.cursor -= 20;
+        continue;
+      }
+      await drawRows(section.rows);
+      state.cursor -= 10;
+    }
+  } else {
+    await drawRows(input.rows ?? []);
+  }
+
+  ensureSpace(36);
   drawTotal(state.page, state.cursor - 8, semibold, input.totalLabel, input.totalValue);
   return pdf.save();
 }

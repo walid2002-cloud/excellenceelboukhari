@@ -1,142 +1,357 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  assignGroupAction,
-  changeFormulaAction,
-  leaveGroupAction,
-  voidPaymentAction,
-} from "@/lib/actions";
+import { Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
-import { getPlans, getStudent, listGroups } from "@/lib/data";
-import { formatDay, formatMonth, weekdayLabel, formatTime } from "@/lib/dates";
+import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
+import { currentMonth, formatDay, formatMonth } from "@/lib/dates";
 import { formatDh, methodLabel } from "@/lib/format";
-import { StudentForm } from "@/components/student-form";
-import { Avatar, LevelBadge, StateForm, StatusBadge, Submit } from "@/components/ui";
+import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
+import { StudentAvatarUpload } from "@/components/student-avatar-upload";
+import { StudentEditForm } from "@/components/student-edit-form";
+import { StudentSubjectsCard } from "@/components/student-subjects-card";
+import type { LevelGroupOption } from "@/components/subject-change-modal";
 
-export default async function StudentPage({
+const GROUP_LABEL: Record<string, string> = {
+  "3AC": "3ème collège",
+  TCS: "Tronc commun",
+  "1BAC": "1er bac",
+  "2BAC": "2ème bac",
+};
+
+function phoneHref(phone: string): string {
+  const cleaned = phone.replace(/[^\d+]/g, "");
+  if (cleaned.startsWith("+")) return `tel:${cleaned}`;
+  if (cleaned.startsWith("0") && cleaned.length === 10) return `tel:+212${cleaned.slice(1)}`;
+  return `tel:${cleaned}`;
+}
+
+export default async function StudentFilePage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ photo?: string }>;
+  searchParams: Promise<{ modifier?: string }>;
 }) {
-  const { id } = await params;
-  const query = await searchParams;
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const student = await getStudent(supabase, id);
   if (!student) notFound();
-  const [plans, groups] = await Promise.all([getPlans(supabase), listGroups(supabase)]);
-  const levelGroups = groups.filter((group) => group.level.id === student.level.id && group.active);
+
+  const editing = query.modifier === "1";
+  const canEdit = profile.role === "admin" || profile.role === "secretary";
+  const canSeeMoney = profile.role === "admin" || profile.role === "secretary";
+  const currMonth = currentMonth();
+  const levelLabel = GROUP_LABEL[student.level.code] ?? student.level.name;
+
+  const [plans, levelGroupsRaw] = await Promise.all([
+    getPlans(supabase, student.level.id),
+    listLevelGroups(supabase, student.level.id),
+  ]);
+
+  const levelPlans: PricingPlan[] = plans
+    .filter((p) => p.active)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      price: p.price_dh,
+      subjects: p.subjects,
+    }));
+
+  const levelGroups: LevelGroupOption[] = levelGroupsRaw.map((g) => ({
+    id: g.id,
+    name: g.name,
+    subjectId: g.subject.id,
+    subjectName: g.subject.name,
+    teacherName: g.teacher?.full_name ?? "Professeur à désigner",
+  }));
+
+  const currentSubjectIds = [
+    ...new Set(student.formula.flatMap((f) => f.subjectDetails.map((s) => s.id))),
+  ];
+  const catalogTotal = student.formula.reduce((sum, f) => sum + f.planPrice, 0);
+  const monthlyDue = student.formula.reduce((sum, f) => sum + f.amount, 0);
+  const currentReductionDh = Math.max(0, catalogTotal - monthlyDue);
+
+  const resolvedPricing = resolveSubjectPricing({
+    levelPlans,
+    subjectIds: currentSubjectIds,
+    reductionDh: currentReductionDh,
+  });
+
+  const currentMonthSummary = student.monthTotals[currMonth] ?? {
+    due: monthlyDue,
+    paid: 0,
+    remaining: monthlyDue,
+    overpayment: 0,
+  };
+  const isMonthPaid = currentMonthSummary.remaining <= 0 && currentMonthSummary.due > 0;
+  const lastPayment = student.payments.find((payment) => !payment.voided) ?? null;
+
+  if (editing && canEdit) {
+    return (
+      <div className="sf-page">
+        <div className="sf-top-nav">
+          <Link className="sf-back-link" href={`/eleves/${student.id}`}>
+            ← Retour à la fiche
+          </Link>
+        </div>
+        <StudentEditForm
+          student={student}
+          levelLabel={levelLabel}
+          currentMonth={currMonth}
+          currentMonthSummary={currentMonthSummary}
+          lastPayment={lastPayment}
+          levelPlans={levelPlans}
+          levelGroups={levelGroups}
+          futureChanges={student.futureChanges}
+          canSeeMoney={canSeeMoney}
+        />
+      </div>
+    );
+  }
+
+  const historyMonths = Object.entries(student.monthTotals)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 8);
+
   return (
-    <>
-      {query.photo ? <p className="form-error">L'élève est inscrit, mais la photo n'a pas été enregistrée. Vous pouvez la ajouter ici.</p> : null}
-      <div className="person" style={{ marginBottom: 16 }}>
-        <Avatar id={student.id} first={student.firstName} last={student.lastName} hasPhoto={student.hasPhoto} size={72} />
-        <div style={{ flex: 1 }}>
-          <p className="kicker">Fiche élève</p>
-          <h1>{student.lastName} {student.firstName}</h1>
-          <p className="muted">{student.parentName ?? "Parent non renseigné"} · {student.parentPhone ?? "sans téléphone"}</p>
-        </div>
-        <LevelBadge code={student.level.code} color={student.level.color} />
+    <div className="sf-page">
+      <div className="sf-top-nav">
+        <Link className="sf-back-link" href={`/eleves/niveaux/${student.level.id}`}>
+          ← Retour au groupe
+        </Link>
       </div>
-      <div className="row" style={{ marginBottom: 16 }}>
-        <Link className="btn-rose" href={`/paiements?eleve=${student.id}`}>Encaisser</Link>
-        <span className="badge">{student.status === "active" ? "Actif" : "Archivé"}</span>
-        <span className="muted">Inscrit le {formatDay(student.enrolledOn)}</span>
-      </div>
-      <section className="card" style={{ marginBottom: 16 }}>
-        <h2>Formule en cours</h2>
-        {student.formula.length === 0 ? <p className="muted">Aucune formule active.</p> : student.formula.map((plan) => (
-          <p key={plan.id}><strong>{plan.name}</strong> · {formatDh(plan.amount)} / mois<br /><span className="muted">{plan.subjects.join(", ")}</span></p>
-        ))}
-        <StateForm action={changeFormulaAction} className="form-grid">
-          <input type="hidden" name="student_id" value={student.id} />
-          <input type="hidden" name="mode" value="next_month" />
-          <p className="muted">Le nouveau tarif commence le mois prochain. Les échéances déjà créées ne changent pas.</p>
-          {plans.filter((plan) => plan.level_id === student.level.id && plan.active).map((plan) => (
-            <label key={plan.id} className="choice">
-              <input type={plan.kind === "pack" ? "radio" : "checkbox"} name="plan_id" value={plan.id} />
-              <span><strong>{plan.name}</strong><span className="muted">{formatDh(plan.price_dh)}</span></span>
-            </label>
-          ))}
-          <Submit variant="btn-ghost">Appliquer le mois prochain</Submit>
-        </StateForm>
-        {profile.role === "admin" ? (
-          <StateForm action={changeFormulaAction} className="form-grid">
-            <input type="hidden" name="student_id" value={student.id} />
-            <input type="hidden" name="mode" value="correct_unpaid_current" />
-            {plans.filter((plan) => plan.level_id === student.level.id && plan.active).map((plan) => (
-              <label key={plan.id} className="choice">
-                <input type={plan.kind === "pack" ? "radio" : "checkbox"} name="plan_id" value={plan.id} />
-                <span>{plan.name}</span>
-              </label>
-            ))}
-            <Submit variant="btn-ghost">Corriger ce mois s'il n'est pas encaissé</Submit>
-          </StateForm>
-        ) : null}
-      </section>
-      <section className="card" style={{ marginBottom: 16 }}>
-        <h2>Cours</h2>
-        {student.courses.length === 0 ? <p className="muted">Pas encore de groupe.</p> : student.courses.map((course) => (
-          <div key={course.groupId} className="person">
-            <div style={{ flex: 1 }}>
-              <p><strong>{course.subject}</strong> · {course.name}</p>
-              <p className="muted">{weekdayLabel(course.weekday)} · {formatTime(course.start)}–{formatTime(course.end)} · {course.teacher}</p>
-            </div>
-            <StateForm action={leaveGroupAction}>
-              <input type="hidden" name="student_id" value={student.id} />
-              <input type="hidden" name="group_id" value={course.groupId} />
-              <Submit variant="btn-ghost">Retirer</Submit>
-            </StateForm>
+
+      {/* 1. Compact Identity Block (Photo + Nom / Prénom / Téléphone + Single Level + Modifier) */}
+      <section className="sf-card sf-header-card sf-identity-card">
+        <div className="sf-edit-header-row">
+          <div className="sf-edit-avatar-col">
+            <StudentAvatarUpload
+              studentId={student.id}
+              firstName={student.firstName}
+              lastName={student.lastName}
+              hasPhoto={student.hasPhoto}
+              photoPath={student.photoPath}
+              canEdit={canEdit}
+            />
           </div>
-        ))}
-        <StateForm action={assignGroupAction} className="row">
-          <input type="hidden" name="student_id" value={student.id} />
-          <label className="field" style={{ flex: 1 }}>Groupe
-            <select name="group_id" required>
-              {levelGroups.map((group) => (
-                <option key={group.id} value={group.id}>{group.subject.name} · {group.name} · {group.teacher?.full_name ?? "Sans prof"}</option>
-              ))}
-            </select>
-          </label>
-          <Submit>Affecter</Submit>
-        </StateForm>
-      </section>
-      <section className="card" style={{ marginBottom: 16 }}>
-        <h2>Échéances</h2>
-        <div className="list">
-          {student.balances.map((balance) => (
-            <div key={balance.id} className="person">
-              <div style={{ flex: 1 }}>
-                <p><strong>{formatMonth(balance.periodMonth)}</strong> · {balance.planName}</p>
-                <p className="muted">Dû {formatDh(balance.amountDue)} · Encaissé {formatDh(balance.paid)} · Reste {formatDh(balance.remaining)} · {formatDay(balance.dueDate)}</p>
+
+          <div className="sf-edit-fields-col">
+            <div className="sf-edit-title-row">
+              <h1 className="sf-name">
+                {student.lastName} {student.firstName}
+              </h1>
+              <span className="sf-level-pill">
+                <span
+                  className="sf-level-dot"
+                  style={{ background: student.level.color }}
+                  aria-hidden="true"
+                />
+                {levelLabel}
+              </span>
+            </div>
+
+            <dl className="sf-id-fields">
+              <div className="sf-id-field">
+                <dt>Nom</dt>
+                <dd>{student.lastName}</dd>
               </div>
-              <StatusBadge status={balance.status} />
-            </div>
-          ))}
-        </div>
-        <h2>Encaissements</h2>
-        {student.payments.map((payment) => (
-          <div key={payment.id} className="person">
-            <div style={{ flex: 1 }}>
-              <p><strong>{payment.receipt}</strong> · {formatDh(payment.amount)}</p>
-              <p className="muted">{formatDay(payment.paidOn)} · {methodLabel(payment.method)} · {payment.planName}{payment.voided ? " · annulé" : ""}</p>
-            </div>
-            <a className="btn-ghost" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
+              <div className="sf-id-field">
+                <dt>Prénom</dt>
+                <dd>{student.firstName}</dd>
+              </div>
+              <div className="sf-id-field">
+                <dt>Téléphone</dt>
+                <dd>
+                  {student.parentPhone ? (
+                    <a className="sf-phone-link" href={phoneHref(student.parentPhone)}>
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{student.parentPhone}</span>
+                    </a>
+                  ) : canEdit ? (
+                    <Link
+                      className="sf-add-phone-link"
+                      href={`/eleves/${student.id}?modifier=1#telephone`}
+                    >
+                      <Phone size={14} aria-hidden="true" />
+                      <span>Ajouter un téléphone</span>
+                    </Link>
+                  ) : (
+                    <span className="sf-meta-muted">—</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
           </div>
-        ))}
-        {profile.role === "admin" ? student.payments.filter((payment) => !payment.voided).map((payment) => (
-          <StateForm key={payment.id} action={voidPaymentAction} className="row">
-            <input type="hidden" name="payment_id" value={payment.id} />
-            <label className="field" style={{ flex: 1 }}>Annuler {payment.receipt}<input name="reason" placeholder="Motif de la correction" required /></label>
-            <Submit variant="btn-ghost">Annuler</Submit>
-          </StateForm>
-        )) : null}
+
+          {canEdit ? (
+            <div className="sf-header-actions sf-view-actions">
+              <Link className="sf-btn-secondary" href={`/eleves/${student.id}?modifier=1`}>
+                Modifier
+              </Link>
+            </div>
+          ) : null}
+        </div>
+
+        <details className="sf-edit-more">
+          <summary className="sf-more-summary">Plus d&apos;informations</summary>
+          <dl className="sf-more-dl">
+            <div>
+              <dt>Parent / Tuteur</dt>
+              <dd>{student.parentName || "Non renseigné"}</dd>
+            </div>
+            <div>
+              <dt>Statut</dt>
+              <dd>{student.status === "archived" ? "Archivé" : "Actif"}</dd>
+            </div>
+            <div className="sf-more-notes">
+              <dt>Notes</dt>
+              <dd>{student.notes || "Aucune note"}</dd>
+            </div>
+          </dl>
+        </details>
       </section>
-      <section className="card">
-        <h2>Mettre à jour</h2>
-        <StudentForm levels={[student.level]} plans={plans} groups={groups} student={student} />
-      </section>
-    </>
+
+      {/* 2. Two-column grid: Subjects (main ~2/3) + Payment of the Month (right ~1/3) */}
+      <div className="sf-grid">
+        <div className="sf-main-col">
+          <StudentSubjectsCard
+            student={student}
+            currentMonth={currMonth}
+            levelPlans={levelPlans}
+            levelGroups={levelGroups}
+            futureChanges={student.futureChanges}
+            canEdit={canEdit}
+            canSeeMoney={canSeeMoney}
+            allowTeacherSwitch={false}
+          />
+        </div>
+
+        {canSeeMoney ? (
+          <aside className="sf-side-col">
+            <section className="sf-card sf-payment-card">
+              <div className="sf-payment-head">
+                <div>
+                  <h2>Paiement du mois</h2>
+                  <p className="sf-payment-month">{formatMonth(currMonth)}</p>
+                </div>
+                <span
+                  className={
+                    isMonthPaid ? "sf-status-pill sf-status-paid" : "sf-status-pill sf-status-due"
+                  }
+                >
+                  {isMonthPaid ? "Payé" : "Reste à payer"}
+                </span>
+              </div>
+
+              {resolvedPricing?.isPack ? (
+                <div className="sf-pack-summary-line">
+                  <span>{resolvedPricing.packName}</span>
+                  <strong className="money">{formatDh(monthlyDue)} / mois</strong>
+                </div>
+              ) : null}
+
+              <dl className="sf-money-rows">
+                <div className="sf-money-row">
+                  <dt>Montant dû</dt>
+                  <dd className="money">{formatDh(currentMonthSummary.due)}</dd>
+                </div>
+                <div className="sf-money-row">
+                  <dt>Déjà payé</dt>
+                  <dd className="money sf-money-paid">{formatDh(currentMonthSummary.paid)}</dd>
+                </div>
+                <div className="sf-money-row sf-money-row-total">
+                  <dt>Reste à payer</dt>
+                  <dd
+                    className={
+                      currentMonthSummary.remaining > 0
+                        ? "money sf-money-remaining"
+                        : "money sf-money-settled"
+                    }
+                  >
+                    {formatDh(currentMonthSummary.remaining)}
+                  </dd>
+                </div>
+                {currentMonthSummary.overpayment > 0 ? (
+                  <div className="sf-money-row">
+                    <dt>Trop-perçu</dt>
+                    <dd className="money sf-money-over">
+                      {formatDh(currentMonthSummary.overpayment)}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              {canEdit && currentMonthSummary.remaining > 0 ? (
+                <Link
+                  className="sf-btn-primary sf-btn-full"
+                  href={`/paiements?eleve=${student.id}&nouveau=1`}
+                >
+                  Encaisser
+                </Link>
+              ) : null}
+
+              <div className="sf-payment-footer">
+                {lastPayment ? (
+                  <div className="sf-last-receipt">
+                    <div className="sf-last-receipt-head">
+                      <Receipt size={14} aria-hidden="true" />
+                      <span>Dernier reçu · {lastPayment.receipt}</span>
+                    </div>
+                    <p className="sf-last-receipt-meta">
+                      {formatDh(lastPayment.amount)} · {formatDay(lastPayment.paidOn)} ·{" "}
+                      {methodLabel(lastPayment.method)}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="sf-empty-text">Aucun règlement enregistré.</p>
+                )}
+
+                {historyMonths.length > 0 ? (
+                  <details className="sf-history-details">
+                    <summary className="sf-history-summary">
+                      <History size={14} aria-hidden="true" />
+                      <span>Historique des paiements ({historyMonths.length})</span>
+                    </summary>
+                    <div className="sf-history-list">
+                      {historyMonths.map(([periodMonth, agg]) => {
+                        const paid = agg.remaining <= 0 && agg.due > 0;
+                        return (
+                          <div key={periodMonth} className="sf-history-row">
+                            <div>
+                              <span className="sf-history-month">{formatMonth(periodMonth)}</span>
+                              <span className="sf-history-detail">
+                                {formatDh(agg.paid)} / {formatDh(agg.due)}
+                              </span>
+                            </div>
+                            <span
+                              className={
+                                paid
+                                  ? "sf-status-pill sf-status-paid sf-status-sm"
+                                  : "sf-status-pill sf-status-due sf-status-sm"
+                              }
+                            >
+                              {paid ? "Payé" : `Reste ${formatDh(agg.remaining)}`}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <Link className="sf-history-link" href={`/paiements?eleve=${student.id}`}>
+                      Ouvrir dans Encaissements →
+                    </Link>
+                  </details>
+                ) : (
+                  <Link className="sf-history-link" href={`/paiements?eleve=${student.id}`}>
+                    Voir les encaissements →
+                  </Link>
+                )}
+              </div>
+            </section>
+          </aside>
+        ) : null}
+      </div>
+    </div>
   );
 }

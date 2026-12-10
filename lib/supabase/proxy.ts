@@ -5,6 +5,9 @@ import type { Role } from "@/lib/roles";
 
 const OPEN = ["/login", "/setup"];
 
+const profileCache = new Map<string, { role: Role; active: boolean; expiresAt: number }>();
+const PROFILE_TTL_MS = 30_000;
+
 function copySession(from: NextResponse, to: NextResponse) {
   from.cookies.getAll().forEach((cookie) => {
     to.cookies.set(cookie);
@@ -17,8 +20,19 @@ function copySession(from: NextResponse, to: NextResponse) {
 }
 
 function allowed(role: Role, pathname: string): boolean {
-  if (pathname.startsWith("/equipe") || pathname.startsWith("/parametres")) return role === "admin";
-  if (pathname.startsWith("/professeurs") || pathname.startsWith("/bilans")) {
+  if (
+    pathname.startsWith("/equipe") ||
+    pathname.startsWith("/parametres") ||
+    pathname.startsWith("/tarifs") ||
+    pathname.startsWith("/enseignants")
+  ) {
+    return role === "admin";
+  }
+  if (
+    pathname.startsWith("/professeurs") ||
+    pathname.startsWith("/bilans") ||
+    pathname.startsWith("/charges")
+  ) {
     return role === "admin" || role === "associate";
   }
   if (
@@ -73,11 +87,21 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (userId && !pathname.startsWith("/api")) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, active")
-      .eq("id", userId)
-      .maybeSingle();
+    const cached = profileCache.get(userId);
+    let profile: { role: Role; active: boolean } | null = null;
+    if (cached && cached.expiresAt > Date.now()) {
+      profile = { role: cached.role, active: cached.active };
+    } else {
+      const { data: row } = await supabase
+        .from("profiles")
+        .select("role, active")
+        .eq("id", userId)
+        .maybeSingle();
+      if (row) {
+        profile = { role: row.role as Role, active: Boolean(row.active) };
+        profileCache.set(userId, { ...profile, expiresAt: Date.now() + PROFILE_TTL_MS });
+      }
+    }
 
     if (!profile?.active) {
       if (!isOpen) {

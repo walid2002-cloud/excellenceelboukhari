@@ -11,13 +11,14 @@ export function installmentBalance(input: {
   amountPaid: number;
   dueDate: string;
   today: string;
-}): { status: InstallmentStatus; remaining: number; paid: number } {
+}): { status: InstallmentStatus; remaining: number; paid: number; overpayment: number } {
   const paid = Math.max(0, input.amountPaid);
   const remaining = Math.max(0, input.amountDue - paid);
-  if (remaining <= 0) return { status: "paid", remaining: 0, paid: input.amountDue };
-  if (input.today > input.dueDate) return { status: "overdue", remaining, paid };
-  if (paid > 0) return { status: "partial", remaining, paid };
-  return { status: "pending", remaining, paid };
+  const overpayment = Math.max(0, paid - input.amountDue);
+  if (remaining <= 0) return { status: "paid", remaining: 0, paid, overpayment };
+  if (input.today > input.dueDate) return { status: "overdue", remaining, paid, overpayment: 0 };
+  if (paid > 0) return { status: "partial", remaining, paid, overpayment: 0 };
+  return { status: "pending", remaining, paid, overpayment: 0 };
 }
 
 export function payableShare(

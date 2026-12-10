@@ -6,6 +6,7 @@ import { todayInCasablanca } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
 import type { ActionState } from "@/lib/result";
 import type { GroupItem, Level, Plan, StudentFile } from "@/lib/data";
+import { PhotoField } from "@/components/photo-field";
 import { StateForm, Submit } from "@/components/ui";
 
 export function StudentForm({
@@ -13,13 +14,19 @@ export function StudentForm({
   plans,
   groups,
   student,
+  defaultLevelId,
 }: {
   levels: Level[];
   plans: Plan[];
   groups: GroupItem[];
   student?: StudentFile;
+  defaultLevelId?: string;
 }) {
-  const [levelId, setLevelId] = useState(student?.level.id ?? levels[0]?.id ?? "");
+  const initialLevel =
+    student?.level.id
+    ?? (defaultLevelId && levels.some((level) => level.id === defaultLevelId) ? defaultLevelId : levels[0]?.id)
+    ?? "";
+  const [levelId, setLevelId] = useState(initialLevel);
   const [mode, setMode] = useState<"subjects" | "pack">("subjects");
   const [selected, setSelected] = useState<string[]>([]);
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
@@ -77,9 +84,12 @@ export function StudentForm({
           </select>
         </label>
       </div>
-      <label className="field">Photo
-        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" />
-      </label>
+      <PhotoField
+        first={student?.firstName ?? ""}
+        last={student?.lastName ?? ""}
+        studentId={student?.id}
+        hasPhoto={student?.hasPhoto}
+      />
       <label className="field">Notes<textarea name="notes" defaultValue={student?.notes ?? ""} /></label>
       {student ? null : levelPlans.length === 0 ? (
         <div className="callout"><strong>Tarifs à renseigner</strong><p>Ce niveau n'a pas encore de formule. L'administrateur les ajoute dans Paramètres.</p></div>

@@ -2,8 +2,13 @@ import { requireRoles } from "@/lib/auth";
 import { getLevels, getPlans, listGroups } from "@/lib/data";
 import { StudentForm } from "@/components/student-form";
 
-export default async function NewStudentPage() {
+export default async function NewStudentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ niveau?: string }>;
+}) {
   const { supabase } = await requireRoles(["admin", "secretary"]);
+  const params = await searchParams;
   const [levels, plans, groups] = await Promise.all([
     getLevels(supabase),
     getPlans(supabase),
@@ -13,9 +18,9 @@ export default async function NewStudentPage() {
     <>
       <p className="kicker">Inscription</p>
       <h1>Inscrire un élève</h1>
-      <p className="lead">La photo peut être prise depuis le téléphone. Le prix est figé au moment de l'inscription.</p>
+      <p className="lead">La photo peut être prise depuis le téléphone. Le prix est figé au moment de l&apos;inscription.</p>
       <div className="card" style={{ marginTop: 16 }}>
-        <StudentForm levels={levels} plans={plans} groups={groups} />
+        <StudentForm levels={levels} plans={plans} groups={groups} defaultLevelId={params.niveau} />
       </div>
     </>
   );

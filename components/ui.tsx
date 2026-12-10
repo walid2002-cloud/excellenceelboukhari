@@ -1,16 +1,23 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { InstallmentStatus } from "@/lib/domain/billing";
 import { initials, statusLabel } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/messages";
 import type { ActionState } from "@/lib/result";
 
-export function Logo({ className = "brand-lockup" }: { className?: string }) {
+export function Logo({
+  className = "brand-lockup",
+  on = "dark",
+}: {
+  className?: string;
+  on?: "dark" | "light";
+}) {
+  const src = on === "light" ? "/brand/logo-dark-sm.png" : "/brand/logo-sm.png";
   return (
-    // Le fichier officiel est utilisé tel quel, sans ombre ni recoloration.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/logo.png" alt="Excellence Elboukhari" className={className} />
+    <img src={src} alt="Excellence Elboukhari" className={className} width={118} height={118} />
   );
 }
 
@@ -23,16 +30,34 @@ export function LevelBadge({ code, color }: { code: string; color: string }) {
   );
 }
 
-export function StatusBadge({ status }: { status: InstallmentStatus | "none" }) {
-  return <span className={`badge badge-${status}`}>{status === "none" ? "Sans échéance" : statusLabel(status)}</span>;
+export function StatusBadge({
+  status,
+  locale = "fr",
+}: {
+  status: InstallmentStatus | "none" | "open";
+  locale?: Locale;
+}) {
+  // Affichage simple : Payé / Impayé / En retard (plus de « Partiel » ni « Soldé »).
+  const visual =
+    status === "paid" ? "paid"
+    : status === "overdue" ? "overdue"
+    : status === "none" ? "none"
+    : "pending";
+  const label =
+    status === "none" ? (locale === "ar" ? "بدون استحقاق" : "Sans échéance")
+    : status === "open" ? statusLabel("pending", locale)
+    : statusLabel(status === "partial" ? "pending" : status, locale);
+  return <span className={`badge badge-${visual}`}>{label}</span>;
 }
 
 export function Avatar({ first, last, id, hasPhoto, size = 44 }: { first: string; last: string; id?: string; hasPhoto?: boolean; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const showPhoto = Boolean(hasPhoto && id && !broken);
   return (
     <span className="avatar" style={{ width: size, height: size }}>
-      {hasPhoto && id ? (
+      {showPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/photos/${id}`} alt="" />
+        <img src={`/api/photos/${id}`} alt="" onError={() => setBroken(true)} />
       ) : (
         initials(first, last)
       )}
@@ -62,8 +87,12 @@ export function StateForm({
   return (
     <form action={formAction} className={className}>
       {children}
-      {state.error ? <p className="form-error">{state.error}</p> : null}
-      {state.ok ? <p className="form-ok">{state.ok}</p> : null}
+      {state.error || state.ok ? (
+        <div style={{ gridColumn: "1 / -1", width: "100%" }}>
+          {state.error ? <p className="form-error">{state.error}</p> : null}
+          {state.ok ? <p className="form-ok">{state.ok}</p> : null}
+        </div>
+      ) : null}
     </form>
   );
 }

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { localeDir } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const poppins = localFont({
   src: [
     { path: "../assets/fonts/Poppins-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../assets/fonts/Poppins-Medium.ttf", weight: "500", style: "normal" },
     { path: "../assets/fonts/Poppins-SemiBold.ttf", weight: "600", style: "normal" },
     { path: "../assets/fonts/Poppins-Bold.ttf", weight: "700", style: "normal" },
   ],
@@ -30,10 +31,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+  const dir = localeDir(locale);
   return (
-    <html lang="fr">
-      <body className={`${poppins.variable} ${tajawal.variable}`}>{children}</body>
+    <html lang={locale} dir={dir}>
+      <body className={`${poppins.variable} ${tajawal.variable} locale-${locale}`}>{children}</body>
     </html>
   );
 }

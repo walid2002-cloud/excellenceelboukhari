@@ -7,7 +7,7 @@ export function publicEnv(): { url: string; key: string } | null {
 }
 
 export function serviceKey(): string | null {
-  return process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || null;
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || null;
 }
 
 export function isConfigured(): boolean {

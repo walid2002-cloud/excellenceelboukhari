@@ -1,12 +1,14 @@
 import type { InstallmentStatus, SharePolicy } from "@/lib/domain/billing";
 import { SHARE_POLICY_LABELS } from "@/lib/domain/billing";
+import { getMessages, type Locale } from "@/lib/i18n/core";
 import type { Role } from "@/lib/roles";
 
-export function formatDh(amount: number): string {
-  const formatted = new Intl.NumberFormat("fr-MA", {
+export function formatDh(amount: number, locale: Locale = "fr"): string {
+  const tag = locale === "ar" ? "ar-MA" : "fr-MA";
+  const formatted = new Intl.NumberFormat(tag, {
     maximumFractionDigits: 0,
   }).format(Math.round(amount));
-  return `${formatted}\u00a0DH`;
+  return locale === "ar" ? `${formatted}\u00a0د.م.` : `${formatted}\u00a0DH`;
 }
 
 export function initials(firstName: string, lastName: string): string {
@@ -19,42 +21,43 @@ export function fullName(firstName: string, lastName: string): string {
   return `${lastName} ${firstName}`.trim();
 }
 
-export function statusLabel(status: InstallmentStatus): string {
+/** Libellés des niveaux du centre. */
+export function levelLabel(code: string, locale: Locale = "fr"): string {
+  const levels = getMessages(locale).levels as Record<string, string>;
+  return levels[code] ?? code;
+}
+
+export function statusLabel(status: InstallmentStatus, locale: Locale = "fr"): string {
+  const m = getMessages(locale).status;
   switch (status) {
     case "paid":
-      return "Soldé";
-    case "partial":
-      return "Partiel";
+      return m.paid;
     case "overdue":
-      return "En retard";
+      return m.overdue;
+    case "partial":
     default:
-      return "À venir";
+      return m.partial;
   }
 }
 
-export function roleLabel(role: Role): string {
-  switch (role) {
-    case "admin":
-      return "Administrateur";
-    case "secretary":
-      return "Secrétaire";
-    default:
-      return "Associé";
-  }
+export function roleLabel(role: Role, locale: Locale = "fr"): string {
+  return getMessages(locale).roles[role];
 }
 
-export function policyLabel(policy: SharePolicy): string {
-  return SHARE_POLICY_LABELS[policy];
+export function policyLabel(policy: SharePolicy, locale: Locale = "fr"): string {
+  const translated = getMessages(locale).settings.policies[policy];
+  return translated || SHARE_POLICY_LABELS[policy];
 }
 
-export function methodLabel(method: string): string {
+export function methodLabel(method: string, locale: Locale = "fr"): string {
+  const m = getMessages(locale).methods;
   switch (method) {
     case "cash":
-      return "Espèces";
+      return m.cash;
     case "transfer":
-      return "Virement";
+      return m.transfer;
     case "check":
-      return "Chèque";
+      return m.check;
     default:
       return method;
   }

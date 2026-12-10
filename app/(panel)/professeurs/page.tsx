@@ -1,69 +1,127 @@
 import Link from "next/link";
-import { saveTeacher } from "@/lib/actions";
 import { requireRoles } from "@/lib/auth";
-import { getSettings, getTeacherReport, listTeachers } from "@/lib/data";
+import { getTeacherReport } from "@/lib/data";
 import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
-import { formatDh, policyLabel } from "@/lib/format";
-import { PayoutForm } from "@/components/payout-form";
-import { StateForm, Submit } from "@/components/ui";
+import { formatDh } from "@/lib/format";
+import { getMessages, localeTag } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
+import { MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
+import { MonthToolbar } from "@/components/toolbar";
 
 export default async function TeachersPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
-  const { supabase, profile } = await requireRoles(["admin", "associate"]);
-  const month = parseMonth((await searchParams).mois);
-  const [report, teachers, settings] = await Promise.all([
-    getTeacherReport(supabase, month),
-    listTeachers(supabase),
-    getSettings(supabase),
+  const [{ supabase, profile }, locale] = await Promise.all([
+    requireRoles(["admin", "associate"]),
+    getLocale(),
   ]);
+  const m = getMessages(locale);
+  const tag = localeTag(locale);
+  const month = parseMonth((await searchParams).mois);
+  const report = await getTeacherReport(supabase, month);
+  const teachers = [...report.teachers].sort(
+    (a, b) => b.remaining - a.remaining || a.name.localeCompare(b.name, locale === "ar" ? "ar" : "fr"),
+  );
+  const mois = monthInputValue(month);
+  const canPay = profile.role === "admin";
+
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Rémunération</p>
-          <h1>Professeurs</h1>
-          <p className="lead">{formatMonth(month)} · {policyLabel(settings.share_policy)}</p>
+          <p className="kicker">{m.pages.salaries.kicker}</p>
+          <h1>{m.pages.salaries.title}</h1>
+          <p className="lead">
+            {formatMonth(month, tag)} · {m.salaries.toPay} {formatDh(report.totals.remaining, locale)} · {m.salaries.alreadyPaid} {formatDh(report.totals.paid, locale)}
+          </p>
         </div>
-        <a className="btn-ghost" href={`/api/reports/professeur?mois=${monthInputValue(month)}`}>Exporter</a>
       </div>
-      <form className="row" method="get">
-        <label className="field">Mois<input type="month" name="mois" defaultValue={monthInputValue(month)} /></label>
-        <button className="btn-blue" type="submit">Afficher</button>
-      </form>
-      {report.missing.length > 0 ? (
-        <div className="callout">
-          <strong>Règles manquantes</strong>
-          <p>{report.missing.map((item) => `${item.levelCode} · ${item.subjectName}`).join(" · ")}. L'administrateur les renseigne dans Paramètres. Le 2BAC est déjà à 150 DH par élève et par matière, avec ou sans pack.</p>
-        </div>
-      ) : null}
-      <div className="grid-stats" style={{ marginBottom: 16 }}>
-        <article className="card"><p className="stat-label">Calculé</p><p className="stat-value">{formatDh(report.totals.calculated)}</p></article>
-        <article className="card"><p className="stat-label">Payable</p><p className="stat-value">{formatDh(report.totals.payable)}</p></article>
-        <article className="card"><p className="stat-label">Versé</p><p className="stat-value">{formatDh(report.totals.paid)}</p></article>
-        <article className="card"><p className="stat-label">Reste à verser</p><p className="stat-value">{formatDh(report.totals.remaining)}</p></article>
+      <MonthToolbar
+        month={month}
+        monthLabel={m.common.month}
+        pdfLabel={m.common.exportPdf}
+        pdfHref={`/api/reports/professeur?mois=${mois}`}
+      />
+      <div className="table-wrap card">
+        <table>
+          <thead>
+            <tr>
+              <th>{m.common.teacher}</th>
+              <th className="num">{m.common.students}</th>
+              <th className="num">{m.salaries.payable}</th>
+              <th className="num">{m.salaries.paidOut}</th>
+              <th>{m.salaries.status}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {teachers.map((teacher) => {
+              const isPaid = teacher.remaining <= 0 && teacher.paid > 0;
+              const noDue = teacher.remaining <= 0 && teacher.paid <= 0;
+              return (
+                <tr key={teacher.id} className={isPaid ? "row-paid" : undefined}>
+                  <td><Link href={`/professeurs/${teacher.id}?mois=${mois}`}>{teacher.name}</Link></td>
+                  <td className="num">{teacher.students}</td>
+                  <td className="num"><strong>{formatDh(teacher.remaining, locale)}</strong></td>
+                  <td className="num">{formatDh(teacher.paid, locale)}</td>
+                  <td>
+                    {isPaid ? (
+                      <span className="badge badge-paid">{m.status.paid}</span>
+                    ) : noDue ? (
+                      <span className="badge badge-none">{m.status.none}</span>
+                    ) : (
+                      <span className="badge badge-partial">{m.status.notYet}</span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+                      {canPay ? (
+                        <MarkTeacherPaidButton
+                          teacherId={teacher.id}
+                          month={month}
+                          amount={teacher.remaining}
+                          isPaid={isPaid}
+                          label={m.salaries.markPaid}
+                        />
+                      ) : null}
+                      <a className="btn-quiet" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}&vue=salaire`}>{m.common.pdf}</a>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-      <div className="list">
-        {report.teachers.map((teacher) => (
-          <Link key={teacher.id} href={`/professeurs/${teacher.id}?mois=${monthInputValue(month)}`} className="person">
-            <div style={{ flex: 1 }}>
-              <p><strong>{teacher.name}</strong></p>
-              <p className="muted">Calculé {formatDh(teacher.calculated)} · versé {formatDh(teacher.paid)}</p>
+      <div className="board cards-only">
+        {teachers.map((teacher) => {
+          const isPaid = teacher.remaining <= 0 && teacher.paid > 0;
+          return (
+            <div key={teacher.id} className={`board-card${isPaid ? " card-paid" : ""}`}>
+              <Link href={`/professeurs/${teacher.id}?mois=${mois}`}>
+                <strong>{teacher.name}</strong>
+                <p className="amount">{formatDh(teacher.remaining, locale)}</p>
+                <p className="muted">
+                  {teacher.students} · {m.salaries.paidOut} {formatDh(teacher.paid, locale)}
+                  {" · "}
+                  {isPaid ? m.status.paid : teacher.remaining > 0 ? m.status.notYet : m.status.none}
+                </p>
+              </Link>
+              <div className="row" style={{ marginTop: 10, gap: 8 }}>
+                {canPay ? (
+                  <MarkTeacherPaidButton
+                    teacherId={teacher.id}
+                    month={month}
+                    amount={teacher.remaining}
+                    isPaid={isPaid}
+                    label={m.salaries.markPaid}
+                  />
+                ) : null}
+                <a className="btn-quiet" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}&vue=salaire`}>{m.common.pdf}</a>
+              </div>
             </div>
-            <span className="money">{formatDh(teacher.remaining)}</span>
-          </Link>
-        ))}
+          );
+        })}
       </div>
-      {profile.role === "admin" ? (
-        <section className="card" style={{ marginTop: 16 }}>
-          <h2>Ajouter un professeur</h2>
-          <StateForm action={saveTeacher} className="form-grid two">
-            <label className="field">Nom<input name="full_name" required /></label>
-            <label className="field">Téléphone<input name="phone" /></label>
-            <Submit>Enregistrer</Submit>
-          </StateForm>
-          <h2>Enregistrer un versement</h2>
-          <PayoutForm teachers={teachers} month={month} />
-        </section>
-      ) : <p className="muted">Lecture seule. Les versements sont enregistrés par l'administrateur.</p>}
+      {teachers.length === 0 ? <p className="muted">{m.salaries.empty}</p> : null}
     </>
   );
 }

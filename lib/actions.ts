@@ -4,9 +4,13 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { cookies } from "next/headers";
 import { requireRoles, requireUser } from "@/lib/auth";
-import { todayInCasablanca } from "@/lib/dates";
-import { dbMessage } from "@/lib/format";
+import { currentMonth, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
+import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
+import { dbMessage, formatDh } from "@/lib/format";
+import { isLocale, LOCALE_COOKIE, type Locale } from "@/lib/i18n/messages";
 import type { ActionState } from "@/lib/result";
 import { one } from "@/lib/result";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,13 +24,18 @@ function sameSecret(input: string, expected: string) {
   return timingSafeEqual(left, right);
 }
 
-const credentials = z.object({
+const loginCredentials = z.object({
+  email: z.string().trim().email("Indiquez un e-mail valide."),
+  password: z.string().min(1, "Indiquez le mot de passe."),
+});
+
+const newAccountCredentials = z.object({
   email: z.string().trim().email("Indiquez un e-mail valide."),
   password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
 });
 
 export async function login(_state: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = credentials.safeParse({
+  const parsed = loginCredentials.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
@@ -54,6 +63,17 @@ export async function logout() {
   redirect("/login");
 }
 
+export async function setLocale(locale: Locale) {
+  if (!isLocale(locale)) return;
+  const jar = await cookies();
+  jar.set(LOCALE_COOKIE, locale, {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+  });
+  revalidatePath("/", "layout");
+}
+
 export async function setupAdmin(_state: ActionState, formData: FormData): Promise<ActionState> {
   if (process.env.ALLOW_BOOTSTRAP === "false") {
     return { error: "La création du premier administrateur est désactivée." };
@@ -62,7 +82,7 @@ export async function setupAdmin(_state: ActionState, formData: FormData): Promi
   if (expected.length < 12) return { error: "BOOTSTRAP_SECRET doit contenir au moins 12 caractères." };
   const secret = String(formData.get("secret") ?? "");
   if (!sameSecret(secret, expected)) return { error: "Secret de démarrage incorrect." };
-  const parsed = credentials.safeParse({
+  const parsed = newAccountCredentials.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
@@ -105,13 +125,22 @@ async function savePhoto(studentId: string, formData: FormData, previousPath: st
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) return null;
   if (file.size > 5 * 1024 * 1024) return "La photo dépasse 5 Mo.";
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/jpeg" ? "jpg" : null;
+  const name = file.name.toLowerCase();
+  const ext =
+    file.type === "image/png" || name.endsWith(".png")
+      ? "png"
+      : file.type === "image/webp" || name.endsWith(".webp")
+        ? "webp"
+        : file.type === "image/jpeg" || file.type === "image/jpg" || name.endsWith(".jpg") || name.endsWith(".jpeg")
+          ? "jpg"
+          : null;
   if (!ext) return "Utilisez une photo JPEG, PNG ou WebP.";
+  const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   const path = `${studentId}/${crypto.randomUUID()}.${ext}`;
   const supabase = await createClient();
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { error } = await supabase.storage.from("student-photos").upload(path, bytes, {
-    contentType: file.type,
+    contentType,
     upsert: false,
   });
   if (error) return "La photo n'a pas pu être enregistrée.";
@@ -171,8 +200,24 @@ export async function updateStudent(studentId: string, _state: ActionState, form
   const photoError = await savePhoto(studentId, formData, currentPath || null);
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/eleves");
+  revalidatePath("/groupes");
   if (photoError) return { error: photoError };
   return { ok: "Fiche enregistrée." };
+}
+
+export async function updateStudentPhoto(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  if (!studentId) return { error: "Élève introuvable." };
+  const previousPath = String(formData.get("photo_path") ?? "") || null;
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une photo." };
+  const photoError = await savePhoto(studentId, formData, previousPath);
+  revalidatePath(`/eleves/${studentId}`);
+  revalidatePath("/eleves");
+  revalidatePath("/groupes");
+  if (photoError) return { error: photoError };
+  return { ok: "Photo enregistrée." };
 }
 
 export async function changeFormula(studentId: string, formData: FormData) {
@@ -190,6 +235,861 @@ export async function changeFormula(studentId: string, formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/eleves/${studentId}`);
   return { ok: mode === "next_month" ? "La nouvelle formule s'applique le mois prochain." : "La formule de ce mois a été corrigée." };
+}
+
+export async function applyStudentReduction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const enrollmentId = String(formData.get("enrollment_id") ?? "");
+  const reduction = Math.max(0, Math.round(Number(formData.get("reduction_dh") ?? 0)));
+  if (!studentId || !enrollmentId) return { error: "Élève ou formule introuvable." };
+  if (!Number.isFinite(reduction)) return { error: "Réduction invalide." };
+
+  const { error } = await supabase.rpc("apply_student_reduction", {
+    p_student_id: studentId,
+    p_enrollment_id: enrollmentId,
+    p_reduction_dh: reduction,
+  });
+  if (error) return { error: dbMessage(error) };
+
+  revalidatePath(`/eleves/${studentId}`);
+  revalidatePath("/eleves");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/");
+  return {
+    ok: reduction > 0
+      ? `Réduction de ${reduction} DH enregistrée.`
+      : "Réduction retirée.",
+  };
+}
+
+function distributeAmounts(planIds: string[], priceById: Map<string, number>, total: number): number[] {
+  const catalogSum = planIds.reduce((sum, id) => sum + (priceById.get(id) ?? 0), 0);
+  let remaining = total;
+  return planIds.map((id, idx) => {
+    if (idx === planIds.length - 1) return Math.max(1, remaining);
+    const share = Math.max(1, Math.round(((priceById.get(id) ?? 0) / Math.max(catalogSum, 1)) * total));
+    remaining -= share;
+    return share;
+  });
+}
+
+function isMissingRpc(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "PGRST202" || error.code === "42883" || /Could not find the function/i.test(error.message ?? "");
+}
+
+export async function applyStudentSubjectChange(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "").trim();
+  const kind = String(formData.get("kind") ?? "").trim() as "add" | "remove";
+  const subjectId = String(formData.get("subject_id") ?? "").trim();
+  const groupId = String(formData.get("group_id") ?? "").trim() || null;
+  const rawMonth = String(formData.get("effective_month") ?? "").trim();
+  const collectPayment = formData.get("collect_payment") === "1";
+  const rawMethod = String(formData.get("payment_method") ?? "cash").trim();
+  const paymentMethod: "cash" | "transfer" | "check" =
+    rawMethod === "transfer" || rawMethod === "check" ? rawMethod : "cash";
+  const refundOverpayment = formData.get("refund_overpayment") === "1";
+  const rawIdempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
+  const idempotencyKey =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawIdempotencyKey)
+      ? rawIdempotencyKey
+      : crypto.randomUUID();
+
+  if (!studentId || !subjectId || (kind !== "add" && kind !== "remove")) {
+    return { error: "Paramètres de modification invalides." };
+  }
+  const monthMatch = rawMonth.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+  if (!monthMatch) return { error: "Choisissez un mois d'application valide." };
+  const effectiveMonth = `${monthMatch[1]}-${monthMatch[2]}-01`;
+  const currMonth = currentMonth();
+  if (effectiveMonth < currMonth) {
+    return { error: "Le mois d'application ne peut pas être antérieur au mois en cours." };
+  }
+
+  const admin = createAdminClient();
+
+  // Double-click / retry protection: if this exact payment key was already recorded, return cleanly
+  if (collectPayment) {
+    const { data: existingPay } = await admin
+      .from("payments")
+      .select("id, receipt_number, amount_dh")
+      .eq("idempotency_key", idempotencyKey)
+      .is("voided_at", null)
+      .maybeSingle();
+    if (existingPay) {
+      return {
+        ok: `Changement et encaissement déjà enregistrés (Reçu ${existingPay.receipt_number}).`,
+      };
+    }
+  }
+  const [{ data: student }, { data: enrollments }, { data: settings }] = await Promise.all([
+    admin.from("students").select("id, level_id, status").eq("id", studentId).maybeSingle(),
+    admin
+      .from("enrollments")
+      .select("id, plan_id, monthly_amount_dh, start_month, end_month, created_at, plan:plans(id, name, kind, price_dh, plan_subjects(subject:subjects(id, code, name)))")
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: true }),
+    admin.from("app_settings").select("due_day").eq("id", 1).maybeSingle(),
+  ]);
+
+  if (!student || student.status !== "active") {
+    return { error: "Élève introuvable ou archivé." };
+  }
+
+  const { data: rawPlans } = await admin
+    .from("plans")
+    .select("id, name, kind, price_dh, plan_subjects(subject:subjects(id, code, name))")
+    .eq("level_id", student.level_id)
+    .eq("active", true);
+
+  const levelPlans: PricingPlan[] = (rawPlans ?? []).map((p: Record<string, unknown>) => ({
+    id: p.id as string,
+    name: p.name as string,
+    kind: p.kind as "subject" | "pack",
+    price: Number(p.price_dh) || 0,
+    subjects: ((p.plan_subjects as { subject?: { id: string; code: string; name: string } | null }[]) ?? [])
+      .map((ps) => ps.subject)
+      .filter((s): s is { id: string; code: string; name: string } => Boolean(s)),
+  }));
+
+  type EnrRow = {
+    id: string;
+    plan_id: string;
+    monthly_amount_dh: number;
+    start_month: string;
+    end_month: string | null;
+    created_at: string;
+    plan: {
+      id: string;
+      name: string;
+      kind: "subject" | "pack";
+      price_dh: number;
+      plan_subjects?: { subject?: { id: string; code: string; name: string } | null }[];
+    } | null;
+  };
+  const allEnrollments = (enrollments ?? []) as unknown as EnrRow[];
+
+  // Determine the active enrollment set at effectiveMonth (matching activeEnrollmentsForMonth)
+  const covering = allEnrollments.filter(
+    (e) => e.start_month <= effectiveMonth && (e.end_month == null || e.end_month >= effectiveMonth),
+  );
+  const rankEnd = (e: EnrRow) => e.end_month ?? "9999-12-01";
+  const maxEnd = covering.reduce((max, e) => (rankEnd(e) > max ? rankEnd(e) : max), "");
+  const bestEnd = maxEnd ? covering.filter((e) => rankEnd(e) === maxEnd) : [];
+  const latestStart = bestEnd.reduce((max, e) => (e.start_month > max ? e.start_month : max), "");
+  const effectiveEnrollments = latestStart
+    ? bestEnd.filter((e) => e.start_month === latestStart)
+    : [];
+
+  const currentSubjectIds = [
+    ...new Set(
+      effectiveEnrollments.flatMap((e) =>
+        (e.plan?.plan_subjects ?? []).map((ps) => ps.subject?.id).filter((id): id is string => Boolean(id)),
+      ),
+    ),
+  ];
+
+  if (kind === "add" && currentSubjectIds.includes(subjectId)) {
+    return { error: "L'élève est déjà inscrit à cette matière pour ce mois." };
+  }
+  if (kind === "remove" && !currentSubjectIds.includes(subjectId)) {
+    return { error: "Cette matière n'est pas active sur ce mois." };
+  }
+
+  const nextSubjectIds =
+    kind === "add"
+      ? [...currentSubjectIds, subjectId]
+      : currentSubjectIds.filter((id) => id !== subjectId);
+
+  if (nextSubjectIds.length === 0) {
+    return { error: "Un élève doit conserver au moins une matière (ou archivez la fiche)." };
+  }
+
+  // Preserve current reduction if any
+  const currentCatalog = effectiveEnrollments.reduce((sum, e) => sum + (Number(e.plan?.price_dh) || 0), 0);
+  const currentDue = effectiveEnrollments.reduce((sum, e) => sum + Number(e.monthly_amount_dh || 0), 0);
+  const currentReduction = Math.max(0, currentCatalog - currentDue);
+
+  const pricing = resolveSubjectPricing({
+    levelPlans,
+    subjectIds: nextSubjectIds,
+    reductionDh: currentReduction,
+  });
+  if (!pricing) {
+    return { error: "Aucun tarif n'est configuré pour cette combinaison de matières." };
+  }
+
+  const targetSubjectName =
+    levelPlans.flatMap((p) => p.subjects).find((s) => s.id === subjectId)?.name ?? "Matière";
+
+  // 1. Try atomic Postgres RPC first (when migration 20261210120000 is applied)
+  const rpcResult = await supabase.rpc("apply_student_subject_change", {
+    p_student_id: studentId,
+    p_plan_ids: pricing.planIds,
+    p_effective_month: effectiveMonth,
+    p_monthly_total_dh: pricing.monthlyTotal,
+    p_add_group_id: kind === "add" ? groupId : null,
+    p_remove_subject_id: kind === "remove" ? subjectId : null,
+    p_change_kind: kind,
+    p_subject_name: targetSubjectName,
+  });
+
+  if (rpcResult.error && !isMissingRpc(rpcResult.error)) {
+    return { error: dbMessage(rpcResult.error) };
+  }
+
+  if (isMissingRpc(rpcResult.error)) {
+    // Fallback using service-role client (preserves all history, payments & receipts)
+    const priceById = new Map(levelPlans.map((p) => [p.id, p.price]));
+    const amounts = distributeAmounts(pricing.planIds, priceById, pricing.monthlyTotal);
+    const prevMonth = shiftMonth(effectiveMonth, -1);
+    const dueDay = Number(settings?.due_day ?? 5);
+    const [yy, mm] = effectiveMonth.split("-").map(Number);
+    const dueDate = `${yy}-${String(mm).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+
+    if (effectiveMonth > currMonth) {
+      // Scheduled future change
+      const futureIds = allEnrollments.filter((e) => e.start_month >= effectiveMonth).map((e) => e.id);
+      if (futureIds.length > 0) {
+        const { data: futureInsts } = await admin
+          .from("installments")
+          .select("id, enrollment_id, payments(id)")
+          .in("enrollment_id", futureIds);
+        const lockedFutureEnrIds = new Set<string>();
+        const deletableInsts: string[] = [];
+        for (const inst of (futureInsts ?? []) as { id: string; enrollment_id: string; payments?: { id: string }[] }[]) {
+          if ((inst.payments ?? []).length > 0) {
+            lockedFutureEnrIds.add(inst.enrollment_id);
+          } else {
+            deletableInsts.push(inst.id);
+          }
+        }
+        if (deletableInsts.length > 0) {
+          await admin.from("installments").delete().in("id", deletableInsts);
+        }
+        const deletableFutureEnrIds = futureIds.filter((id) => !lockedFutureEnrIds.has(id));
+        if (deletableFutureEnrIds.length > 0) {
+          await admin.from("enrollments").delete().in("id", deletableFutureEnrIds);
+        }
+      }
+
+      const toClose = allEnrollments.filter(
+        (e) => e.start_month < effectiveMonth && (e.end_month == null || e.end_month >= effectiveMonth),
+      );
+      for (const e of toClose) {
+        const endM = e.start_month > prevMonth ? e.start_month : prevMonth;
+        await admin.from("enrollments").update({ end_month: endM }).eq("id", e.id);
+      }
+
+      const { error: insErr } = await admin.from("enrollments").insert(
+        pricing.planIds.map((planId, idx) => ({
+          student_id: studentId,
+          plan_id: planId,
+          monthly_amount_dh: amounts[idx],
+          start_month: effectiveMonth,
+          created_by: profile.id,
+        })),
+      );
+      if (insErr) return { error: dbMessage(insErr) };
+    } else {
+      // Current month change
+      const { data: currInsts } = await admin
+        .from("installments")
+        .select("id, enrollment_id, amount_due_dh, payments(amount_dh, voided_at)")
+        .eq("student_id", studentId)
+        .eq("period_month", currMonth);
+
+      type InstRow = {
+        id: string;
+        enrollment_id: string;
+        amount_due_dh: number;
+        payments?: { amount_dh: number; voided_at: string | null }[];
+      };
+      const instList = (currInsts ?? []) as InstRow[];
+      const paidInsts = instList.filter((i) => (i.payments ?? []).some((p) => !p.voided_at));
+      const referencedInsts = instList.filter((i) => (i.payments ?? []).length > 0);
+      const deletableInsts = instList.filter((i) => (i.payments ?? []).length === 0);
+      const totalPaid = instList.reduce(
+        (sum, i) =>
+          sum +
+          (i.payments ?? [])
+            .filter((p) => !p.voided_at)
+            .reduce((s, p) => s + Number(p.amount_dh || 0), 0),
+        0,
+      );
+
+      if (deletableInsts.length > 0) {
+        await admin
+          .from("installments")
+          .delete()
+          .in("id", deletableInsts.map((i) => i.id));
+      }
+
+      // Close or remove prior enrollments for current month and drop redundant unpaid future scheduled changes
+      const futureIds = allEnrollments.filter((e) => e.start_month > currMonth).map((e) => e.id);
+      if (futureIds.length > 0) {
+        const { data: futureInsts } = await admin
+          .from("installments")
+          .select("id, enrollment_id, payments(id)")
+          .in("enrollment_id", futureIds);
+        const lockedFutureEnrIds = new Set<string>();
+        const deletableFutureInsts: string[] = [];
+        for (const inst of (futureInsts ?? []) as {
+          id: string;
+          enrollment_id: string;
+          payments?: { id: string }[];
+        }[]) {
+          if ((inst.payments ?? []).length > 0) {
+            lockedFutureEnrIds.add(inst.enrollment_id);
+          } else {
+            deletableFutureInsts.push(inst.id);
+          }
+        }
+        if (deletableFutureInsts.length > 0) {
+          await admin.from("installments").delete().in("id", deletableFutureInsts);
+        }
+        const deletableFutureEnrIds = futureIds.filter((id) => !lockedFutureEnrIds.has(id));
+        if (deletableFutureEnrIds.length > 0) {
+          await admin.from("enrollments").delete().in("id", deletableFutureEnrIds);
+        }
+      }
+
+      const activeThisMonth = allEnrollments.filter(
+        (e) => e.start_month <= currMonth && (e.end_month == null || e.end_month >= currMonth),
+      );
+      const lockedEnrIds = new Set(referencedInsts.map((i) => i.enrollment_id));
+
+      for (const e of activeThisMonth) {
+        if (e.start_month < currMonth) {
+          const { error: uErr } = await admin
+            .from("enrollments")
+            .update({ end_month: prevMonth })
+            .eq("id", e.id);
+          if (uErr) return { error: dbMessage(uErr) };
+        } else if (!lockedEnrIds.has(e.id)) {
+          // Only delete if this enrollment has no installments referenced by any payment (valid or voided)
+          const { data: enrInsts } = await admin
+            .from("installments")
+            .select("id, payments(id)")
+            .eq("enrollment_id", e.id);
+          const hasAnyPayment = (enrInsts ?? []).some((i: { payments?: { id: string }[] }) => (i.payments ?? []).length > 0);
+          if (hasAnyPayment) {
+            const { error: uErr } = await admin
+              .from("enrollments")
+              .update({ end_month: currMonth })
+              .eq("id", e.id);
+            if (uErr) return { error: dbMessage(uErr) };
+          } else {
+            const { error: dErr } = await admin.from("enrollments").delete().eq("id", e.id);
+            if (dErr) return { error: dbMessage(dErr) };
+          }
+        } else {
+          const { error: uErr } = await admin
+            .from("enrollments")
+            .update({ end_month: currMonth })
+            .eq("id", e.id);
+          if (uErr) return { error: dbMessage(uErr) };
+        }
+      }
+
+      if (totalPaid === 0) {
+        const { data: insertedEnrs, error: insErr } = await admin
+          .from("enrollments")
+          .insert(
+            pricing.planIds.map((planId, idx) => ({
+              student_id: studentId,
+              plan_id: planId,
+              monthly_amount_dh: amounts[idx],
+              start_month: currMonth,
+              created_by: profile.id,
+            })),
+          )
+          .select("id, monthly_amount_dh");
+        if (insErr) return { error: dbMessage(insErr) };
+
+        if (insertedEnrs?.length) {
+          const { error: instErr } = await admin.from("installments").insert(
+            insertedEnrs.map((e: { id: string; monthly_amount_dh: number }) => ({
+              enrollment_id: e.id,
+              student_id: studentId,
+              period_month: currMonth,
+              due_date: dueDate,
+              amount_due_dh: e.monthly_amount_dh,
+            })),
+          );
+          if (instErr) return { error: dbMessage(instErr) };
+        }
+      } else {
+        // Always apply the new enrollment starting THIS month (currMonth) so the active formula
+        // and monthly due immediately reflect the change while keeping existing paid installments/receipts.
+        const alreadyBilled = paidInsts.reduce((sum, i) => sum + Number(i.amount_due_dh || 0), 0);
+
+        const { data: insertedEnrs, error: insErr } = await admin
+          .from("enrollments")
+          .insert(
+            pricing.planIds.map((planId, idx) => ({
+              student_id: studentId,
+              plan_id: planId,
+              monthly_amount_dh: amounts[idx],
+              start_month: currMonth,
+              created_by: profile.id,
+            })),
+          )
+          .select("id, monthly_amount_dh");
+        if (insErr) return { error: dbMessage(insErr) };
+
+        const delta = Math.max(0, pricing.monthlyTotal - totalPaid);
+        if (delta > 0 && insertedEnrs?.length) {
+          // Create ONE single adjustment installment for the exact added amount (e.g. +150 DH)
+          // rather than splitting across existing already-paid subjects.
+          const targetEnr = insertedEnrs[insertedEnrs.length - 1] as { id: string };
+          const { error: instErr } = await admin.from("installments").insert({
+            enrollment_id: targetEnr.id,
+            student_id: studentId,
+            period_month: currMonth,
+            due_date: dueDate,
+            amount_due_dh: delta,
+          });
+          if (instErr) return { error: dbMessage(instErr) };
+        }
+      }
+
+      // Sync group membership immediately for current month
+      if (kind === "add" && groupId) {
+        const { data: grp } = await admin
+          .from("groups")
+          .select("id, subject_id")
+          .eq("id", groupId)
+          .maybeSingle();
+        if (grp) {
+          const { data: existingGm } = await admin
+            .from("group_members")
+            .select("id, group_id, group:groups(subject_id)")
+            .eq("student_id", studentId)
+            .is("left_on", null);
+          const sameSubjectOther = (existingGm ?? []).filter(
+            (m: { group_id: string; group?: { subject_id?: string } | { subject_id?: string }[] | null }) => {
+              const g = Array.isArray(m.group) ? m.group[0] : m.group;
+              return g?.subject_id === grp.subject_id && m.group_id !== groupId;
+            },
+          );
+          for (const m of sameSubjectOther) {
+            await admin.from("group_members").update({ left_on: todayInCasablanca() }).eq("id", m.id);
+          }
+          const alreadyIn = (existingGm ?? []).some((m: { group_id: string }) => m.group_id === groupId);
+          if (!alreadyIn) {
+            await admin.from("group_members").insert({
+              student_id: studentId,
+              group_id: groupId,
+              joined_on: todayInCasablanca(),
+            });
+          }
+        }
+      } else if (kind === "remove") {
+        const { data: existingGm } = await admin
+          .from("group_members")
+          .select("id, group:groups(subject_id)")
+          .eq("student_id", studentId)
+          .is("left_on", null);
+        for (const m of existingGm ?? []) {
+          const g = Array.isArray(m.group) ? m.group[0] : m.group;
+          if ((g as { subject_id?: string } | null)?.subject_id === subjectId) {
+            await admin.from("group_members").update({ left_on: todayInCasablanca() }).eq("id", m.id);
+          }
+        }
+      }
+    }
+
+    await admin.from("audit_log").insert({
+      actor_id: profile.id,
+      action: "student_subject_change",
+      entity: "students",
+      entity_id: studentId,
+      details: {
+        kind,
+        subject_id: subjectId,
+        subject_name: targetSubjectName,
+        effective_month: effectiveMonth,
+        old_due_dh: currentDue,
+        new_due_dh: pricing.monthlyTotal,
+        plan_ids: pricing.planIds,
+        group_id: groupId,
+      },
+    });
+  }
+
+  // 2. If requested, collect the full remaining balance for effectiveMonth in the same operation
+  const recordedReceipts: string[] = [];
+  let collectedNow = 0;
+
+  if (collectPayment) {
+    const dueDay = Number(settings?.due_day ?? 5);
+    const [yy, mm] = effectiveMonth.split("-").map(Number);
+    const dueDate = `${yy}-${String(mm).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+
+    // For a future month, ensure installments exist for the newly created enrollments at effectiveMonth
+    if (effectiveMonth > currMonth) {
+      const { data: effEnrs } = await admin
+        .from("enrollments")
+        .select("id, monthly_amount_dh")
+        .eq("student_id", studentId)
+        .eq("start_month", effectiveMonth);
+
+      const { data: existingEffInsts } = await admin
+        .from("installments")
+        .select("id, enrollment_id")
+        .eq("student_id", studentId)
+        .eq("period_month", effectiveMonth);
+
+      const coveredEnrIds = new Set(
+        (existingEffInsts ?? []).map((i: { enrollment_id: string }) => i.enrollment_id),
+      );
+      const missingEnrs = (effEnrs ?? []).filter(
+        (e: { id: string }) => !coveredEnrIds.has(e.id),
+      );
+
+      if (missingEnrs.length > 0) {
+        const { error: instCreateErr } = await admin.from("installments").insert(
+          missingEnrs.map((e: { id: string; monthly_amount_dh: number }) => ({
+            enrollment_id: e.id,
+            student_id: studentId,
+            period_month: effectiveMonth,
+            due_date: dueDate,
+            amount_due_dh: Number(e.monthly_amount_dh || 0),
+          })),
+        );
+        if (instCreateErr) return { error: dbMessage(instCreateErr) };
+      }
+    }
+
+    // Load ONLY installments belonging to active (non-closed) enrollments for effectiveMonth,
+    // and cap total collected amount to the exact remaining delta (newDue - totalAlreadyPaid)
+    // so old closed/voided installments are NEVER re-collected.
+    const [activeEnrsRes, allMonthInstsRes] = await Promise.all([
+      admin
+        .from("enrollments")
+        .select("id, monthly_amount_dh, start_month, end_month")
+        .eq("student_id", studentId)
+        .lte("start_month", effectiveMonth)
+        .or(`end_month.is.null,end_month.gt.${effectiveMonth}`),
+      admin
+        .from("installments")
+        .select("id, enrollment_id, amount_due_dh, payments(amount_dh, voided_at)")
+        .eq("student_id", studentId)
+        .eq("period_month", effectiveMonth)
+        .order("created_at", { ascending: true }),
+    ]);
+
+    if (allMonthInstsRes.error) return { error: dbMessage(allMonthInstsRes.error) };
+
+    const activeEnrList = (activeEnrsRes.data ?? []) as { id: string; monthly_amount_dh: number }[];
+    const activeEnrIds = new Set(activeEnrList.map((e) => e.id));
+    const activeMonthlyDue = activeEnrList.reduce((s, e) => s + Number(e.monthly_amount_dh || 0), 0);
+
+    const allMonthInsts = (allMonthInstsRes.data ?? []) as {
+      id: string;
+      enrollment_id: string;
+      amount_due_dh: number;
+      payments?: { amount_dh: number; voided_at: string | null }[];
+    }[];
+
+    const alreadyPaidForMonth = allMonthInsts.reduce(
+      (sum, inst) =>
+        sum +
+        (inst.payments ?? [])
+          .filter((p) => !p.voided_at)
+          .reduce((s, p) => s + Number(p.amount_dh || 0), 0),
+      0,
+    );
+
+    let remainingToCollect = Math.max(0, activeMonthlyDue - alreadyPaidForMonth);
+    const targetInsts = allMonthInsts.filter((inst) => activeEnrIds.has(inst.enrollment_id));
+
+    const paidOn = todayInCasablanca();
+    let payIdx = 0;
+
+    for (const inst of targetInsts) {
+      if (remainingToCollect <= 0) break;
+      const alreadyPaidOnInst = (inst.payments ?? [])
+        .filter((p) => !p.voided_at)
+        .reduce((s, p) => s + Number(p.amount_dh || 0), 0);
+      const openAmt = Math.min(
+        remainingToCollect,
+        Math.max(0, Number(inst.amount_due_dh || 0) - alreadyPaidOnInst),
+      );
+      if (openAmt <= 0) continue;
+      remainingToCollect -= openAmt;
+
+      const keyForInst =
+        payIdx === 0
+          ? idempotencyKey
+          : `${idempotencyKey.slice(0, 35)}${((parseInt(idempotencyKey.slice(35), 16) + payIdx) % 16).toString(16)}`;
+      payIdx += 1;
+
+      const { data: payRow, error: payErr } = await supabase.rpc("record_payment", {
+        p_installment_id: inst.id,
+        p_amount: openAmt,
+        p_method: paymentMethod,
+        p_paid_on: paidOn,
+        p_notes:
+          kind === "add"
+            ? `Ajout de ${targetSubjectName}`
+            : `Ajustement après retrait de ${targetSubjectName}`,
+        p_idempotency_key: keyForInst,
+      });
+      if (payErr) return { error: dbMessage(payErr) };
+
+      const rec = one(payRow) as { receipt_number?: string; amount_dh?: number } | null;
+      if (rec?.receipt_number) recordedReceipts.push(rec.receipt_number);
+      collectedNow += openAmt;
+    }
+  }
+
+  // 3. When removing a subject creates an overpayment on effectiveMonth, reverse the excess in cash
+  // via the official void_payment RPC so center collections decrease by the exact removed amount.
+  let refundedNow = 0;
+  if (kind === "remove" && refundOverpayment) {
+    const [activeEnrsRes, monthInstsRes] = await Promise.all([
+      admin
+        .from("enrollments")
+        .select("id, monthly_amount_dh, start_month, end_month")
+        .eq("student_id", studentId)
+        .lte("start_month", effectiveMonth)
+        .or(`end_month.is.null,end_month.gt.${effectiveMonth}`),
+      admin
+        .from("installments")
+        .select("id, enrollment_id, payments(id, amount_dh, method, paid_on, voided_at, created_at)")
+        .eq("student_id", studentId)
+        .eq("period_month", effectiveMonth),
+    ]);
+
+    const activeEnrList = (activeEnrsRes.data ?? []) as { id: string; monthly_amount_dh: number }[];
+    const activeMonthlyDue = activeEnrList.reduce((s, e) => s + Number(e.monthly_amount_dh || 0), 0);
+
+    type ValidPay = {
+      id: string;
+      amount_dh: number;
+      method: "cash" | "transfer" | "check";
+      paid_on: string;
+      created_at: string;
+    };
+    const validPayments: ValidPay[] = [];
+    for (const inst of (monthInstsRes.data ?? []) as {
+      id: string;
+      payments?: {
+        id: string;
+        amount_dh: number;
+        method: "cash" | "transfer" | "check";
+        paid_on: string;
+        voided_at: string | null;
+        created_at: string;
+      }[];
+    }[]) {
+      for (const p of inst.payments ?? []) {
+        if (!p.voided_at) {
+          validPayments.push({
+            id: p.id,
+            amount_dh: Number(p.amount_dh || 0),
+            method: p.method || "cash",
+            paid_on: p.paid_on,
+            created_at: p.created_at,
+          });
+        }
+      }
+    }
+    validPayments.sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const totalPaidForMonth = validPayments.reduce((s, p) => s + p.amount_dh, 0);
+    const excess = Math.max(0, totalPaidForMonth - activeMonthlyDue);
+
+    if (excess > 0) {
+      const reason = `Retrait de ${targetSubjectName} (-${excess} DH)`;
+
+      // Case A: Exact single payment match (most recent first, e.g. the 150 DH added earlier)
+      const exactSingle = validPayments.find((p) => p.amount_dh === excess);
+      let exactSet: ValidPay[] | null = exactSingle ? [exactSingle] : null;
+
+      // Case B: Greedy subset of recent payments summing exactly to excess
+      if (!exactSet) {
+        let sum = 0;
+        const picked: ValidPay[] = [];
+        for (const p of validPayments) {
+          if (sum + p.amount_dh <= excess) {
+            picked.push(p);
+            sum += p.amount_dh;
+            if (sum === excess) break;
+          }
+        }
+        if (sum === excess) exactSet = picked;
+      }
+
+      if (exactSet) {
+        for (const p of exactSet) {
+          const { error: vErr } = await supabase.rpc("void_payment", {
+            p_payment_id: p.id,
+            p_reason: reason,
+          });
+          if (vErr) return { error: dbMessage(vErr) };
+          refundedNow += p.amount_dh;
+        }
+      } else {
+        // Case C: Single larger payment (e.g. 450 DH paid at once, removing 150 DH -> void 450 & record 300)
+        const donor = validPayments.find((p) => p.amount_dh > excess);
+        const targetEnr = activeEnrList[0];
+        if (donor && targetEnr) {
+          const { error: vErr } = await supabase.rpc("void_payment", {
+            p_payment_id: donor.id,
+            p_reason: reason,
+          });
+          if (vErr) return { error: dbMessage(vErr) };
+
+          const netAmount = donor.amount_dh - excess;
+          const dueDay = Number(settings?.due_day ?? 5);
+          const [yy, mm] = effectiveMonth.split("-").map(Number);
+          const dueDate = `${yy}-${String(mm).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+
+          const { data: newInst, error: instErr } = await admin
+            .from("installments")
+            .insert({
+              enrollment_id: targetEnr.id,
+              student_id: studentId,
+              period_month: effectiveMonth,
+              due_date: dueDate,
+              amount_due_dh: netAmount,
+            })
+            .select("id")
+            .single();
+          if (instErr || !newInst) return { error: instErr ? dbMessage(instErr) : "Erreur création échéance." };
+
+          const { error: pErr } = await supabase.rpc("record_payment", {
+            p_installment_id: newInst.id,
+            p_amount: netAmount,
+            p_method: donor.method,
+            p_paid_on: donor.paid_on,
+            p_notes: `Solde maintenu après retrait de ${targetSubjectName}`,
+            p_idempotency_key: crypto.randomUUID(),
+          });
+          if (pErr) return { error: dbMessage(pErr) };
+          refundedNow += excess;
+        }
+      }
+    }
+  }
+
+  revalidatePath(`/eleves/${studentId}`);
+  revalidatePath(`/eleves/niveaux/${student.level_id}`);
+  revalidatePath("/eleves");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/");
+
+  const monthLabel = formatMonth(effectiveMonth);
+  const capitalizedMonth = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  const actionLabel = kind === "add" ? `${targetSubjectName} ajoutée` : `${targetSubjectName} retirée`;
+
+  if (collectPayment && collectedNow > 0) {
+    const receiptSuffix =
+      recordedReceipts.length > 0 ? ` · Reçu ${recordedReceipts[recordedReceipts.length - 1]}` : "";
+    return {
+      ok: `${capitalizedMonth} · ${formatDh(pricing.monthlyTotal)} encaissés · Payé${receiptSuffix}`,
+    };
+  }
+
+  if (refundedNow > 0) {
+    return {
+      ok: `${actionLabel} · ${formatDh(refundedNow)} retirés des encaissements · nouveau total ${formatDh(pricing.monthlyTotal)} / mois.`,
+    };
+  }
+
+  return {
+    ok:
+      effectiveMonth === currMonth
+        ? `${actionLabel} dès ce mois · nouveau total ${formatDh(pricing.monthlyTotal)} / mois.`
+        : `${actionLabel} programmé à partir de ${monthLabel} · ${formatDh(pricing.monthlyTotal)} / mois.`,
+  };
+}
+
+export async function cancelFutureStudentChange(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "").trim();
+  const effectiveMonth = String(formData.get("effective_month") ?? "").trim();
+  const currMonth = currentMonth();
+
+  if (!studentId || !effectiveMonth || effectiveMonth <= currMonth) {
+    return { error: "Seul un changement futur peut être annulé." };
+  }
+
+  const rpcResult = await supabase.rpc("cancel_future_student_change", {
+    p_student_id: studentId,
+    p_effective_month: effectiveMonth,
+  });
+
+  if (rpcResult.error && !isMissingRpc(rpcResult.error)) {
+    return { error: dbMessage(rpcResult.error) };
+  }
+
+  const admin = createAdminClient();
+  const { data: student } = await admin.from("students").select("level_id").eq("id", studentId).maybeSingle();
+
+  if (isMissingRpc(rpcResult.error)) {
+    const prevMonth = shiftMonth(effectiveMonth, -1);
+    const { data: futureEnrs } = await admin
+      .from("enrollments")
+      .select("id")
+      .eq("student_id", studentId)
+      .gte("start_month", effectiveMonth);
+    const futureIds = (futureEnrs ?? []).map((e: { id: string }) => e.id);
+    if (futureIds.length > 0) {
+      const { data: futureInsts } = await admin
+        .from("installments")
+        .select("id, enrollment_id, payments(id)")
+        .in("enrollment_id", futureIds);
+      const lockedFutureEnrIds = new Set<string>();
+      const deletable: string[] = [];
+      for (const inst of (futureInsts ?? []) as { id: string; enrollment_id: string; payments?: { id: string }[] }[]) {
+        if ((inst.payments ?? []).length > 0) {
+          lockedFutureEnrIds.add(inst.enrollment_id);
+        } else {
+          deletable.push(inst.id);
+        }
+      }
+      if (deletable.length > 0) {
+        await admin.from("installments").delete().in("id", deletable);
+      }
+      const deletableFutureEnrIds = futureIds.filter((id) => !lockedFutureEnrIds.has(id));
+      if (deletableFutureEnrIds.length > 0) {
+        await admin.from("enrollments").delete().in("id", deletableFutureEnrIds);
+      }
+    }
+
+    await admin
+      .from("enrollments")
+      .update({ end_month: null })
+      .eq("student_id", studentId)
+      .eq("end_month", prevMonth);
+
+    await admin.from("audit_log").insert({
+      actor_id: profile.id,
+      action: "student_subject_change_cancelled",
+      entity: "students",
+      entity_id: studentId,
+      details: { effective_month: effectiveMonth },
+    });
+  }
+
+  revalidatePath(`/eleves/${studentId}`);
+  if (student?.level_id) revalidatePath(`/eleves/niveaux/${student.level_id}`);
+  revalidatePath("/eleves");
+  return { ok: "Changement futur annulé." };
 }
 
 export async function assignGroup(formData: FormData) {
@@ -233,7 +1133,9 @@ export async function recordPayment(_state: ActionState, formData: FormData): Pr
   revalidatePath("/paiements");
   revalidatePath("/");
   revalidatePath("/retards");
-  redirect(`/paiements?recu=${row?.id ?? ""}`);
+  const paidOn = String(formData.get("paid_on") ?? todayInCasablanca());
+  const mois = paidOn.slice(0, 7);
+  redirect(`/paiements?mois=${mois}&recu=${row?.id ?? ""}`);
 }
 
 export async function voidPayment(formData: FormData) {
@@ -248,22 +1150,159 @@ export async function voidPayment(formData: FormData) {
   return { ok: "Encaissement annulé et journalisé." };
 }
 
-export async function saveTeacher(_state: ActionState, formData: FormData): Promise<ActionState> {
+export type TeacherActionState = ActionState & {
+  teacher?: {
+    id: string;
+    full_name: string;
+    phone: string | null;
+    active: boolean;
+  };
+  archivedId?: string;
+  deletedId?: string;
+  reassignedGroupIds?: string[];
+  replacementTeacher?: { id: string; full_name: string } | null;
+};
+
+export async function saveTeacher(_state: TeacherActionState, formData: FormData): Promise<TeacherActionState> {
   const { supabase } = await requireRoles(["admin"]);
-  const name = String(formData.get("full_name") ?? "").trim();
-  if (name.length < 3) return { error: "Indiquez le nom du professeur." };
-  const id = String(formData.get("id") ?? "");
+  const rawFull = String(formData.get("full_name") ?? "").trim();
+  const lastName = String(formData.get("last_name") ?? "").trim();
+  const firstName = String(formData.get("first_name") ?? "").trim();
+
+  const nameCheck = rawFull
+    ? validateTeacherName(rawFull, "")
+    : validateTeacherName(lastName, firstName);
+  if (!nameCheck.ok || !nameCheck.fullName) {
+    return { error: nameCheck.error ?? "Indiquez le nom du professeur." };
+  }
+
+  const phoneCheck = validateMoroccanPhone(String(formData.get("phone") ?? ""));
+  if (!phoneCheck.ok) {
+    return { error: phoneCheck.error ?? "Numéro de téléphone invalide." };
+  }
+
+  const id = String(formData.get("id") ?? "").trim();
   const payload = {
-    full_name: name,
-    phone: String(formData.get("phone") ?? "").trim() || null,
+    full_name: nameCheck.fullName,
+    phone: phoneCheck.formatted,
     active: formData.get("active") !== "off",
   };
-  const { error } = id
-    ? await supabase.from("teachers").update(payload).eq("id", id)
-    : await supabase.from("teachers").insert(payload);
+
+  const { data, error } = id
+    ? await supabase.from("teachers").update(payload).eq("id", id).select("id, full_name, phone, active").single()
+    : await supabase.from("teachers").insert(payload).select("id, full_name, phone, active").single();
+
   if (error) return { error: dbMessage(error) };
   revalidatePath("/professeurs");
-  return { ok: "Professeur enregistré." };
+  revalidatePath("/enseignants");
+  return {
+    ok: id ? "Coordonnées mises à jour." : "Professeur ajouté.",
+    teacher: data as { id: string; full_name: string; phone: string | null; active: boolean },
+  };
+}
+
+export async function removeOrArchiveTeacher(
+  _state: TeacherActionState,
+  formData: FormData,
+): Promise<TeacherActionState> {
+  const { supabase, profile } = await requireRoles(["admin"]);
+  const teacherId = String(formData.get("teacher_id") ?? "").trim();
+  const mode = String(formData.get("mode") ?? "archive").trim() as "archive" | "delete";
+  const replacementId = String(formData.get("replacement_teacher_id") ?? "").trim() || null;
+
+  if (!teacherId) return { error: "Professeur introuvable." };
+  if (replacementId && replacementId === teacherId) {
+    return { error: "Choisissez un autre professeur comme remplaçant." };
+  }
+
+  const admin = createAdminClient();
+  const [{ data: teacher }, { data: groups }, { count: payoutCount }] = await Promise.all([
+    admin.from("teachers").select("id, full_name, active").eq("id", teacherId).maybeSingle(),
+    admin.from("groups").select("id, active").eq("teacher_id", teacherId),
+    admin.from("teacher_payouts").select("id", { count: "exact", head: true }).eq("teacher_id", teacherId),
+  ]);
+
+  if (!teacher) return { error: "Professeur introuvable." };
+
+  const allGroups = groups ?? [];
+  const activeGroups = allGroups.filter((g: { active: boolean }) => g.active);
+  const hasLinkedData = allGroups.length > 0 || (payoutCount ?? 0) > 0;
+
+  if (mode === "delete") {
+    if (hasLinkedData) {
+      return {
+        error:
+          "Ce professeur a des affectations ou un historique de règlements. Utilisez « Archiver » pour conserver l'historique.",
+      };
+    }
+    const { error: delErr } = await admin.from("teachers").delete().eq("id", teacherId);
+    if (delErr) return { error: dbMessage(delErr) };
+    await admin.from("audit_log").insert({
+      actor_id: profile.id,
+      action: "teacher_deleted",
+      entity: "teachers",
+      entity_id: teacherId,
+      details: { full_name: teacher.full_name },
+    });
+    revalidatePath("/enseignants");
+    revalidatePath("/professeurs");
+    return { ok: `${teacher.full_name} a été supprimé définitivement.`, deletedId: teacherId };
+  }
+
+  // Archive mode: reassign active groups if replacement provided (or unassign), then set active = false
+  let replacementTeacher: { id: string; full_name: string } | null = null;
+  if (replacementId) {
+    const { data: rep } = await admin
+      .from("teachers")
+      .select("id, full_name, active")
+      .eq("id", replacementId)
+      .maybeSingle();
+    if (!rep || !rep.active) return { error: "Professeur remplaçant introuvable ou inactif." };
+    replacementTeacher = { id: rep.id as string, full_name: rep.full_name as string };
+  }
+
+  const reassignedGroupIds = activeGroups.map((g: { id: string }) => g.id);
+  if (reassignedGroupIds.length > 0) {
+    const { error: grpErr } = await admin
+      .from("groups")
+      .update({ teacher_id: replacementId })
+      .in("id", reassignedGroupIds);
+    if (grpErr) return { error: dbMessage(grpErr) };
+  }
+
+  const { error: archErr } = await admin
+    .from("teachers")
+    .update({ active: false })
+    .eq("id", teacherId);
+  if (archErr) return { error: dbMessage(archErr) };
+
+  await admin.from("audit_log").insert({
+    actor_id: profile.id,
+    action: "teacher_archived",
+    entity: "teachers",
+    entity_id: teacherId,
+    details: {
+      full_name: teacher.full_name,
+      reassigned_groups: reassignedGroupIds.length,
+      replacement_teacher_id: replacementId,
+    },
+  });
+
+  revalidatePath("/enseignants");
+  revalidatePath("/professeurs");
+  return {
+    ok: `${teacher.full_name} a été archivé.`,
+    archivedId: teacherId,
+    reassignedGroupIds,
+    replacementTeacher,
+  };
+}
+
+function plusTwoHours(start: string) {
+  const [hour, minute] = start.split(":").map(Number);
+  const total = (Number.isFinite(hour) ? hour : 18) * 60 + (Number.isFinite(minute) ? minute : 0) + 120;
+  if (total >= 24 * 60) return "23:59";
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 export async function saveGroup(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -275,16 +1314,27 @@ export async function saveGroup(_state: ActionState, formData: FormData): Promis
     teacher_id: String(formData.get("teacher_id") ?? "") || null,
     weekday: Number(formData.get("weekday") ?? 1),
     start_time: String(formData.get("start_time") ?? "18:00"),
-    end_time: String(formData.get("end_time") ?? "20:00"),
+    end_time: String(formData.get("end_time") ?? ""),
     active: formData.get("active") !== "off",
   };
-  if (payload.name.length < 2) return { error: "Nommez le groupe." };
+  if (!payload.end_time) payload.end_time = plusTwoHours(payload.start_time);
+  if (!payload.name) {
+    const [{ data: level }, { data: subject }] = await Promise.all([
+      supabase.from("levels").select("code").eq("id", payload.level_id).maybeSingle(),
+      supabase.from("subjects").select("name").eq("id", payload.subject_id).maybeSingle(),
+    ]);
+    const day = ["", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][payload.weekday] ?? "";
+    payload.name = [level?.code, subject?.name, day].filter(Boolean).join(" · ");
+  }
+  if (payload.name.length < 2) return { error: "Choisissez le niveau et la matière." };
   const id = String(formData.get("id") ?? "");
   const { error } = id
     ? await supabase.from("groups").update(payload).eq("id", id)
     : await supabase.from("groups").insert(payload);
   if (error) return { error: dbMessage(error) };
   revalidatePath("/groupes");
+  revalidatePath("/eleves");
+  revalidatePath("/eleves/classes");
   return { ok: "Groupe enregistré." };
 }
 
@@ -301,7 +1351,10 @@ export async function recordPayout(_state: ActionState, formData: FormData): Pro
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/professeurs");
-  return { ok: "Versement enregistré." };
+  revalidatePath("/");
+  revalidatePath("/bilans");
+  revalidatePath("/enseignants");
+  return { ok: "Salaire marqué payé." };
 }
 
 export async function voidPayout(formData: FormData) {
@@ -439,6 +1492,10 @@ export async function changeFormulaAction(_state: ActionState, formData: FormDat
   return (await changeFormula(String(formData.get("student_id") ?? ""), formData)) ?? {};
 }
 
+export async function applyStudentReductionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return applyStudentReduction(_state, formData);
+}
+
 export async function assignGroupAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return (await assignGroup(formData)) ?? {};
 }
@@ -487,4 +1544,234 @@ export async function resetMemberPassword(_state: ActionState, formData: FormDat
   const { error } = await admin.auth.admin.updateUserById(String(formData.get("id") ?? ""), { password });
   if (error) return { error: error.message };
   return { ok: "Mot de passe réinitialisé." };
+}
+
+async function saveExpenseAttachment(supabase: Awaited<ReturnType<typeof createClient>>, expenseId: string, file: File | null) {
+  if (!file || file.size === 0) return null;
+  if (file.size > 5 * 1024 * 1024) throw new Error("Le justificatif dépasse 5 Mo.");
+  const ext = file.name.toLowerCase().endsWith(".png")
+    ? "png"
+    : file.name.toLowerCase().endsWith(".webp")
+      ? "webp"
+      : file.name.toLowerCase().endsWith(".pdf")
+        ? "pdf"
+        : "jpg";
+  const path = `${expenseId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("expense-receipts").upload(path, file, {
+    contentType: file.type || undefined,
+    upsert: false,
+  });
+  if (error) throw new Error(error.message);
+  const { error: setError } = await supabase.rpc("set_expense_attachment", { p_id: expenseId, p_path: path });
+  if (setError) throw new Error(dbMessage(setError));
+  return path;
+}
+
+type CreatedExpensePayload = {
+  id: string;
+  label: string;
+  categoryId: string;
+  amountDue: number;
+  periodMonth: string;
+  dueDate: string;
+  notes: string | null;
+};
+
+type CreatedExpensePaymentPayload = {
+  id: string;
+  expenseId: string;
+  amount: number;
+  paidOn: string;
+  method: string;
+  notes: string | null;
+};
+
+export type ExpenseActionState = ActionState & {
+  expense?: CreatedExpensePayload;
+  payment?: CreatedExpensePaymentPayload;
+};
+
+const recentExpenseKeys = new Map<string, { expiresAt: number; result: ExpenseActionState }>();
+
+function normalizeMonthDate(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return `${trimmed.slice(0, 7)}-01`;
+  return currentMonth();
+}
+
+export async function createCenterExpense(_state: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const label = String(formData.get("label") ?? "").trim();
+  const categoryId = String(formData.get("category_id") ?? "");
+  const amount = Number(formData.get("amount_due_dh"));
+  const periodMonth = normalizeMonthDate(String(formData.get("period_month") ?? ""));
+  const dueDate = String(formData.get("due_date") ?? "").trim() || todayInCasablanca();
+  const notes = String(formData.get("notes") ?? "");
+  const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
+
+  if (idempotencyKey) {
+    const now = Date.now();
+    for (const [k, entry] of recentExpenseKeys) {
+      if (entry.expiresAt <= now) recentExpenseKeys.delete(k);
+    }
+    const existing = recentExpenseKeys.get(idempotencyKey);
+    if (existing) return existing.result;
+  }
+
+  if (label.length < 2) return { error: "Indiquez le libellé de la charge." };
+  if (!categoryId) return { error: "Choisissez une catégorie." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant dû invalide." };
+
+  const roundedAmount = Math.round(amount);
+  const { data, error } = await supabase.rpc("create_center_expense", {
+    p_label: label,
+    p_category_id: categoryId,
+    p_amount_due: roundedAmount,
+    p_period_month: periodMonth,
+    p_due_date: dueDate,
+    p_notes: notes,
+  });
+  if (error) return { error: dbMessage(error) };
+
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  const createdId = String(row?.id ?? "");
+
+  try {
+    if (createdId) {
+      await saveExpenseAttachment(supabase, createdId, formData.get("attachment") as File | null);
+    }
+  } catch (attachmentError) {
+    revalidatePath("/charges");
+    return {
+      error:
+        attachmentError instanceof Error
+          ? `Charge créée, mais justificatif refusé : ${attachmentError.message}`
+          : "Charge créée, mais le justificatif n'a pas été enregistré.",
+    };
+  }
+
+  const result: ExpenseActionState = {
+    ok: "Charge ajoutée.",
+    expense: createdId
+      ? {
+          id: createdId,
+          label: String(row?.label ?? label),
+          categoryId: String(row?.category_id ?? categoryId),
+          amountDue: Number(row?.amount_due_dh ?? roundedAmount),
+          periodMonth: String(row?.period_month ?? periodMonth),
+          dueDate: String(row?.due_date ?? dueDate),
+          notes: (row?.notes as string | null) ?? (notes.trim() || null),
+        }
+      : undefined,
+  };
+
+  if (idempotencyKey) {
+    recentExpenseKeys.set(idempotencyKey, { expiresAt: Date.now() + 60_000, result });
+  }
+
+  revalidatePath("/charges");
+  revalidatePath("/bilans");
+  revalidatePath("/");
+  return result;
+}
+
+export async function updateCenterExpense(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const id = String(formData.get("expense_id") ?? "");
+  const { error } = await supabase.rpc("update_center_expense", {
+    p_id: id,
+    p_label: String(formData.get("label") ?? "").trim(),
+    p_category_id: String(formData.get("category_id") ?? ""),
+    p_amount_due: Math.round(Number(formData.get("amount_due_dh"))),
+    p_period_month: String(formData.get("period_month") ?? ""),
+    p_due_date: String(formData.get("due_date") ?? ""),
+    p_notes: String(formData.get("notes") ?? ""),
+  });
+  if (error) return { error: dbMessage(error) };
+  try {
+    await saveExpenseAttachment(supabase, id, formData.get("attachment") as File | null);
+  } catch (attachmentError) {
+    revalidatePath("/charges");
+    return {
+      error:
+        attachmentError instanceof Error
+          ? `Charge mise à jour, mais justificatif refusé : ${attachmentError.message}`
+          : "Charge mise à jour, mais le justificatif n'a pas été enregistré.",
+    };
+  }
+  revalidatePath("/charges");
+  revalidatePath("/bilans");
+  return { ok: "Charge mise à jour." };
+}
+
+export async function voidCenterExpense(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const { error } = await supabase.rpc("void_center_expense", {
+    p_id: String(formData.get("expense_id") ?? ""),
+    p_reason: String(formData.get("reason") ?? ""),
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/charges");
+  revalidatePath("/bilans");
+  return { ok: "Charge annulée." };
+}
+
+export async function recordExpensePayment(_state: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const amount = Number(formData.get("amount"));
+  const expenseId = String(formData.get("expense_id") ?? "");
+  const paidOn = String(formData.get("paid_on") ?? todayInCasablanca());
+  const method = String(formData.get("method") ?? "cash");
+  const notes = String(formData.get("notes") ?? "");
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant invalide." };
+  const roundedAmount = Math.round(amount);
+  const { data, error } = await supabase.rpc("record_expense_payment", {
+    p_expense_id: expenseId,
+    p_amount: roundedAmount,
+    p_paid_on: paidOn,
+    p_method: method,
+    p_notes: notes,
+    p_idempotency_key: String(formData.get("idempotency_key") ?? crypto.randomUUID()),
+  });
+  if (error) return { error: dbMessage(error) };
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  revalidatePath("/charges");
+  revalidatePath("/bilans");
+  revalidatePath("/");
+  return {
+    ok: "Règlement enregistré.",
+    payment: {
+      id: String(row?.id ?? crypto.randomUUID()),
+      expenseId,
+      amount: Number(row?.amount_dh ?? roundedAmount),
+      paidOn: String(row?.paid_on ?? paidOn),
+      method: String(row?.method ?? method),
+      notes: (row?.notes as string | null) ?? (notes.trim() || null),
+    },
+  };
+}
+
+export async function voidExpensePayment(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const { error } = await supabase.rpc("void_expense_payment", {
+    p_payment_id: String(formData.get("payment_id") ?? ""),
+    p_reason: String(formData.get("reason") ?? ""),
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/charges");
+  revalidatePath("/bilans");
+  return { ok: "Règlement annulé." };
+}
+
+export async function createExpenseCategory(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const { error } = await supabase.rpc("create_expense_category", {
+    p_code: String(formData.get("code") ?? ""),
+    p_name: String(formData.get("name") ?? ""),
+    p_sort_order: Number(formData.get("sort_order") ?? 100),
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/charges");
+  return { ok: "Catégorie ajoutée." };
 }

@@ -36,24 +36,42 @@ export function monthEnd(month: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function formatMonth(month: string): string {
+export function formatMonth(month: string, locale = "fr-MA"): string {
   const [year, monthIndex] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(locale, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, monthIndex - 1, 1)));
 }
 
-export function formatDay(iso: string): string {
+export function formatDay(iso: string, locale = "fr-MA"): string {
   const [year, monthIndex, day] = iso.slice(0, 10).split("-").map(Number);
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, monthIndex - 1, day)));
 }
+
+/** Nombre de jours calendaires entre deux dates ISO (YYYY-MM-DD). */
+export function daysBetween(fromIso: string, toIso: string): number {
+  const from = Date.UTC(
+    Number(fromIso.slice(0, 4)),
+    Number(fromIso.slice(5, 7)) - 1,
+    Number(fromIso.slice(8, 10)),
+  );
+  const to = Date.UTC(
+    Number(toIso.slice(0, 4)),
+    Number(toIso.slice(5, 7)) - 1,
+    Number(toIso.slice(8, 10)),
+  );
+  return Math.round((to - from) / 86_400_000);
+}
+
+/** Après tant de jours de retard → à appeler (risque de quitter le centre). */
+export const OVERDUE_CALL_AFTER_DAYS = 5;
 
 export function formatTime(value: string): string {
   return value.slice(0, 5);

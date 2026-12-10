@@ -20,17 +20,25 @@ type Installment = {
   status: "paid" | "partial" | "pending" | "overdue";
 };
 
-export function PaymentForm({ installments, initialStudent }: { installments: Installment[]; initialStudent?: string }) {
+export function PaymentForm({
+  installments,
+  initialStudent,
+  initialInstallment,
+}: {
+  installments: Installment[];
+  initialStudent?: string;
+  initialInstallment?: string;
+}) {
   const [key] = useState(() => crypto.randomUUID());
   const [studentId, setStudentId] = useState(initialStudent ?? "");
-  const [installmentId, setInstallmentId] = useState("");
+  const [installmentId, setInstallmentId] = useState(initialInstallment ?? "");
   const students = useMemo(() => {
     const map = new Map<string, string>();
     installments.forEach((item) => map.set(item.studentId, item.studentName));
     return [...map.entries()];
   }, [installments]);
   const visible = installments.filter((item) => !studentId || item.studentId === studentId);
-  const selected = visible.find((item) => item.id === installmentId) ?? visible[0];
+  const selected = visible.find((item) => item.id === installmentId) ?? visible.find((item) => item.id === initialInstallment) ?? visible[0];
 
   return (
     <StateForm action={recordPayment} className="form-grid">
@@ -46,6 +54,7 @@ export function PaymentForm({ installments, initialStudent }: { installments: In
           {visible.map((item) => (
             <option key={item.id} value={item.id}>
               {item.studentName} · {formatMonth(item.periodMonth)} · {item.planName} · reste {formatDh(item.remaining)}
+              {item.status === "overdue" ? " · EN RETARD" : item.status === "paid" ? "" : " · impayé"}
             </option>
           ))}
         </select>
