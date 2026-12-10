@@ -116,22 +116,35 @@ export function ChargesWorkspace({
 
       if (res.expense) {
         const exp = res.expense;
-        const status = computeExpenseStatus(exp.amountDue, 0, exp.dueDate, today);
+        const paid = res.payment ? res.payment.amount : 0;
+        const remaining = Math.max(0, exp.amountDue - paid);
+        const status = computeExpenseStatus(exp.amountDue, paid, exp.dueDate, today);
         const newItem: ExpenseItem = {
           id: exp.id,
           label: exp.label,
           categoryId: exp.categoryId,
           categoryName: categoryMap.get(exp.categoryId) ?? "Charge",
           amountDue: exp.amountDue,
-          paid: 0,
-          remaining: exp.amountDue,
+          paid,
+          remaining,
           periodMonth: exp.periodMonth,
           dueDate: exp.dueDate,
           notes: exp.notes,
           attachmentPath: null,
           status,
           voided: false,
-          payments: [],
+          payments: res.payment
+            ? [
+                {
+                  id: res.payment.id,
+                  amount: res.payment.amount,
+                  paidOn: res.payment.paidOn,
+                  method: res.payment.method,
+                  notes: res.payment.notes,
+                  voided: false,
+                },
+              ]
+            : [],
         };
 
         const fitsCategory = !selectedCategory || selectedCategory === newItem.categoryId;

@@ -1637,6 +1637,28 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
   const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
   const createdId = String(row?.id ?? "");
 
+  let recordedPayment: ExpenseActionState["payment"];
+  if (createdId) {
+    const { data: payData, error: payErr } = await supabase.rpc("record_expense_payment", {
+      p_expense_id: createdId,
+      p_amount: roundedAmount,
+      p_paid_on: dueDate,
+      p_method: "cash",
+      p_notes: notes,
+      p_idempotency_key: crypto.randomUUID(),
+    });
+    if (payErr) return { error: dbMessage(payErr) };
+    const payRow = (Array.isArray(payData) ? payData[0] : payData) as Record<string, unknown> | null;
+    recordedPayment = {
+      id: String(payRow?.id ?? crypto.randomUUID()),
+      expenseId: createdId,
+      amount: Number(payRow?.amount_dh ?? roundedAmount),
+      paidOn: String(payRow?.paid_on ?? dueDate),
+      method: String(payRow?.method ?? "cash"),
+      notes: (payRow?.notes as string | null) ?? (notes.trim() || null),
+    };
+  }
+
   try {
     if (createdId) {
       await saveExpenseAttachment(supabase, createdId, formData.get("attachment") as File | null);
@@ -1652,7 +1674,7 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
   }
 
   const result: ExpenseActionState = {
-    ok: "Charge ajoutée.",
+    ok: "Charge ajoutée et payée.",
     expense: createdId
       ? {
           id: createdId,
@@ -1664,6 +1686,7 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
           notes: (row?.notes as string | null) ?? (notes.trim() || null),
         }
       : undefined,
+    payment: recordedPayment,
   };
 
   if (idempotencyKey) {
@@ -1707,13 +1730,32 @@ export async function updateCenterExpense(_state: ActionState, formData: FormDat
 
 export async function voidCenterExpense(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin"]);
+  const expenseId = String(formData.get("expense_id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim() || "Annulation de la charge";
+
+  // Void any active payments on this expense first so Charges payées decreases immediately
+  const { data: activePayments } = await supabase
+    .from("expense_payments")
+    .select("id")
+    .eq("expense_id", expenseId)
+    .is("voided_at", null);
+
+  for (const p of (activePayments ?? []) as { id: string }[]) {
+    const { error: vpErr } = await supabase.rpc("void_expense_payment", {
+      p_payment_id: p.id,
+      p_reason: reason,
+    });
+    if (vpErr) return { error: dbMessage(vpErr) };
+  }
+
   const { error } = await supabase.rpc("void_center_expense", {
-    p_id: String(formData.get("expense_id") ?? ""),
-    p_reason: String(formData.get("reason") ?? ""),
+    p_id: expenseId,
+    p_reason: reason,
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/charges");
   revalidatePath("/bilans");
+  revalidatePath("/");
   return { ok: "Charge annulée." };
 }
 
@@ -1761,6 +1803,7 @@ export async function voidExpensePayment(_state: ActionState, formData: FormData
   if (error) return { error: dbMessage(error) };
   revalidatePath("/charges");
   revalidatePath("/bilans");
+  revalidatePath("/");
   return { ok: "Règlement annulé." };
 }
 
