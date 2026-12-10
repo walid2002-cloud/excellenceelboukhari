@@ -52,34 +52,60 @@ export type Plan = {
 /** Niveaux proposés au centre. */
 export const CENTER_LEVEL_CODES = ["3AC", "TCS", "1BAC", "2BAC"] as const;
 
+const REF_TTL_MS = 120_000;
+let levelsCache: { data: Level[]; expiresAt: number } | null = null;
+let subjectsCache: { data: Subject[]; expiresAt: number } | null = null;
+let plansCache: { data: Plan[]; expiresAt: number } | null = null;
+let settingsCache: {
+  data: { due_day: number; share_policy: SharePolicy; whatsapp: string };
+  expiresAt: number;
+} | null = null;
+
+export function clearRefCache() {
+  levelsCache = null;
+  subjectsCache = null;
+  plansCache = null;
+  settingsCache = null;
+}
+
 export async function getLevels(db: Db): Promise<Level[]> {
+  if (levelsCache && levelsCache.expiresAt > Date.now()) return levelsCache.data;
   const data = await must(db.from("levels").select("id, code, name, color, sort_order").order("sort_order"));
-  return list(data).filter((level) =>
+  const result = list(data).filter((level) =>
     (CENTER_LEVEL_CODES as readonly string[]).includes(level.code as string),
   ) as Level[];
+  levelsCache = { data: result, expiresAt: Date.now() + REF_TTL_MS };
+  return result;
 }
 
 export async function getSubjects(db: Db): Promise<Subject[]> {
+  if (subjectsCache && subjectsCache.expiresAt > Date.now()) return subjectsCache.data;
   const data = await must(db.from("subjects").select("id, code, name").order("name"));
-  return data ?? [];
+  const result = (data ?? []) as Subject[];
+  subjectsCache = { data: result, expiresAt: Date.now() + REF_TTL_MS };
+  return result;
 }
 
 export async function getPlans(db: Db, levelId?: string): Promise<Plan[]> {
-  let query = db
-    .from("plans")
-    .select("id, level_id, name, kind, price_dh, active, plan_subjects(subject:subjects(id, code, name))")
-    .order("price_dh");
-  if (levelId) query = query.eq("level_id", levelId);
-  const data = await must(query);
-  return list(data).map((plan) => ({
-    id: plan.id as string,
-    level_id: plan.level_id as string,
-    name: plan.name as string,
-    kind: plan.kind as Plan["kind"],
-    price_dh: plan.price_dh as number,
-    active: plan.active as boolean,
-    subjects: list(plan.plan_subjects).map((row) => row.subject as Subject).filter(Boolean),
-  }));
+  if (!plansCache || plansCache.expiresAt <= Date.now()) {
+    const data = await must(
+      db
+        .from("plans")
+        .select("id, level_id, name, kind, price_dh, active, plan_subjects(subject:subjects(id, code, name))")
+        .order("price_dh"),
+    );
+    const all = list(data).map((plan) => ({
+      id: plan.id as string,
+      level_id: plan.level_id as string,
+      name: plan.name as string,
+      kind: plan.kind as Plan["kind"],
+      price_dh: plan.price_dh as number,
+      active: plan.active as boolean,
+      subjects: list(plan.plan_subjects).map((row) => row.subject as Subject).filter(Boolean),
+    }));
+    plansCache = { data: all, expiresAt: Date.now() + REF_TTL_MS };
+  }
+  return levelId ? plansCache.data.filter((plan) => plan.level_id === levelId) : plansCache.data;
 }
 
 export async function getSettings(db: Db): Promise<{
@@ -87,7 +113,9 @@ export async function getSettings(db: Db): Promise<{
   share_policy: SharePolicy;
   whatsapp: string;
 }> {
+  if (settingsCache && settingsCache.expiresAt > Date.now()) return settingsCache.data;
   const data = await must(db.from("app_settings").select("due_day, share_policy, whatsapp").eq("id", 1).single());
+  settingsCache = { data, expiresAt: Date.now() + REF_TTL_MS };
   return data;
 }
 
@@ -1221,7 +1249,8 @@ export async function getTeacherReport(db: Db, month: string, teacherId?: string
 
 export async function getDashboard(db: Db, month: string, role: Role) {
   const next = shiftMonth(month, 1);
-  const [payments, settings, allOverdue] = await Promise.all([
+  const needsFinance = role !== "secretary";
+  const [payments, allOverdue, countResult, report, cash] = await Promise.all([
     must(
       db
         .from("payments")
@@ -1230,13 +1259,11 @@ export async function getDashboard(db: Db, month: string, role: Role) {
         .lt("paid_on", next)
         .order("created_at", { ascending: false }),
     ),
-    role === "secretary" ? Promise.resolve(null) : getSettings(db).catch(() => null),
     getOverdue(db, "all", role),
+    db.from("student_names").select("id", { count: "exact", head: true }).eq("status", "active"),
+    needsFinance ? getTeacherReport(db, month).catch(() => null) : Promise.resolve(null),
+    needsFinance ? getCashMovement(db, month, role).catch(() => null) : Promise.resolve(null),
   ]);
-  const countResult = await db
-    .from("student_names")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "active");
   const collectedRows = list(payments).filter((payment) => !payment.voided_at);
   const collected = collectedRows.reduce((sum, payment) => sum + (payment.amount_dh as number), 0);
   const monthOverdue = allOverdue.rows
@@ -1247,19 +1274,11 @@ export async function getDashboard(db: Db, month: string, role: Role) {
     ? list(await must(db.from("student_names").select("id, first_name, last_name").in("id", recentIds)))
     : [];
   const nameById = new Map(recentNames.map((student) => [student.id as string, `${student.last_name} ${student.first_name}`]));
-  let teacherRemaining = 0;
-  let teacherCalculated = 0;
-  let teacherPaid = 0;
-  let chargesPaid = 0;
-  let chargesRemaining = 0;
-  if (role !== "secretary" && settings) {
-    const [report, cash] = await Promise.all([getTeacherReport(db, month), getCashMovement(db, month, role)]);
-    teacherRemaining = report.totals.remaining;
-    teacherCalculated = report.totals.calculated;
-    teacherPaid = cash.teacherPaid;
-    chargesPaid = cash.chargesPaid;
-    chargesRemaining = cash.chargesRemaining;
-  }
+  const teacherRemaining = report?.totals.remaining ?? 0;
+  const teacherCalculated = report?.totals.calculated ?? 0;
+  const teacherPaid = cash?.teacherPaid ?? 0;
+  const chargesPaid = cash?.chargesPaid ?? 0;
+  const chargesRemaining = cash?.chargesRemaining ?? 0;
   return {
     activeStudents: countResult.count ?? 0,
     collected,

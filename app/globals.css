@@ -2413,3 +2413,20 @@ html[dir="rtl"] .nav-section-title .chev.open {
     justify-content: space-between;
   }
 }
+
+.nav-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  background: linear-gradient(90deg, #524efd 0%, #8b5cf6 50%, #524efd 100%);
+  background-size: 200% 100%;
+  animation: nav-progress-slide 1s linear infinite;
+}
+
+@keyframes nav-progress-slide {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

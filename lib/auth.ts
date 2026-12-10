@@ -11,18 +11,32 @@ export type Profile = {
   active: boolean;
 };
 
+const profileCache = new Map<string, { profile: Profile; expiresAt: number }>();
+const PROFILE_TTL_MS = 60_000;
+
+export function clearProfileCache(userId?: string) {
+  if (userId) profileCache.delete(userId);
+  else profileCache.clear();
+}
+
 export const requireUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (!userId) redirect("/login");
+  const cached = profileCache.get(userId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { supabase, profile: cached.profile };
+  }
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, full_name, role, phone, active")
     .eq("id", userId)
     .maybeSingle();
   if (!profile?.active) redirect("/login?erreur=acces");
-  return { supabase, profile: profile as Profile };
+  const typed = profile as Profile;
+  profileCache.set(userId, { profile: typed, expiresAt: Date.now() + PROFILE_TTL_MS });
+  return { supabase, profile: typed };
 });
 
 export async function requireRoles(roles: Role[]) {

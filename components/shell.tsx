@@ -120,22 +120,27 @@ function SideNav({
   openSections,
   toggle,
   onNavigate,
+  pendingHref,
+  onSelectHref,
   m,
 }: {
   profile: Profile;
   openSections: Record<string, boolean>;
   toggle: (id: string) => void;
   onNavigate?: () => void;
+  pendingHref?: string | null;
+  onSelectHref?: (href: string) => void;
   m: Messages;
 }) {
   const pathname = usePathname();
+  const effectivePath = pendingHref ?? pathname;
   return (
     <>
       <Logo className="brand-lockup brand-compact" />
       <nav className="side-nav">
         {visibleSections(profile.role, m).map((section) => {
           const open = openSections[section.id] !== false;
-          const sectionActive = section.items.some((item) => isActive(pathname, item));
+          const sectionActive = section.items.some((item) => isActive(effectivePath, item));
           return (
             <div key={section.id} className={`nav-section${sectionActive ? " has-active" : ""}`}>
               <button type="button" className="nav-section-title" onClick={() => toggle(section.id)} aria-expanded={open}>
@@ -145,9 +150,18 @@ function SideNav({
               {open ? (
                 <div className="nav-sub">
                   {section.items.map((item) => {
-                    const active = isActive(pathname, item);
+                    const active = isActive(effectivePath, item);
                     return (
-                      <Link key={item.href} href={item.href} className={active ? "nav-link active" : "nav-link"} onClick={onNavigate}>
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        prefetch={true}
+                        className={active ? "nav-link active" : "nav-link"}
+                        onClick={() => {
+                          if (item.href !== pathname) onSelectHref?.(item.href);
+                          onNavigate?.();
+                        }}
+                      >
                         {item.label}
                       </Link>
                     );
@@ -206,8 +220,12 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
   const m = useMemo(() => getMessages(locale), [locale]);
-  const crumb = useMemo(() => crumbFor(pathname, profile.role, m), [pathname, profile.role, m]);
+  const crumb = useMemo(() => crumbFor(pendingHref ?? pathname, profile.role, m), [pendingHref, pathname, profile.role, m]);
   const [drawer, setDrawer] = useState(false);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     accueil: true,
@@ -235,8 +253,16 @@ export function Shell({
 
   return (
     <div className="app-shell">
+      {pendingHref ? <div className="nav-progress-bar" aria-hidden="true" /> : null}
       <aside className="sidebar">
-        <SideNav profile={profile} openSections={openSections} toggle={toggle} m={m} />
+        <SideNav
+          profile={profile}
+          openSections={openSections}
+          toggle={toggle}
+          pendingHref={pendingHref}
+          onSelectHref={setPendingHref}
+          m={m}
+        />
       </aside>
       <div className="main">
         <header className="topbar">
@@ -260,7 +286,15 @@ export function Shell({
           <div className="drawer" onClick={() => setDrawer(false)}>
             <nav onClick={(event) => event.stopPropagation()}>
               <button className="menu-btn" type="button" aria-label={m.nav.closeMenu} onClick={() => setDrawer(false)}><X /></button>
-              <SideNav profile={profile} openSections={openSections} toggle={toggle} onNavigate={() => setDrawer(false)} m={m} />
+              <SideNav
+                profile={profile}
+                openSections={openSections}
+                toggle={toggle}
+                pendingHref={pendingHref}
+                onSelectHref={setPendingHref}
+                onNavigate={() => setDrawer(false)}
+                m={m}
+              />
             </nav>
           </div>
         ) : null}
@@ -268,9 +302,18 @@ export function Shell({
         <nav className="mobile-bar">
           {mobile.map((item) => {
             const Icon = item.icon;
-            const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const effectivePath = pendingHref ?? pathname;
+            const active = item.href === "/" ? effectivePath === "/" : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
             return (
-              <Link key={item.href} href={item.href} className={active ? "mobile-link active" : "mobile-link"}>
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                className={active ? "mobile-link active" : "mobile-link"}
+                onClick={() => {
+                  if (item.href !== pathname) setPendingHref(item.href);
+                }}
+              >
                 <Icon size={18} />
                 <span>{item.label}</span>
               </Link>
