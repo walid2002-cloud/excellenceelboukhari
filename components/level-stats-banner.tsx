@@ -1,0 +1,120 @@
+import { formatDh } from "@/lib/format";
+import type { InstallmentStatus } from "@/lib/domain/billing";
+
+type BannerStudent = {
+  subjects: string;
+  monthly: number;
+  paid: number;
+  paymentStatus: InstallmentStatus | "none";
+};
+
+type SubjectStat = { name: string; students: number; paid: number };
+
+/** Regroupe les élèves par matière (une formule « Maths · SVT » compte dans les deux matières). */
+export function subjectStats(students: BannerStudent[]): SubjectStat[] {
+  const bySubject = new Map<string, SubjectStat>();
+  for (const student of students) {
+    const names = student.subjects
+      .split("·")
+      .map((name) => name.trim())
+      .filter((name) => name && name !== "—");
+    for (const name of new Set(names)) {
+      const stat = bySubject.get(name) ?? { name, students: 0, paid: 0 };
+      stat.students += 1;
+      if (student.paymentStatus === "paid") stat.paid += 1;
+      bySubject.set(name, stat);
+    }
+  }
+  return [...bySubject.values()].sort((a, b) => b.students - a.students || a.name.localeCompare(b.name, "fr"));
+}
+
+export function LevelStatsBanner({
+  title,
+  subtitle,
+  students,
+  canSeeMoney,
+}: {
+  title: string;
+  subtitle: string;
+  students: BannerStudent[];
+  canSeeMoney: boolean;
+}) {
+  const total = students.length;
+  const paidCount = students.filter((student) => student.paymentStatus === "paid").length;
+  const unpaidCount = total - paidCount;
+  const collected = students.reduce((sum, student) => sum + student.paid, 0);
+  const remaining = students.reduce((sum, student) => sum + Math.max(student.monthly - student.paid, 0), 0);
+  const paidRate = total > 0 ? Math.round((paidCount / total) * 100) : 0;
+  const subjects = subjectStats(students);
+
+  return (
+    <section className="lsb" aria-label={`Statistiques ${title}`}>
+      <div className="lsb-glow" aria-hidden />
+      <div className="lsb-head">
+        <div>
+          <p className="lsb-kicker">Statistiques du mois</p>
+          <p className="lsb-title">{subtitle}</p>
+        </div>
+        <div className="lsb-rate" title="Élèves ayant tout payé ce mois">
+          <strong>{paidRate}%</strong>
+          <span>payés</span>
+        </div>
+      </div>
+
+      <div className="lsb-kpis">
+        <div className="lsb-kpi">
+          <span>Élèves</span>
+          <strong>{total}</strong>
+        </div>
+        <div className="lsb-kpi">
+          <span>Payés</span>
+          <strong>{paidCount}</strong>
+        </div>
+        <div className="lsb-kpi">
+          <span>Non payés</span>
+          <strong>{unpaidCount}</strong>
+        </div>
+        {canSeeMoney ? (
+          <>
+            <div className="lsb-kpi">
+              <span>Encaissé</span>
+              <strong>{formatDh(collected)}</strong>
+            </div>
+            <div className="lsb-kpi">
+              <span>Reste à encaisser</span>
+              <strong>{formatDh(remaining)}</strong>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <div className="lsb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={paidRate} aria-label="Taux de paiement">
+        <span style={{ width: `${paidRate}%` }} />
+      </div>
+
+      {subjects.length > 0 ? (
+        <>
+          <p className="lsb-section">Élèves par matière</p>
+          <div className="lsb-subjects">
+            {subjects.map((subject) => {
+              const share = total > 0 ? Math.round((subject.students / total) * 100) : 0;
+              return (
+                <div key={subject.name} className="lsb-subject">
+                  <div className="lsb-subject-top">
+                    <span className="lsb-subject-name">{subject.name}</span>
+                    <strong>{subject.students}</strong>
+                  </div>
+                  <div className="lsb-bar" aria-hidden>
+                    <span style={{ width: `${share}%` }} />
+                  </div>
+                  <p className="lsb-subject-meta">
+                    {share}% du niveau · {subject.paid} payé{subject.paid > 1 ? "s" : ""}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, listStudents } from "@/lib/data";
 import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
-import { GroupLevelTabs } from "@/components/group-level-tabs";
+import { StudentSearchList } from "@/components/student-search-list";
+import { LevelStatsBanner } from "@/components/level-stats-banner";
 
 const GROUP_LABEL: Record<string, string> = {
   "3AC": "3ème collège",
@@ -24,7 +25,6 @@ export default async function LevelGroupPage({
   const month = parseMonth(query.mois);
   const mois = monthInputValue(month);
 
-  // Only load level info + student list on initial render; detailed stats lazy-load on tab click!
   const [levels, students] = await Promise.all([
     getLevels(supabase),
     listStudents(supabase, { level: id, month }),
@@ -41,7 +41,6 @@ export default async function LevelGroupPage({
         <div>
           <Link className="back-link" href="/eleves">← Tous les groupes</Link>
           <h1>{GROUP_LABEL[level.code] ?? level.name}</h1>
-          <p className="lead">{level.name} · {formatMonth(month)}</p>
         </div>
         <div className="page-actions">
           <span className="level-tag" style={{ background: level.color }}>{level.code}</span>
@@ -52,9 +51,15 @@ export default async function LevelGroupPage({
         </div>
       </div>
 
-      <GroupLevelTabs
+      <LevelStatsBanner
+        title={GROUP_LABEL[level.code] ?? level.name}
+        subtitle={`${level.name} · ${formatMonth(month)}`}
+        students={students}
+        canSeeMoney={canSeeMoney}
+      />
+
+      <StudentSearchList
         levelId={level.id}
-        month={month}
         students={students.map((student) => ({
           id: student.id,
           firstName: student.firstName,
