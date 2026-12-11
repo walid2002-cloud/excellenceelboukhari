@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, listStudents } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { getMessages } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 import { StudentSearchList } from "@/components/student-search-list";
 import { LevelStatsBanner } from "@/components/level-stats-banner";
 
@@ -34,6 +36,15 @@ export default async function LevelGroupPage({
 
   const canEdit = profile.role === "admin" || profile.role === "secretary";
   const canSeeMoney = profile.role === "admin" || profile.role === "secretary";
+  const isAdmin = profile.role === "admin";
+  // Élèves ayant au moins un paiement (même annulé) : suppression impossible, archivage proposé.
+  const [locale, paidRows] = await Promise.all([
+    getLocale(),
+    isAdmin && students.length > 0
+      ? supabase.from("payments").select("student_id").in("student_id", students.map((student) => student.id))
+      : Promise.resolve({ data: [] as { student_id: string }[] }),
+  ]);
+  const paidIds = [...new Set((paidRows.data ?? []).map((row) => row.student_id as string))];
 
   return (
     <>
@@ -74,6 +85,11 @@ export default async function LevelGroupPage({
         }))}
         canEdit={canEdit}
         canSeeMoney={canSeeMoney}
+        admin={
+          isAdmin
+            ? { labels: getMessages(locale).studentFile, today: todayInCasablanca(), paidIds }
+            : undefined
+        }
       />
     </>
   );

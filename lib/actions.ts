@@ -1818,3 +1818,53 @@ export async function createExpenseCategory(_state: ActionState, formData: FormD
   revalidatePath("/charges");
   return { ok: "Catégorie ajoutée." };
 }
+
+// ---------------------------------------------------------------------------
+// Élève : suppression (sans paiement) et archivage avec date de retrait
+// ---------------------------------------------------------------------------
+
+function fullDate(value: FormDataEntryValue | null): string | null {
+  const text = String(value ?? "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
+async function actionMessages() {
+  const { getLocale } = await import("@/lib/i18n/server");
+  const { getMessages } = await import("@/lib/i18n/core");
+  return getMessages(await getLocale());
+}
+
+
+export async function deleteStudentAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const m = (await actionMessages()).studentFile;
+  const id = String(formData.get("student_id") ?? "");
+  const { data, error } = await supabase.rpc("delete_student", { p_student_id: id });
+  if (error) return { error: dbMessage(error) };
+  const photoPath = (data as { photo_path?: string | null } | null)?.photo_path;
+  if (photoPath) {
+    await supabase.storage.from("student-photos").remove([photoPath]).catch(() => undefined);
+  }
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/paiements");
+  revalidatePath("/");
+  // Depuis une liste, on reste sur place ; depuis la fiche, on revient à la liste des groupes.
+  if (formData.get("stay")) return { ok: m.deleted };
+  redirect("/eleves?supprime=1");
+}
+
+export async function archiveStudentAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const m = (await actionMessages()).studentFile;
+  const id = String(formData.get("student_id") ?? "");
+  const on = fullDate(formData.get("archived_on")) ?? todayInCasablanca();
+  const { error } = await supabase.rpc("archive_student", { p_student_id: id, p_on: on });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/profs");
+  revalidatePath("/prof");
+  revalidatePath("/");
+  return { ok: m.archivedOk };
+}
