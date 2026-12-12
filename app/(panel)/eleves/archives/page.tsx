@@ -31,7 +31,7 @@ export default async function ArchivedStudentsPage({
           <Link className="back-link" href="/eleves">← {locale === "ar" ? "الأفواج" : "Groupes"}</Link>
           <h1>{sf.archivedTitle}</h1>
           <p className="lead" style={{ fontSize: 16 }}>
-            <strong style={{ color: "#524efd" }}>{students.length}</strong>
+            <strong className="text-brand">{students.length}</strong>
           </p>
         </div>
         <form className="row" action="/eleves/archives">
