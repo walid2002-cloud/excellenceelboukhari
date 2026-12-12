@@ -71,6 +71,7 @@ export default async function LevelGroupPage({
 
       <StudentSearchList
         levelId={level.id}
+        levelCode={level.code}
         students={students.map((student) => ({
           id: student.id,
           firstName: student.firstName,
