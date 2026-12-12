@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { recordPayment } from "@/lib/actions";
 import { formatMonth } from "@/lib/dates";
 import { todayInCasablanca } from "@/lib/dates";
@@ -39,9 +39,20 @@ export function PaymentForm({
   }, [installments]);
   const visible = installments.filter((item) => !studentId || item.studentId === studentId);
   const selected = visible.find((item) => item.id === installmentId) ?? visible.find((item) => item.id === initialInstallment) ?? visible[0];
+  const anchorRef = useRef<HTMLSpanElement>(null);
+
+  // Venant de « Encaisser » (retards, fiche élève…) : amener le formulaire à l'écran.
+  useEffect(() => {
+    if (!initialStudent && !initialInstallment) return;
+    const section = anchorRef.current?.closest("section") ?? anchorRef.current;
+    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const amount = section?.querySelector<HTMLInputElement>('input[name="amount"]');
+    setTimeout(() => amount?.focus({ preventScroll: true }), 350);
+  }, [initialStudent, initialInstallment]);
 
   return (
     <StateForm action={recordPayment} className="form-grid">
+      <span ref={anchorRef} hidden />
       <input type="hidden" name="idempotency_key" value={key} />
       <label className="field">Élève
         <select value={studentId} onChange={(event) => { setStudentId(event.target.value); setInstallmentId(""); }}>
