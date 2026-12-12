@@ -1,91 +1,118 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
+  BarChart3,
   Banknote,
-  ChevronDown,
+  CalendarX,
+  ChevronRight,
   GraduationCap,
   Home,
+  LayoutDashboard,
   LogOut,
   Menu,
   MoreHorizontal,
   Plus,
+  Receipt,
+  Search,
+  Settings,
+  Tags,
+  UserPlus,
   Users,
+  UsersRound,
+  Wallet,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/lib/actions";
 import type { Profile } from "@/lib/auth";
 import { getMessages, type Locale, type Messages } from "@/lib/i18n/core";
 import { isStaff, type Role } from "@/lib/roles";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { CommandPalette, openCommandPalette } from "@/components/command-palette";
+import { getOverdueStudentCount } from "@/lib/overdue-actions";
 import { Logo } from "@/components/ui";
 
-type NavItem = { href: string; label: string; roles: Role[]; match?: (pathname: string) => boolean };
+type NavItem = {
+  id: string;
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  roles: Role[];
+  match?: (pathname: string) => boolean;
+};
 type NavSection = { id: string; label: string; items: NavItem[] };
+type Crumb = { label: string; href?: string };
 
-function buildSections(m: Messages): NavSection[] {
+const TEACHER_PREFIXES = ["/enseignants", "/profs", "/professeurs"];
+
+/** Première page « Professeurs » accessible selon le rôle. */
+export function teacherHomeFor(role: Role) {
+  if (role === "admin") return "/enseignants";
+  if (role === "secretary") return "/profs";
+  return "/professeurs";
+}
+
+function buildSections(m: Messages, role: Role): NavSection[] {
   return [
     {
       id: "accueil",
       label: m.sections.accueil,
-      items: [{ href: "/", label: m.nav.dashboard, roles: ["admin", "secretary", "associate"] }],
+      items: [
+        { id: "dashboard", href: "/", label: m.nav.dashboard, icon: LayoutDashboard, roles: ["admin", "secretary", "associate"] },
+      ],
     },
     {
       id: "scolarite",
       label: m.sections.scolarite,
       items: [
         {
+          id: "groups",
           href: "/eleves",
           label: m.nav.groups,
+          icon: Users,
           roles: ["admin", "secretary"],
           match: (pathname) => pathname.startsWith("/eleves") || pathname.startsWith("/groupes"),
         },
         {
-          href: "/enseignants",
+          id: "teachers",
+          href: teacherHomeFor(role),
           label: m.nav.teachers,
-          roles: ["admin"],
-          match: (pathname) => pathname.startsWith("/enseignants"),
+          icon: GraduationCap,
+          roles: ["admin", "secretary", "associate"],
+          match: (pathname) => TEACHER_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)),
         },
-        {
-          href: "/profs",
-          label: m.nav.teacherFollowUp,
-          roles: ["admin", "secretary"],
-          match: (pathname) => pathname.startsWith("/profs"),
-        },
-        { href: "/absences", label: m.nav.absences, roles: ["admin", "secretary", "absences"] },
+        { id: "absences", href: "/absences", label: m.nav.absences, icon: CalendarX, roles: ["admin", "secretary", "absences"] },
       ],
     },
     {
       id: "finances",
       label: m.sections.finances,
       items: [
-        { href: "/retards", label: m.nav.overdue, roles: ["admin", "secretary", "associate"] },
-        {
-          href: "/professeurs",
-          label: m.nav.salaries,
-          roles: ["admin", "associate"],
-          match: (pathname) => pathname === "/professeurs" || pathname.startsWith("/professeurs/"),
-        },
-        { href: "/charges", label: m.nav.charges, roles: ["admin", "associate"] },
+        { id: "payments", href: "/paiements", label: m.nav.payments, icon: Receipt, roles: ["admin", "secretary"] },
+        { id: "overdue", href: "/retards", label: m.nav.overdue, icon: AlertCircle, roles: ["admin", "secretary", "associate"] },
+        { id: "charges", href: "/charges", label: m.nav.charges, icon: Wallet, roles: ["admin", "associate"] },
+        { id: "reports", href: "/bilans", label: m.nav.reports, icon: BarChart3, roles: ["admin", "associate"] },
       ],
     },
     {
       id: "admin",
       label: m.sections.admin,
       items: [
-        { href: "/tarifs", label: m.nav.tariffs, roles: ["admin"] },
-        { href: "/parametres", label: m.nav.settings, roles: ["admin"] },
-        { href: "/equipe", label: m.nav.team, roles: ["admin"] },
+        { id: "tariffs", href: "/tarifs", label: m.nav.tariffs, icon: Tags, roles: ["admin"] },
+        { id: "settings", href: "/parametres", label: m.nav.settings, icon: Settings, roles: ["admin"] },
+        { id: "team", href: "/equipe", label: m.nav.team, icon: UsersRound, roles: ["admin"] },
       ],
     },
   ];
 }
 
 function visibleSections(role: Role, m: Messages) {
-  return buildSections(m)
+  return buildSections(m, role)
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => item.roles.includes(role)),
@@ -99,42 +126,95 @@ function isActive(pathname: string, item: NavItem) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-function crumbFor(pathname: string, role: Role, m: Messages) {
-  for (const section of visibleSections(role, m)) {
+function crumbsFor(pathname: string, role: Role, m: Messages): Crumb[] {
+  const sections = visibleSections(role, m);
+  const find = (id: string) => {
+    for (const section of sections) {
+      const item = section.items.find((entry) => entry.id === id);
+      if (item) return { section, item };
+    }
+    return null;
+  };
+  const deep = (id: string, page: string): Crumb[] | null => {
+    const hit = find(id);
+    if (!hit) return null;
+    return [{ label: hit.section.label }, { label: hit.item.label, href: hit.item.href }, { label: page }];
+  };
+
+  let trail: Crumb[] | null = null;
+  if (pathname.startsWith("/eleves/nouveau")) trail = deep("groups", m.crumbs.inscription);
+  else if (pathname.startsWith("/eleves/archives")) trail = deep("groups", m.studentFile.archivedFilter);
+  else if (pathname.startsWith("/eleves/niveaux/")) trail = deep("groups", m.crumbs.group);
+  else if (pathname.startsWith("/eleves/classes/") || pathname.startsWith("/groupes/")) trail = deep("groups", m.crumbs.class);
+  else if (/^\/eleves\/[^/]+$/.test(pathname)) trail = deep("groups", m.crumbs.student);
+  else if (pathname.startsWith("/enseignants/niveaux/")) trail = deep("teachers", m.crumbs.group);
+  else if (pathname.startsWith("/professeurs/")) trail = deep("teachers", m.crumbs.salarySheet);
+  else if (pathname.startsWith("/bilans/")) trail = deep("reports", "Comparaison");
+  if (trail) return trail;
+
+  for (const section of sections) {
     for (const item of section.items) {
-      if (isActive(pathname, item)) {
-        return { section: section.label, page: item.label };
-      }
+      if (isActive(pathname, item)) return [{ label: section.label }, { label: item.label }];
     }
   }
-  if (pathname.startsWith("/eleves/nouveau")) return { section: m.sections.scolarite, page: m.crumbs.inscription };
-  if (pathname.startsWith("/eleves/niveaux/")) return { section: m.sections.scolarite, page: m.crumbs.group };
-  if (pathname.startsWith("/enseignants/niveaux/")) return { section: m.sections.scolarite, page: m.nav.teachers };
-  if (pathname.startsWith("/groupes/")) return { section: m.sections.scolarite, page: m.crumbs.class };
-  if (/^\/eleves\/[^/]+$/.test(pathname)) return { section: m.sections.scolarite, page: m.crumbs.student };
-  if (pathname.startsWith("/professeurs/")) return { section: m.sections.finances, page: m.crumbs.salarySheet };
-  return { section: m.sections.accueil, page: m.crumbs.excellence };
+  return [{ label: m.sections.accueil }, { label: m.crumbs.excellence }];
 }
 
 function roleLabel(role: Role, m: Messages) {
   return m.roles[role];
 }
 
+const OVERDUE_CACHE_KEY = "ee:overdue-count";
+
+/** Nombre d'élèves en retard, chargé après l'affichage pour ne pas ralentir la page. */
+function useOverdueCount(enabled: boolean, pathname: string) {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: number; at: number } | null;
+      if (cached && Date.now() - cached.at < 2 * 60 * 1000) {
+        setCount(cached.n);
+        return;
+      }
+    } catch {
+      // stockage indisponible
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getOverdueStudentCount()
+        .then((n) => {
+          if (cancelled || typeof n !== "number") return;
+          setCount(n);
+          try {
+            sessionStorage.setItem(OVERDUE_CACHE_KEY, JSON.stringify({ n, at: Date.now() }));
+          } catch {
+            // stockage indisponible
+          }
+        })
+        .catch(() => {});
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [enabled, pathname]);
+  return count;
+}
+
 function SideNav({
   profile,
-  openSections,
-  toggle,
   onNavigate,
   pendingHref,
   onSelectHref,
+  overdueCount,
   m,
 }: {
   profile: Profile;
-  openSections: Record<string, boolean>;
-  toggle: (id: string) => void;
   onNavigate?: () => void;
   pendingHref?: string | null;
   onSelectHref?: (href: string) => void;
+  overdueCount: number | null;
   m: Messages;
 }) {
   const pathname = usePathname();
@@ -144,34 +224,36 @@ function SideNav({
       <Logo className="brand-lockup brand-compact" />
       <nav className="side-nav">
         {visibleSections(profile.role, m).map((section) => {
-          const open = openSections[section.id] !== false;
           const sectionActive = section.items.some((item) => isActive(effectivePath, item));
           return (
             <div key={section.id} className={`nav-section${sectionActive ? " has-active" : ""}`}>
-              <button type="button" className="nav-section-title" onClick={() => toggle(section.id)} aria-expanded={open}>
-                <span>{section.label}</span>
-                <ChevronDown size={14} className={open ? "chev open" : "chev"} />
-              </button>
-              {open ? (
-                <div className="nav-sub">
-                  {section.items.map((item) => {
-                    const active = isActive(effectivePath, item);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={active ? "nav-link active" : "nav-link"}
-                        onClick={() => {
-                          if (item.href !== pathname) onSelectHref?.(item.href);
-                          onNavigate?.();
-                        }}
-                      >
-                        {item.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : null}
+              <p className="nav-section-title">{section.label}</p>
+              <div className="nav-sub">
+                {section.items.map((item) => {
+                  const active = isActive(effectivePath, item);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className={active ? "nav-link active" : "nav-link"}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => {
+                        if (item.href !== pathname) onSelectHref?.(item.href);
+                        onNavigate?.();
+                      }}
+                    >
+                      <Icon size={17} strokeWidth={2} className="nav-icon" aria-hidden="true" />
+                      <span className="nav-label">{item.label}</span>
+                      {item.id === "overdue" && overdueCount ? (
+                        <span className="nav-count" aria-label={`${overdueCount} élèves en retard`}>
+                          {overdueCount > 99 ? "99+" : overdueCount}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
@@ -244,37 +326,51 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => {
     setPendingHref(null);
   }, [pathname]);
   const m = useMemo(() => getMessages(locale), [locale]);
-  const crumb = useMemo(() => crumbFor(pendingHref ?? pathname, profile.role, m), [pendingHref, pathname, profile.role, m]);
+  const crumbs = useMemo(() => crumbsFor(pendingHref ?? pathname, profile.role, m), [pendingHref, pathname, profile.role, m]);
   const [drawer, setDrawer] = useState(false);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    accueil: true,
-    scolarite: true,
-    finances: true,
-    admin: true,
-  });
   const staff = isStaff(profile.role);
+  const canSeeOverdue = profile.role !== "absences";
+  const overdueCount = useOverdueCount(canSeeOverdue, pathname);
+  const parent = [...crumbs].reverse().find((crumb, index) => index > 0 && crumb.href);
 
-  function toggle(id: string) {
-    setOpenSections((current) => ({ ...current, [id]: current[id] === false }));
+  const paletteLinks = useMemo(
+    () => [
+      ...visibleSections(profile.role, m).flatMap((section) => section.items.map((item) => ({ href: item.href, label: item.label }))),
+      ...(staff
+        ? [
+            { href: "/eleves/nouveau", label: m.ops.enroll },
+            { href: "/paiements?nouveau=1", label: m.ops.collect },
+          ]
+        : []),
+    ],
+    [profile.role, m, staff],
+  );
+
+  function goBack() {
+    if (!parent?.href) return;
+    if (window.history.length > 1) router.back();
+    else router.push(parent.href);
   }
 
   const mobile = profile.role === "absences"
-    ? [{ href: "/absences", label: m.nav.absences, icon: Users }]
+    ? [{ key: "absences", href: "/absences", label: m.nav.absences, icon: CalendarX }]
     : staff
     ? [
-        { href: "/", label: m.nav.home, icon: Home },
-        { href: "/eleves", label: m.nav.groups, icon: Users },
-        { href: "/absences", label: m.nav.absences, icon: AlertCircle },
+        { key: "home", href: "/", label: m.nav.home, icon: Home },
+        { key: "search", label: m.nav.searchShort, icon: Search, action: openCommandPalette },
+        { key: "collect", href: "/paiements?nouveau=1", label: m.nav.collectShort, icon: Banknote },
+        { key: "enroll", href: "/eleves/nouveau", label: m.nav.enrollShort, icon: UserPlus },
       ]
     : [
-        { href: "/", label: m.nav.home, icon: Home },
-        { href: "/retards", label: m.nav.overdue, icon: AlertCircle },
-        { href: "/professeurs", label: m.nav.salaries, icon: GraduationCap },
+        { key: "home", href: "/", label: m.nav.home, icon: Home },
+        { key: "overdue", href: "/retards", label: m.nav.overdue, icon: AlertCircle },
+        { key: "salaries", href: "/professeurs", label: m.nav.salaries, icon: GraduationCap },
       ];
 
   return (
@@ -283,10 +379,9 @@ export function Shell({
       <aside className="sidebar">
         <SideNav
           profile={profile}
-          openSections={openSections}
-          toggle={toggle}
           pendingHref={pendingHref}
           onSelectHref={setPendingHref}
+          overdueCount={overdueCount}
           m={m}
         />
       </aside>
@@ -297,12 +392,39 @@ export function Shell({
           </button>
           <Logo className="brand-lockup hide-desktop" on="light" />
           <div className="topbar-meta">
-            <nav className="breadcrumb" aria-label={m.nav.breadcrumb}>
-              <span>{crumb.section}</span>
-              <span className="bc-sep">/</span>
-              <strong>{crumb.page}</strong>
-            </nav>
+            <div className="topbar-left">
+              {parent ? (
+                <button type="button" className="back-btn" onClick={goBack} aria-label={m.nav.back} title={m.nav.back}>
+                  <ArrowLeft size={16} className="flip-rtl" />
+                </button>
+              ) : null}
+              <nav className="breadcrumb" aria-label={m.nav.breadcrumb}>
+                {crumbs.map((crumb, index) => {
+                  const last = index === crumbs.length - 1;
+                  return (
+                    <span key={`${crumb.label}-${index}`} className="bc-item">
+                      {index > 0 ? <ChevronRight size={13} className="bc-sep flip-rtl" aria-hidden="true" /> : null}
+                      {last ? (
+                        <strong aria-current="page">{crumb.label}</strong>
+                      ) : crumb.href ? (
+                        <Link href={crumb.href} className="bc-link">{crumb.label}</Link>
+                      ) : (
+                        <span>{crumb.label}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </nav>
+            </div>
             <div className="topbar-actions">
+              {staff ? (
+                <CommandPalette
+                  links={paletteLinks}
+                  canSearchStudents={staff}
+                  placeholder={m.nav.searchPlaceholder}
+                  triggerLabel={m.nav.search}
+                />
+              ) : null}
               <LanguageSwitcher locale={locale} label={m.langToggle} />
               <OpsMenu staff={staff} m={m} />
             </div>
@@ -314,11 +436,10 @@ export function Shell({
               <button className="menu-btn" type="button" aria-label={m.nav.closeMenu} onClick={() => setDrawer(false)}><X /></button>
               <SideNav
                 profile={profile}
-                openSections={openSections}
-                toggle={toggle}
                 pendingHref={pendingHref}
                 onSelectHref={setPendingHref}
                 onNavigate={() => setDrawer(false)}
+                overdueCount={overdueCount}
                 m={m}
               />
             </nav>
@@ -328,15 +449,25 @@ export function Shell({
         <nav className="mobile-bar">
           {mobile.map((item) => {
             const Icon = item.icon;
+            if ("action" in item && item.action) {
+              return (
+                <button key={item.key} type="button" className="mobile-link" onClick={item.action}>
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            }
+            const href = "href" in item && item.href ? item.href : "/";
             const effectivePath = pendingHref ?? pathname;
-            const active = item.href === "/" ? effectivePath === "/" : effectivePath === item.href || effectivePath.startsWith(`${item.href}/`);
+            const base = href.split("?")[0];
+            const active = base === "/" ? effectivePath === "/" : effectivePath === base || effectivePath.startsWith(`${base}/`);
             return (
               <Link
-                key={item.href}
-                href={item.href}
+                key={item.key}
+                href={href}
                 className={active ? "mobile-link active" : "mobile-link"}
                 onClick={() => {
-                  if (item.href !== pathname) setPendingHref(item.href);
+                  if (base !== pathname) setPendingHref(base);
                 }}
               >
                 <Icon size={18} />

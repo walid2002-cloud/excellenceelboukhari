@@ -15,9 +15,9 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
       disabled={pending}
       onClick={() => startTransition(() => setLocale(next))}
       aria-label={label}
-      title={label}
     >
-      {label}
+      <span className={locale === "fr" ? "lang-opt active" : "lang-opt"} lang="fr">FR</span>
+      <span className={locale === "ar" ? "lang-opt active" : "lang-opt"} lang="ar">ع</span>
     </button>
   );
 }
