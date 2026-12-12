@@ -3,13 +3,16 @@ import { getTeacherFollowUp } from "@/lib/data";
 import { formatMonth, parseMonth } from "@/lib/dates";
 import { whatsappLink } from "@/lib/whatsapp";
 import { MonthToolbar } from "@/components/toolbar";
+import { TeacherTabs } from "@/components/teacher-tabs";
+import { getMessages } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 
 export default async function TeacherFollowUpPage({
   searchParams,
 }: {
   searchParams: Promise<{ mois?: string }>;
 }) {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const [{ supabase, profile }, locale] = await Promise.all([requireRoles(["admin", "secretary"]), getLocale()]);
   const month = parseMonth((await searchParams).mois);
   const teachers = await getTeacherFollowUp(supabase, month);
   const totals = teachers.reduce(
@@ -19,6 +22,7 @@ export default async function TeacherFollowUpPage({
 
   return (
     <>
+      <TeacherTabs role={profile.role} active="follow" m={getMessages(locale)} />
       <div className="page-head">
         <div>
           <h1>Suivi des profs</h1>
