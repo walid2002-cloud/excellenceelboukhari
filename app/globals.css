@@ -3409,3 +3409,33 @@ body.locale-ar .cmdk-group { letter-spacing: 0; text-transform: none; }
   .cmdk-trigger { min-width: 0; }
   .cmdk-trigger-text { display: none; }
 }
+
+/* Chiffres clés de la page Encaissements (même style que le tableau de bord) */
+.kpi {
+  min-width: 0;
+  padding: 16px 18px 15px;
+  border: 1px solid #2a2580;
+  border-radius: 16px;
+  background: #1b1764;
+  color: #fff;
+  box-shadow: 0 14px 30px -22px rgba(27, 23, 100, 0.8);
+}
+.kpi .muted { color: rgba(239, 238, 255, 0.72); }
+.kpi-grid.kpi-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 720px) {
+  .kpi-grid.kpi-grid-3 { grid-template-columns: 1fr; }
+}
+
+/* Annulation d'un encaissement */
+.void-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.void-form input {
+  min-width: 160px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.void-form .btn-rose { min-height: 36px; height: 36px; padding: 0 12px; }
+.void-form .form-error { flex-basis: 100%; margin: 0; }
+.void-trigger:hover { color: var(--danger); border-color: #f6b6c8; }
