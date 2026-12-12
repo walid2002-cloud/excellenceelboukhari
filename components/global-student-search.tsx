@@ -56,7 +56,7 @@ export function GlobalStudentSearch() {
             className="global-search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Chercher un élève par nom, prénom ou téléphone…"
+            placeholder="Chercher un élève : nom, téléphone ou identifiant (ex. c001)…"
             aria-label="Chercher un élève"
           />
           {trimmed ? (
@@ -71,6 +71,10 @@ export function GlobalStudentSearch() {
           ) : null}
         </div>
       </form>
+
+      {trimmed.length === 1 ? (
+        <p className="muted global-search-hint">Tapez encore un caractère : un nom, un téléphone ou un identifiant (ex. c001).</p>
+      ) : null}
 
       {trimmed.length >= 2 ? (
         <div className="card global-search-results">
