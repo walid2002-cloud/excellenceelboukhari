@@ -78,11 +78,13 @@ export function AbsenceSheet({
   sessionDate,
   rows,
   monthLabel,
+  levelCode,
 }: {
   groupId: string;
   sessionDate: string;
   rows: AbsenceSheetRow[];
   monthLabel: string;
+  levelCode?: string;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -164,7 +166,7 @@ export function AbsenceSheet({
           </div>
           <ul className="absence-list">
             {visible.map((row) => (
-              <AbsenceLine key={row.studentId} groupId={groupId} sessionDate={sessionDate} row={row} />
+              <AbsenceLine key={row.studentId} groupId={groupId} sessionDate={sessionDate} row={row} levelCode={levelCode} />
             ))}
           </ul>
         </>
@@ -205,7 +207,17 @@ function FilterChip({ active, onClick, label }: { active: boolean; onClick: () =
   );
 }
 
-function AbsenceLine({ groupId, sessionDate, row }: { groupId: string; sessionDate: string; row: AbsenceSheetRow }) {
+function AbsenceLine({
+  groupId,
+  sessionDate,
+  row,
+  levelCode,
+}: {
+  groupId: string;
+  sessionDate: string;
+  row: AbsenceSheetRow;
+  levelCode?: string;
+}) {
   const router = useRouter();
   const [absent, setAbsent] = useState(row.absent);
   const [message, setMessage] = useState<string | null>(null);
@@ -236,7 +248,7 @@ function AbsenceLine({ groupId, sessionDate, row }: { groupId: string; sessionDa
         <span className="absence-avatar" aria-hidden="true">{initialsOf(row.name)}</span>
         <div className="absence-main-text">
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <span className="student-id-pill">{studentCode(row.studentId)}</span>
+            <span className="student-id-pill">{studentCode(row.studentId, levelCode)}</span>
             <strong className="absence-name">{row.name}</strong>
           </div>
           <span className={row.paid ? "absence-paid" : "absence-unpaid"}>{row.paid ? "Payé" : "Pas payé"}</span>

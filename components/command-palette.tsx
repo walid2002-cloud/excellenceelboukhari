@@ -226,7 +226,7 @@ export function CommandPalette({
                               {item.student.lastName} {item.student.firstName}
                             </strong>
                             <span className="cmdk-item-sub">
-                              {studentCode(item.student.id)}
+                              {studentCode(item.student.id, item.student.levelCode)}
                               {item.student.parentPhone ? ` · ${item.student.parentPhone}` : ""}
                             </span>
                           </span>

@@ -48,12 +48,14 @@ function storageKey(levelId: string) {
 
 export function StudentSearchList({
   levelId,
+  levelCode,
   students,
   canEdit,
   canSeeMoney,
   admin,
 }: {
   levelId: string;
+  levelCode?: string;
   students: StudentRow[];
   canEdit: boolean;
   canSeeMoney: boolean;
@@ -118,7 +120,7 @@ export function StudentSearchList({
     if (!q) return students;
     const qDigits = digitsOnly(q);
     return students.filter((student) => {
-      const code = normalize(studentCode(student.id));
+      const code = normalize(studentCode(student.id, levelCode));
       if (code.includes(q)) return true;
       const fullA = normalize(`${student.lastName} ${student.firstName}`);
       const fullB = normalize(`${student.firstName} ${student.lastName}`);
@@ -194,7 +196,7 @@ export function StudentSearchList({
                   </span>
                   <div className="student-row-info">
                     <div className="student-row-name">
-                      <span className="student-id-pill">{studentCode(student.id)}</span>
+                      <span className="student-id-pill">{studentCode(student.id, levelCode)}</span>
                       <strong>{student.lastName} {student.firstName}</strong>
                       {student.parentPhone ? (
                         <span className="student-row-phone">{student.parentPhone}</span>

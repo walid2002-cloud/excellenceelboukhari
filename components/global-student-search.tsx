@@ -86,7 +86,7 @@ export function GlobalStudentSearch() {
                     <span className="global-search-badge" style={{ background: student.levelColor }}>
                       {student.levelCode}
                     </span>
-                    <span className="student-id-pill">{studentCode(student.id)}</span>
+                    <span className="student-id-pill">{studentCode(student.id, student.levelCode)}</span>
                     <span className="global-search-name">
                       <strong>
                         {student.firstName} {student.lastName}
