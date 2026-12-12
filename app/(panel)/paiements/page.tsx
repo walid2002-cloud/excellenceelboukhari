@@ -10,6 +10,8 @@ import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates
 import { formatDh, methodLabel } from "@/lib/format";
 import { PaymentForm } from "@/components/payment-form";
 import { VoidPaymentButton } from "@/components/void-payment-button";
+import { CountUp } from "@/components/count-up";
+import { MonthToolbar } from "@/components/toolbar";
 
 export default async function PaymentsPage({
   searchParams,
@@ -44,17 +46,17 @@ export default async function PaymentsPage({
       <section className="kpi-grid kpi-grid-3" style={{ marginBottom: 14 }}>
         <div className="kpi kpi-blue">
           <p className="kpi-label">Montant dû ({formatMonth(month)})</p>
-          <p className="kpi-value money">{formatDh(reconciliation.totalDue)}</p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalDue} /> <small>DH</small></p>
         </div>
         <div className="kpi kpi-green">
           <p className="kpi-label">Argent réellement encaissé</p>
-          <p className="kpi-value money">{formatDh(reconciliation.totalPaid)}</p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalPaid} /> <small>DH</small></p>
         </div>
         <div className="kpi kpi-amber">
           <p className="kpi-label">
             {reconciliation.totalOverpayment > 0 ? "Reste à payer / Trop-perçu" : "Reste à payer"}
           </p>
-          <p className="kpi-value money">{formatDh(reconciliation.totalRemaining)}</p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalRemaining} /> <small>DH</small></p>
           {reconciliation.totalOverpayment > 0 ? (
             <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>
               Trop-perçu : {formatDh(reconciliation.totalOverpayment)}
@@ -131,8 +133,9 @@ export default async function PaymentsPage({
         </section>
       ) : null}
 
-      <form className="filters" method="get">
-        <label className="field">Mois<input type="month" name="mois" defaultValue={monthInputValue(month)} /></label>
+      <MonthToolbar month={month} compact />
+      <form className="filters filters-search" method="get">
+        <input type="hidden" name="mois" value={monthInputValue(month)} />
         <label className="field">Recherche<input name="q" defaultValue={params.q ?? ""} placeholder="Nom ou reçu" /></label>
         <button className="btn-ghost" type="submit">Filtrer</button>
       </form>
@@ -142,12 +145,15 @@ export default async function PaymentsPage({
           <thead><tr><th>Date</th><th>Élève</th><th>Reçu</th><th>Mode</th><th className="num">Montant</th><th></th></tr></thead>
           <tbody>
             {history.map((payment) => (
-              <tr key={payment.id}>
+              <tr key={payment.id} className={payment.voided ? "pay-row is-voided" : "pay-row"}>
                 <td>{formatDay(payment.paidOn)}</td>
-                <td>{payment.student}</td>
-                <td>{payment.receipt}{payment.voided ? " · annulé" : ""}</td>
+                <td><strong>{payment.student}</strong></td>
+                <td>
+                  <span className="receipt-code">{payment.receipt}</span>
+                  {payment.voided ? <span className="pill pill-overdue" style={{ marginInlineStart: 6 }}>Annulé</span> : null}
+                </td>
                 <td>{methodLabel(payment.method)}</td>
-                <td className="num">{formatDh(payment.amount)}</td>
+                <td className="num"><strong className="pay-amount">{formatDh(payment.amount)}</strong></td>
                 <td>
                   <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
                     <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
