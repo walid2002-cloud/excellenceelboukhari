@@ -160,7 +160,7 @@ export default async function StudentFilePage({
             <dl className="sf-id-fields">
               <div className="sf-id-field">
                 <dt>ID</dt>
-                <dd><span className="student-id-pill">{studentCode(student.id)}</span></dd>
+                <dd><span className="student-id-pill">{studentCode(student.id, student.level.code)}</span></dd>
               </div>
               <div className="sf-id-field">
                 <dt>Nom</dt>
