@@ -551,6 +551,249 @@ export async function studentRosterPdf(input: {
   return pdf.save();
 }
 
+export type LevelRosterPdfRow = {
+  code: string;
+  name: string;
+  phone?: string | null;
+  subjects: string;
+  monthly: number;
+  paid: number;
+  remaining: number;
+  status: "paid" | "partial" | "pending" | "overdue" | "none";
+};
+
+const SUBJECT_SHORT: Record<string, string> = {
+  "mathématiques": "Maths",
+  "physique-chimie": "PC",
+  "français": "Français",
+  "svt": "SVT",
+  "histoire-géographie": "Histoire-Géo",
+  "éducation islamique": "Éd. islamique",
+  "anglais": "Anglais",
+  "arabe": "Arabe",
+  "philosophie": "Philo",
+};
+
+function shortSubjects(value: string) {
+  return value
+    .split("·")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => SUBJECT_SHORT[part.toLowerCase()] ?? part)
+    .join(" · ");
+}
+
+/** Rectangle aux coins arrondis (pdf-lib n'en propose pas). */
+function roundedRect(page: PDFPage, x: number, y: number, w: number, h: number, r: number, color: ReturnType<typeof rgb>) {
+  const path = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
+  page.drawSvgPath(path, { x, y: y + h, color, borderWidth: 0 });
+}
+
+const GREEN = rgb(15 / 255, 122 / 255, 98 / 255);
+const GREEN_SOFT = rgb(229 / 255, 248 / 255, 242 / 255);
+const ROSE_SOFT = rgb(1, 230 / 255, 238 / 255);
+const AMBER = rgb(138 / 255, 91 / 255, 0);
+const AMBER_SOFT = rgb(1, 244 / 255, 220 / 255);
+const LINE = rgb(228 / 255, 225 / 255, 245 / 255);
+const ZEBRA = rgb(250 / 255, 249 / 255, 1);
+
+/** PDF d'un niveau : résumé en haut, puis un tableau clair (ID, élève, matières, mensuel, payé, reste, statut). */
+export async function levelRosterPdf(input: {
+  title: string;
+  subtitle: string;
+  whatsapp: string;
+  levelColor: string;
+  rows: LevelRosterPdfRow[];
+}) {
+  const { pdf, regular, medium, semibold, logo } = await document();
+  const W = 595.28;
+  const H = 841.89;
+  const M = 32;
+  const contentW = W - M * 2;
+  const hex = input.levelColor.replace("#", "");
+  const accent =
+    hex.length === 6
+      ? rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255)
+      : BLUE;
+
+  const cols = [
+    { key: "n", title: "N°", w: 22, align: "right" as const },
+    { key: "code", title: "ID", w: 62 },
+    { key: "name", title: "Élève", w: 120 },
+    { key: "subjects", title: "Matières", w: 124 },
+    { key: "monthly", title: "Mensuel", w: 52, align: "right" as const },
+    { key: "paid", title: "Payé", w: 52, align: "right" as const },
+    { key: "remaining", title: "Reste", w: 46, align: "right" as const },
+    { key: "status", title: "Statut", w: 53 },
+  ];
+
+  const header = (page: PDFPage, compact: boolean) => {
+    const bandH = compact ? 56 : 84;
+    page.drawRectangle({ x: 0, y: H - bandH, width: W, height: bandH, color: NIGHT });
+    page.drawRectangle({ x: 0, y: H - bandH - 4, width: W, height: 4, color: accent });
+    const logoH = compact ? 40 : 60;
+    const scale = logoH / logo.height;
+    page.drawImage(logo, { x: M, y: H - bandH + (bandH - logoH) / 2, width: logo.width * scale, height: logoH });
+    const titleSize = compact ? 13 : 18;
+    const title = glyphSafe(semibold, input.title);
+    const tw = semibold.widthOfTextAtSize(title, titleSize);
+    page.drawText(title, { x: W - M - tw, y: H - (compact ? 30 : 40), size: titleSize, font: semibold, color: WHITE });
+    const sub = glyphSafe(regular, input.subtitle);
+    const sw = regular.widthOfTextAtSize(sub, 9);
+    page.drawText(sub, { x: W - M - sw, y: H - (compact ? 45 : 60), size: 9, font: regular, color: LAVENDER });
+    return H - bandH - 4 - 22;
+  };
+
+  const drawCell = (page: PDFPage, text: string, x: number, w: number, y: number, font: PDFFont, size: number, color: ReturnType<typeof rgb>, align: "left" | "right" = "left") => {
+    const safe = fitText(font, text, size, w - 8);
+    const tw = font.widthOfTextAtSize(safe, size);
+    page.drawText(safe, { x: align === "right" ? x + w - 6 - tw : x + 4, y, size, font, color });
+  };
+
+  const tableHead = (page: PDFPage, y: number) => {
+    roundedRect(page, M, y - 8, contentW, 22, 5, LAVENDER);
+    let x = M;
+    cols.forEach((c) => {
+      drawCell(page, c.title, x, c.w, y, medium, 8, NIGHT, c.align);
+      x += c.w;
+    });
+    return y - 24;
+  };
+
+  let page = pdf.addPage([W, H]);
+  let y = header(page, false);
+
+  // Résumé
+  const total = input.rows.length;
+  const billed = input.rows.filter((r) => r.status !== "none");
+  const paidCount = billed.filter((r) => r.status === "paid").length;
+  const unpaidCount = billed.length - paidCount;
+  const totalPaid = input.rows.reduce((sum, r) => sum + r.paid, 0);
+  const totalRemaining = input.rows.reduce((sum, r) => sum + r.remaining, 0);
+  const boxes: { label: string; value: string; color: ReturnType<typeof rgb>; bg: ReturnType<typeof rgb> }[] = [
+    { label: "Élèves", value: String(total), color: NIGHT, bg: LAVENDER },
+    { label: "Payés", value: `${paidCount} / ${billed.length}`, color: GREEN, bg: GREEN_SOFT },
+    { label: "Encaissé", value: formatDh(totalPaid), color: NIGHT, bg: LAVENDER },
+    {
+      label: unpaidCount > 0 ? `Reste · ${unpaidCount} impayé${unpaidCount > 1 ? "s" : ""}` : "Reste",
+      value: formatDh(totalRemaining),
+      color: totalRemaining > 0 ? AMBER : GREEN,
+      bg: totalRemaining > 0 ? AMBER_SOFT : GREEN_SOFT,
+    },
+  ];
+  const gap = 8;
+  const boxW = (contentW - gap * 3) / 4;
+  const boxH = 48;
+  boxes.forEach((box, i) => {
+    const bx = M + i * (boxW + gap);
+    roundedRect(page, bx, y - boxH + 12, boxW, boxH, 8, box.bg);
+    page.drawText(fitText(regular, box.label, 8, boxW - 16), { x: bx + 10, y: y - 4, size: 8, font: regular, color: MUTED });
+    page.drawText(fitText(semibold, box.value, 14, boxW - 16), { x: bx + 10, y: y - 24, size: 14, font: semibold, color: box.color });
+  });
+  y -= boxH + 14;
+
+  // Barre de progression de l'argent encaissé
+  const due = totalPaid + totalRemaining;
+  const ratio = due > 0 ? Math.min(1, totalPaid / due) : 0;
+  roundedRect(page, M, y, contentW, 6, 3, LAVENDER);
+  if (ratio > 0) roundedRect(page, M, y, Math.max(6, contentW * ratio), 6, 3, accent);
+  const pct = `${Math.round(ratio * 100)} % encaissé`;
+  page.drawText(glyphSafe(medium, pct), { x: W - M - medium.widthOfTextAtSize(pct, 8), y: y - 12, size: 8, font: medium, color: MUTED });
+  y -= 30;
+
+  y = tableHead(page, y);
+  const rowH = 30;
+  input.rows.forEach((row, index) => {
+    if (y - rowH < 56) {
+      page = pdf.addPage([W, H]);
+      y = tableHead(page, header(page, true));
+    }
+    const top = y + 12;
+    if (row.status === "overdue" || row.status === "partial" || row.status === "pending") {
+      page.drawRectangle({ x: M, y: top - rowH, width: contentW, height: rowH, color: rgb(1, 248 / 255, 250 / 255) });
+    } else if (index % 2 === 1) {
+      page.drawRectangle({ x: M, y: top - rowH, width: contentW, height: rowH, color: ZEBRA });
+    }
+    page.drawLine({ start: { x: M, y: top - rowH }, end: { x: M + contentW, y: top - rowH }, thickness: 0.5, color: LINE });
+
+    const hasPhone = Boolean(row.phone?.trim());
+    const nameY = hasPhone ? y + 2 : y - 3;
+    let x = M;
+    for (const c of cols) {
+      switch (c.key) {
+        case "n":
+          drawCell(page, String(index + 1), x, c.w, y - 3, regular, 8, MUTED, "right");
+          break;
+        case "code": {
+          const code = glyphSafe(medium, row.code);
+          const cw = medium.widthOfTextAtSize(code, 7.5) + 10;
+          roundedRect(page, x + 3, y - 7, cw, 14, 4, LAVENDER);
+          page.drawText(code, { x: x + 8, y: y - 3, size: 7.5, font: medium, color: BLUE });
+          break;
+        }
+        case "name":
+          drawCell(page, row.name, x, c.w, nameY, semibold, 9, NIGHT);
+          if (hasPhone) drawCell(page, row.phone!.trim(), x, c.w, y - 9, regular, 7.5, MUTED);
+          break;
+        case "subjects":
+          drawCell(page, shortSubjects(row.subjects) || "—", x, c.w, y - 3, regular, 8, NIGHT);
+          break;
+        case "monthly":
+          drawCell(page, row.monthly > 0 ? formatDh(row.monthly) : "—", x, c.w, y - 3, regular, 8, MUTED, "right");
+          break;
+        case "paid":
+          drawCell(page, formatDh(row.paid), x, c.w, y - 3, semibold, 8.5, NIGHT, "right");
+          break;
+        case "remaining":
+          drawCell(page, row.remaining > 0 ? formatDh(row.remaining) : "—", x, c.w, y - 3, semibold, 8.5, row.remaining > 0 ? AMBER : MUTED, "right");
+          break;
+        case "status": {
+          const look =
+            row.status === "paid" ? { t: "Payé", c: GREEN, bg: GREEN_SOFT }
+            : row.status === "overdue" ? { t: "En retard", c: ROSE, bg: ROSE_SOFT }
+            : row.status === "none" ? { t: "—", c: MUTED, bg: LAVENDER }
+            : { t: "Impayé", c: AMBER, bg: AMBER_SOFT };
+          const label = glyphSafe(medium, look.t);
+          const lw = medium.widthOfTextAtSize(label, 7.5) + 12;
+          roundedRect(page, x + 3, y - 8, lw, 15, 7.5, look.bg);
+          page.drawText(label, { x: x + 9, y: y - 3, size: 7.5, font: medium, color: look.c });
+          break;
+        }
+      }
+      x += c.w;
+    }
+    y -= rowH;
+  });
+
+  // Total
+  if (y < 90) {
+    page = pdf.addPage([W, H]);
+    y = header(page, true);
+  }
+  y -= 6;
+  roundedRect(page, M, y - 12, contentW, 30, 6, NIGHT);
+  page.drawText(glyphSafe(semibold, "Total encaissé"), { x: M + 12, y: y - 1, size: 10, font: semibold, color: WHITE });
+  const totalText = glyphSafe(semibold, formatDh(totalPaid));
+  const remainingText = glyphSafe(regular, totalRemaining > 0 ? `reste ${formatDh(totalRemaining)}` : "tout est encaissé");
+  const tw = semibold.widthOfTextAtSize(totalText, 12);
+  page.drawText(totalText, { x: W - M - 12 - tw, y: y - 2, size: 12, font: semibold, color: GOLD });
+  const rw = regular.widthOfTextAtSize(remainingText, 8.5);
+  page.drawText(remainingText, { x: W - M - 24 - tw - rw, y: y - 1, size: 8.5, font: regular, color: LAVENDER });
+
+  // Pied de page : coordonnées, date et numéro de page
+  const pages = pdf.getPages();
+  const printed = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Casablanca" }).format(new Date());
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.5, color: LINE });
+    const left = glyphSafe(regular, `Excellence Elboukhari · WhatsApp ${input.whatsapp} · imprimé le ${printed}`);
+    p.drawText(left, { x: M, y: 26, size: 7.5, font: regular, color: MUTED });
+    const right = `Page ${i + 1} / ${pages.length}`;
+    p.drawText(right, { x: W - M - regular.widthOfTextAtSize(right, 7.5), y: 26, size: 7.5, font: regular, color: MUTED });
+  });
+
+  return pdf.save();
+}
+
 export function pdfResponse(bytes: Uint8Array, filename: string) {
   return new Response(Buffer.from(bytes), {
     headers: {
