@@ -107,7 +107,7 @@ export default async function OverduePage({ searchParams }: { searchParams: Prom
         </article>
         <article className="card">
           <p className="stat-label">À appeler (&gt; {report.callAfterDays} j)</p>
-          <p className="stat-value" style={{ color: "#fc3a72" }}>{report.toCall.length}</p>
+          <p className="stat-value text-danger">{report.toCall.length}</p>
         </article>
         <article className="card">
           <p className="stat-label">Reste total</p>
