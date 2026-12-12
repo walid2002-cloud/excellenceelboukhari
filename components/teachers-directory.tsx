@@ -277,7 +277,7 @@ export function TeachersDirectory({
       <div className="page-head">
         <div>
           <h1>Professeurs</h1>
-          <p className="lead">Choisissez un niveau · un professeur = une matière</p>
+          <p className="lead">Un professeur = une matière par niveau. Ouvrez un niveau pour gérer ses matières.</p>
         </div>
         {isAdmin ? (
           <button type="button" className="btn-blue" onClick={openCreateModal}>
@@ -292,31 +292,19 @@ export function TeachersDirectory({
         </p>
       ) : null}
 
-      <div className="class-list" style={{ marginBottom: 24 }}>
+      <div className="level-chips">
         {levels.map((level) => {
           const levelGroups = activeGroups.filter((group) => group.level.id === level.id);
           const teacherCount = new Set(levelGroups.map((group) => group.teacher!.id)).size;
           return (
-            <Link
-              key={level.id}
-              href={`/enseignants/niveaux/${level.id}`}
-              className="class-row"
-              style={{ textDecoration: "none", color: "inherit" }}
-            >
-              <div className="class-row-main">
-                <LevelBadge code={level.code} color={level.color} />
-                <div>
-                  <strong>{levelLabel(level.code)}</strong>
-                  <p className="muted">{level.name}</p>
-                </div>
-              </div>
-              <div className="class-row-count">
-                <span className="stat-value" style={{ fontSize: 22 }}>{teacherCount}</span>
-                <span className="muted">prof{teacherCount > 1 ? "s" : ""}</span>
-                <span className="muted" style={{ marginTop: 4 }}>
-                  {levelGroups.length} matière{levelGroups.length > 1 ? "s" : ""}
+            <Link key={level.id} href={`/enseignants/niveaux/${level.id}`} className="level-chip">
+              <LevelBadge code={level.code} color={level.color} />
+              <span className="level-chip-text">
+                <strong>{levelLabel(level.code)}</strong>
+                <span className="muted">
+                  {teacherCount} prof{teacherCount > 1 ? "s" : ""} · {levelGroups.length} matière{levelGroups.length > 1 ? "s" : ""}
                 </span>
-              </div>
+              </span>
             </Link>
           );
         })}
@@ -374,6 +362,18 @@ export function TeachersDirectory({
 
               return (
                 <div key={teacher.id} className="teacher-row-card" data-teacher-id={teacher.id}>
+                  <span
+                    className="teacher-avatar"
+                    style={{ background: info?.groups[0]?.level.color ?? "#524efd" }}
+                    aria-hidden="true"
+                  >
+                    {teacher.full_name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((part) => part.charAt(0).toUpperCase())
+                      .join("")}
+                  </span>
                   <div className="teacher-row-main">
                     <div className="teacher-row-title">
                       <strong>{teacher.full_name}</strong>
@@ -385,45 +385,37 @@ export function TeachersDirectory({
                         ) : (
                           <span className="teacher-phone-link">{teacher.phone}</span>
                         )
+                      ) : isAdmin ? (
+                        <button type="button" className="teacher-add-phone" onClick={() => openEditModal(teacher, true)}>
+                          + numéro
+                        </button>
                       ) : (
-                        <span className="muted" style={{ fontSize: 13 }}>
-                          Sans numéro
-                        </span>
+                        <span className="muted" style={{ fontSize: 12 }}>Sans numéro</span>
                       )}
                     </div>
-                    <p className="muted teacher-row-meta">
-                      {info && info.subjects.length > 0 ? (
-                        <>
-                          <span>{info.subjects.join(" · ")}</span>
-                          {" — "}
-                          <span>{info.levels.join(", ")}</span>
-                        </>
+                    <div className="teacher-chips">
+                      {info && info.groups.length > 0 ? (
+                        info.groups.map((group) => (
+                          <span
+                            key={group.id}
+                            className="teacher-chip"
+                            style={{
+                              ["--chip" as string]: group.level.color,
+                              ["--chip-ink" as string]: group.level.code === "3AC" || group.level.code === "TCS" ? "#1b1764" : "#fff",
+                            }}
+                          >
+                            {group.subject.name}
+                            <em>{group.level.code}</em>
+                          </span>
+                        ))
                       ) : (
-                        "Aucune affectation active"
+                        <span className="muted" style={{ fontSize: 12 }}>Aucune affectation active</span>
                       )}
-                    </p>
+                    </div>
                   </div>
 
                   {isAdmin ? (
                     <div className="teacher-row-actions">
-                      {teacher.phone ? (
-                        <button
-                          type="button"
-                          className="btn-quiet"
-                          onClick={() => openEditModal(teacher, false)}
-                        >
-                          Modifier
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          onClick={() => openEditModal(teacher, true)}
-                        >
-                          Ajouter un numéro
-                        </button>
-                      )}
-
                       <div className="teacher-menu-wrap" data-teacher-menu>
                         <button
                           type="button"
