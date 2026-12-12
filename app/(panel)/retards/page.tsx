@@ -6,6 +6,8 @@ import { formatDh } from "@/lib/format";
 import { isStaff } from "@/lib/roles";
 import { whatsappLink } from "@/lib/whatsapp";
 import { MonthToolbar } from "@/components/toolbar";
+import { CountUp } from "@/components/count-up";
+import { AlertCircle, CheckCircle2, PhoneCall, Wallet } from "lucide-react";
 
 function OverdueCard({
   row,
@@ -100,52 +102,69 @@ export default async function OverduePage({ searchParams }: { searchParams: Prom
         <a className="btn-ghost" href="/retards">Tout voir</a>
       </MonthToolbar>
 
-      <div className="grid-stats" style={{ marginBottom: 16 }}>
-        <article className="card">
-          <p className="stat-label">Impayés (MPI)</p>
-          <p className="stat-value">{report.followUp.length}</p>
-        </article>
-        <article className="card">
-          <p className="stat-label">À appeler (&gt; {report.callAfterDays} j)</p>
-          <p className="stat-value text-danger">{report.toCall.length}</p>
-        </article>
-        <article className="card">
-          <p className="stat-label">Reste total</p>
-          <p className="stat-value">{formatDh(report.totalRemaining)}</p>
-        </article>
-      </div>
-
-      <section className="card" style={{ marginBottom: 14 }}>
-        <h2 style={{ marginTop: 0 }}>À appeler</h2>
-        <p className="muted" style={{ marginBottom: 12 }}>
-          Plus de {report.callAfterDays} jours de retard — risque de quitter le centre. Appelez pour comprendre pourquoi.
-        </p>
-        {report.toCall.length === 0 ? (
-          <p className="muted">Personne à appeler pour le moment.</p>
-        ) : (
-          <div className="list" style={{ margin: 0 }}>
-            {report.toCall.map((row) => (
-              <OverdueCard key={row.installmentId} row={row} staff={staff} />
-            ))}
-          </div>
-        )}
+      <section className="today-strip retard-strip">
+        <div className={report.toCall.length > 0 ? "today-card today-danger" : "today-card"}>
+          <span className="today-icon" aria-hidden="true"><PhoneCall size={18} /></span>
+          <span className="today-text">
+            <span className="today-label">À appeler</span>
+            <strong><CountUp value={report.toCall.length} /></strong>
+            <span className="today-sub">plus de {report.callAfterDays} jours de retard</span>
+          </span>
+        </div>
+        <div className={report.followUp.length > 0 ? "today-card today-warn" : "today-card"}>
+          <span className="today-icon" aria-hidden="true"><AlertCircle size={18} /></span>
+          <span className="today-text">
+            <span className="today-label">Impayés récents</span>
+            <strong><CountUp value={report.followUp.length} /></strong>
+            <span className="today-sub">1 à {report.callAfterDays} jours de retard</span>
+          </span>
+        </div>
+        <div className={report.totalRemaining > 0 ? "today-card today-warn" : "today-card today-ok"}>
+          <span className="today-icon" aria-hidden="true"><Wallet size={18} /></span>
+          <span className="today-text">
+            <span className="today-label">Reste à encaisser</span>
+            <strong><CountUp value={report.totalRemaining} /> DH</strong>
+            <span className="today-sub">{period}</span>
+          </span>
+        </div>
       </section>
 
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>Impayés (MPI)</h2>
-        <p className="muted" style={{ marginBottom: 12 }}>
-          En retard depuis 1 à {report.callAfterDays} jours — à suivre et encaisser.
-        </p>
-        {report.followUp.length === 0 ? (
-          <p className="muted">Aucun impayé récent.</p>
-        ) : (
-          <div className="list" style={{ margin: 0 }}>
-            {report.followUp.map((row) => (
-              <OverdueCard key={row.installmentId} row={row} staff={staff} />
-            ))}
-          </div>
-        )}
-      </section>
+      {report.rows.length === 0 ? (
+        <section className="empty-hero">
+          <span className="empty-hero-icon" aria-hidden="true"><CheckCircle2 size={44} /></span>
+          <h2>Aucun retard</h2>
+          <p className="muted">Tous les élèves sont à jour{month === "all" ? "" : ` pour ${formatMonth(month)}`}. Rien à relancer.</p>
+        </section>
+      ) : (
+        <>
+          {report.toCall.length > 0 ? (
+            <section className="retard-section is-danger">
+              <div className="retard-section-head">
+                <h2>À appeler <span className="retard-count">{report.toCall.length}</span></h2>
+                <p className="muted">Plus de {report.callAfterDays} jours de retard : risque de quitter le centre. Appelez pour comprendre pourquoi.</p>
+              </div>
+              <div className="list" style={{ margin: 0 }}>
+                {report.toCall.map((row) => (
+                  <OverdueCard key={row.installmentId} row={row} staff={staff} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+          {report.followUp.length > 0 ? (
+            <section className="retard-section is-warn">
+              <div className="retard-section-head">
+                <h2>Impayés récents <span className="retard-count">{report.followUp.length}</span></h2>
+                <p className="muted">En retard depuis 1 à {report.callAfterDays} jours : un message WhatsApp suffit souvent.</p>
+              </div>
+              <div className="list" style={{ margin: 0 }}>
+                {report.followUp.map((row) => (
+                  <OverdueCard key={row.installmentId} row={row} staff={staff} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
     </>
   );
 }
