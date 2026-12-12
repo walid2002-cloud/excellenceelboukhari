@@ -3447,3 +3447,29 @@ body.locale-ar .cmdk-group { letter-spacing: 0; text-transform: none; }
 .remove-month-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 6px; }
 .remove-month-form .btn-rose { min-height: 32px; height: 32px; padding: 0 12px; }
 .remove-month-form .form-error { flex-basis: 100%; }
+
+/* Tableau de bord : anneau « Recettes par niveau » */
+.lrd { margin-bottom: 18px; }
+.lrd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.lrd-head h2 { margin: 0; }
+.lrd-body { display: grid; gap: 18px; align-items: center; }
+@media (min-width: 760px) { .lrd-body { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; } }
+.lrd-chart { position: relative; width: 100%; max-width: 240px; margin: 0 auto; aspect-ratio: 1; }
+.lrd-chart svg { display: block; width: 100%; height: 100%; }
+.lrd-arc { transition: opacity .15s ease; cursor: default; }
+.lrd-chart svg:hover .lrd-arc { opacity: .35; }
+.lrd-chart svg:hover .lrd-arc:hover { opacity: 1; }
+.lrd-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.lrd-center-label { color: var(--muted); font-size: 13px; }
+.lrd-center-value { color: var(--ink); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.lrd-center-unit { color: var(--muted); font-size: 12px; font-weight: 600; }
+.lrd-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lrd-legend-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; color: inherit; text-decoration: none; }
+a.lrd-legend-row:hover { background: var(--soft); }
+.lrd-swatch { flex: none; width: 5px; height: 34px; border-radius: 3px; }
+.lrd-legend-text { display: grid; flex: 1; min-width: 0; }
+.lrd-legend-text strong { font-size: 14px; }
+.lrd-legend-text .muted, .lrd-legend-value .muted { font-size: 12px; }
+.lrd-legend-value { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.lrd-legend-value strong { font-size: 14px; color: var(--ink); }
+.lrd-foot { margin: 10px 0 0; font-size: 12px; }
