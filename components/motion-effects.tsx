@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const TILT_SELECTOR = ".kpi-card, .class-row, .today-card, .lrd, .stat-link, .level-card";
+const TILT_SELECTOR = ".kpi-card, .class-row, .today-card, .lrd, .stat-link, .level-card, .kpi, .mb-net";
 const MAX_TILT = 5; // degrés
 
 /**

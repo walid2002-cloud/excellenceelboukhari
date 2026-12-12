@@ -88,6 +88,14 @@ export function AbsenceSheet({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [absentIds, setAbsentIds] = useState<Set<string>>(() => new Set(rows.filter((row) => row.absent).map((row) => row.studentId)));
+  const markAbsent = (studentId: string, value: boolean) =>
+    setAbsentIds((current) => {
+      const next = new Set(current);
+      if (value) next.add(studentId);
+      else next.delete(studentId);
+      return next;
+    });
 
   const noNumber = rows.filter((row) => !row.parentPhone && !row.studentPhone).length;
   const unpaid = rows.filter((row) => !row.paid).length;
@@ -103,7 +111,7 @@ export function AbsenceSheet({
     [rows, query, filter],
   );
 
-  const absentCount = rows.filter((row) => row.absent).length;
+  const absentCount = rows.filter((row) => absentIds.has(row.studentId)).length;
   const monthRows = rows.filter((row) => row.monthCount > 0).sort((a, b) => b.monthCount - a.monthCount);
 
   return (
@@ -112,11 +120,6 @@ export function AbsenceSheet({
         <div className="absence-alert-banner">
           ⚠️ {rows.filter((row) => row.monthCount >= 3).length} élève
           {rows.filter((row) => row.monthCount >= 3).length > 1 ? "s ont" : " a"} 3 absences ou plus ce mois.
-        </div>
-      ) : null}
-      {noNumber > 0 ? (
-        <div className="absence-banner">
-          ⚠️ {noNumber} élève{noNumber > 1 ? "s n'ont" : " n'a"} aucun numéro : ce sont eux à compléter.
         </div>
       ) : null}
 
@@ -136,37 +139,43 @@ export function AbsenceSheet({
         </div>
       </div>
 
-      <div className="absence-stats" aria-label="Résumé de la séance">
-        <div className="absence-stat">
-          <span className="absence-stat-value">{rows.length}</span>
-          <span className="absence-stat-label">Élèves</span>
+      <div className="absence-summary" aria-label="Résumé de la séance">
+        <div className="absence-ring" style={{ ["--present" as string]: `${rows.length ? ((rows.length - absentCount) / rows.length) * 100 : 100}%` }}>
+          <span>
+            <strong key={absentCount} className="absence-pop">{rows.length - absentCount}</strong>/{rows.length}
+          </span>
         </div>
-        <div className="absence-stat is-present">
-          <span className="absence-stat-value">{rows.length - absentCount}</span>
-          <span className="absence-stat-label">Présents</span>
+        <div className="absence-summary-text">
+          <strong>
+            {absentCount === 0 ? "Tout le monde est présent" : `${absentCount} absent${absentCount > 1 ? "s" : ""} aujourd'hui`}
+          </strong>
+          <span className="muted">Touchez « Présent » pour marquer un élève absent. C'est enregistré tout de suite.</span>
         </div>
-        <div className="absence-stat is-absent">
-          <span className="absence-stat-value">{absentCount}</span>
-          <span className="absence-stat-label">Absents</span>
-        </div>
-        <div className="absence-stat is-warn">
-          <span className="absence-stat-value">{noNumber}</span>
-          <span className="absence-stat-label">Sans numéro</span>
-        </div>
+        {noNumber > 0 ? (
+          <button
+            type="button"
+            className={filter === "nophone" ? "absence-nophone-chip is-active" : "absence-nophone-chip"}
+            onClick={() => setFilter(filter === "nophone" ? "all" : "nophone")}
+          >
+            {noNumber} sans numéro
+          </button>
+        ) : null}
       </div>
 
       {visible.length === 0 ? (
         <p className="muted">Aucun élève ne correspond.</p>
       ) : (
         <>
-          <div className="absence-head" aria-hidden="true">
-            <span>Élève</span>
-            <span>Téléphones</span>
-            <span>Présence</span>
-          </div>
           <ul className="absence-list">
             {visible.map((row) => (
-              <AbsenceLine key={row.studentId} groupId={groupId} sessionDate={sessionDate} row={row} levelCode={levelCode} />
+              <AbsenceLine
+                key={row.studentId}
+                groupId={groupId}
+                sessionDate={sessionDate}
+                row={row}
+                levelCode={levelCode}
+                onChange={(value) => markAbsent(row.studentId, value)}
+              />
             ))}
           </ul>
         </>
@@ -212,20 +221,25 @@ function AbsenceLine({
   sessionDate,
   row,
   levelCode,
+  onChange,
 }: {
   groupId: string;
   sessionDate: string;
   row: AbsenceSheetRow;
   levelCode?: string;
+  onChange?: (absent: boolean) => void;
 }) {
   const router = useRouter();
   const [absent, setAbsent] = useState(row.absent);
+  const [editingPhones, setEditingPhones] = useState(false);
+  const hasPhone = Boolean(row.parentPhone || row.studentPhone);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function toggle() {
     const next = !absent;
     setAbsent(next);
+    onChange?.(next);
     setMessage(null);
     startTransition(async () => {
       const fd = new FormData();
@@ -236,6 +250,7 @@ function AbsenceLine({
       const result: ActionState = await toggleAbsence({}, fd);
       if (result.error) {
         setAbsent(!next);
+        onChange?.(!next);
         setMessage(result.error);
       }
       router.refresh();
@@ -247,31 +262,51 @@ function AbsenceLine({
       <div className="absence-main">
         <span className="absence-avatar" aria-hidden="true">{initialsOf(row.name)}</span>
         <div className="absence-main-text">
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <strong className="absence-name">{row.name}</strong>
+          <div className="absence-tags">
             <span className="student-id-pill">{studentCode(row.studentId, levelCode)}</span>
-            <strong className="absence-name">{row.name}</strong>
+            <span className={row.paid ? "absence-paid" : "absence-unpaid"}>{row.paid ? "Payé" : "Pas payé"}</span>
+            {row.monthCount >= 3 ? <span className="absence-alert-badge">⚠ {row.monthCount} absences ce mois</span> : null}
           </div>
-          <span className={row.paid ? "absence-paid" : "absence-unpaid"}>{row.paid ? "Payé" : "Pas payé"}</span>
-          {row.monthCount >= 3 ? (
-            <span className="absence-alert-badge">⚠ {row.monthCount} absences ce mois</span>
-          ) : null}
           {message ? <span className="form-error">{message}</span> : null}
         </div>
       </div>
-      <div className="absence-phones">
-        <PhoneEditor studentId={row.studentId} field="parent" label="Parent" initial={row.parentPhone} />
-        <PhoneEditor studentId={row.studentId} field="student" label="Élève" initial={row.studentPhone} />
+
+      <div className="absence-contact">
+        {editingPhones ? (
+          <div className="absence-phones">
+            <PhoneEditor studentId={row.studentId} field="parent" label="Parent" initial={row.parentPhone} />
+            <PhoneEditor studentId={row.studentId} field="student" label="Élève" initial={row.studentPhone} />
+            <button type="button" className="btn-quiet absence-phones-close" onClick={() => setEditingPhones(false)}>
+              Fermer
+            </button>
+          </div>
+        ) : hasPhone ? (
+          <button type="button" className="absence-phone-summary" onClick={() => setEditingPhones(true)} title="Modifier les numéros">
+            {row.parentPhone ? <span><em>Parent</em> {row.parentPhone}</span> : null}
+            {row.studentPhone ? <span><em>Élève</em> {row.studentPhone}</span> : null}
+          </button>
+        ) : (
+          <button type="button" className="absence-add-phone" onClick={() => setEditingPhones(true)}>
+            + Ajouter un numéro
+          </button>
+        )}
       </div>
+
       <div className="absence-actions">
-        <label className={absent ? "absence-check is-on" : "absence-check"}>
-          <input
-            type="checkbox"
-            checked={absent}
-            disabled={isPending}
-            onChange={toggle}
-          />
-          <span>Absent</span>
-        </label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={absent}
+          aria-label={`${row.name} : ${absent ? "absent" : "présent"}`}
+          className={absent ? "presence-toggle is-absent" : "presence-toggle"}
+          onClick={toggle}
+          disabled={isPending}
+        >
+          <span className="presence-knob" aria-hidden="true" />
+          <span className="presence-label presence-label-on">Présent</span>
+          <span className="presence-label presence-label-off">Absent</span>
+        </button>
         {absent && row.whatsappHref ? (
           <a className="btn-blue absence-wa" href={row.whatsappHref} target="_blank" rel="noopener noreferrer">
             Prévenir le parent
