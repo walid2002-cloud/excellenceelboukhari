@@ -1,5 +1,8 @@
 import { requireRoles } from "@/lib/auth";
 import { getLevels, listGroups, listTeachers } from "@/lib/data";
+import { TeacherTabs } from "@/components/teacher-tabs";
+import { getMessages } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 import { TeachersDirectory, type TeacherRecord } from "@/components/teachers-directory";
 
 export default async function TeachersManagePage({
@@ -7,7 +10,7 @@ export default async function TeachersManagePage({
 }: {
   searchParams: Promise<{ nouveau?: string }>;
 }) {
-  const { supabase, profile } = await requireRoles(["admin"]);
+  const [{ supabase, profile }, locale] = await Promise.all([requireRoles(["admin"]), getLocale()]);
   const params = await searchParams;
 
   const [levels, groups, teachers, payoutsRes, allGroupsRes] = await Promise.all([
@@ -37,12 +40,15 @@ export default async function TeachersManagePage({
   }));
 
   return (
-    <TeachersDirectory
+    <>
+      <TeacherTabs role={profile.role} active="list" m={getMessages(locale)} />
+      <TeachersDirectory
       levels={levels}
       initialGroups={groups}
       initialTeachers={teacherRecords}
       isAdmin={profile.role === "admin"}
       openNewInitially={params.nouveau === "1"}
-    />
+      />
+    </>
   );
 }
