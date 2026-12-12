@@ -9,6 +9,8 @@ import { CollectionsChart } from "@/components/collections-chart";
 import { MonthToolbar } from "@/components/toolbar";
 import { DashKpis } from "@/components/dash-kpis";
 import { LevelRevenueDonut } from "@/components/level-revenue-donut";
+import { CountUp } from "@/components/count-up";
+import { AlertCircle, Banknote, PhoneCall, Wallet } from "lucide-react";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireUser();
@@ -40,6 +42,45 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
         <MonthToolbar month={month} compact />
       </div>
+
+      {isStaff(profile.role) || profile.role === "associate" ? (
+        <section className="today-strip" aria-label="Aujourd'hui">
+          {isStaff(profile.role) ? (
+            <Link href={`/paiements?mois=${mois}`} className="today-card today-ok">
+              <span className="today-icon" aria-hidden="true"><Banknote size={18} /></span>
+              <span className="today-text">
+                <span className="today-label">Encaissé aujourd&apos;hui</span>
+                <strong><CountUp value={data.collectedToday} /> DH</strong>
+                <span className="today-sub">{data.paymentsToday} reçu{data.paymentsToday > 1 ? "s" : ""}</span>
+              </span>
+            </Link>
+          ) : null}
+          <Link href="/retards" className={data.toCallCount > 0 ? "today-card today-danger" : "today-card"}>
+            <span className="today-icon" aria-hidden="true"><PhoneCall size={18} /></span>
+            <span className="today-text">
+              <span className="today-label">À appeler</span>
+              <strong><CountUp value={data.toCallCount} /></strong>
+              <span className="today-sub">plus de 5 jours de retard</span>
+            </span>
+          </Link>
+          <Link href="/retards" className={data.followUpCount > 0 ? "today-card today-warn" : "today-card"}>
+            <span className="today-icon" aria-hidden="true"><AlertCircle size={18} /></span>
+            <span className="today-text">
+              <span className="today-label">Impayés récents</span>
+              <strong><CountUp value={data.followUpCount} /></strong>
+              <span className="today-sub">1 à 5 jours de retard</span>
+            </span>
+          </Link>
+          <Link href="/retards" className="today-card">
+            <span className="today-icon" aria-hidden="true"><Wallet size={18} /></span>
+            <span className="today-text">
+              <span className="today-label">Reste à encaisser</span>
+              <strong><CountUp value={data.allOverdue} /> DH</strong>
+              <span className="today-sub">{data.overdueStudents} élève{data.overdueStudents > 1 ? "s" : ""} en retard</span>
+            </span>
+          </Link>
+        </section>
+      ) : null}
 
       {kpisNow && kpisBefore ? (
         <DashKpis now={kpisNow} before={kpisBefore} prevLabel={prevLabel} prevShort={shortMonth(prevMonth)} nowShort={shortMonth(month)} />
