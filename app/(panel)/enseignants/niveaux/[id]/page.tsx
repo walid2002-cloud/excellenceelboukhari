@@ -60,10 +60,10 @@ export default async function TeachersByLevelPage({
                   <p><strong style={{ fontSize: 17 }}>{teacher.full_name}</strong></p>
                   <p className="muted">{group.subject.name}</p>
                   <p style={{ marginTop: 8 }}>
-                    <strong style={{ color: "#524efd", fontSize: 18 }}>{students}</strong>
+                    <strong className="text-brand" style={{ fontSize: 18 }}>{students}</strong>
                     <span className="muted"> élève{students > 1 ? "s" : ""}</span>
                     <span className="muted"> · </span>
-                    <strong style={{ color: "#1b1764", fontSize: 18 }}>{formatDh(toPay)}</strong>
+                    <strong className="text-ink" style={{ fontSize: 18 }}>{formatDh(toPay)}</strong>
                     <span className="muted"> à payer</span>
                   </p>
                 </div>
