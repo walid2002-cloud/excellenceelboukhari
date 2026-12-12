@@ -11,6 +11,7 @@ import { formatDh, methodLabel, studentCode } from "@/lib/format";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { StudentAvatarUpload } from "@/components/student-avatar-upload";
 import { StudentEditForm } from "@/components/student-edit-form";
+import { RemoveMonthButton } from "@/components/remove-month-button";
 import { StudentSubjectsCard } from "@/components/student-subjects-card";
 import type { LevelGroupOption } from "@/components/subject-change-modal";
 
@@ -116,6 +117,7 @@ export default async function StudentFilePage({
     );
   }
 
+  const firstMonth = Object.keys(student.monthTotals).sort()[0];
   const historyMonths = Object.entries(student.monthTotals)
     .sort(([a], [b]) => b.localeCompare(a))
     .slice(0, 8);
@@ -336,6 +338,13 @@ export default async function StudentFilePage({
                     <div className="sf-history-list">
                       {historyMonths.map(([periodMonth, agg]) => {
                         const paid = agg.remaining <= 0 && agg.due > 0;
+                        const monthBalances = student.balances.filter((b) => b.periodMonth === periodMonth);
+                        const canRemoveMonth =
+                          profile.role === "admin" &&
+                          agg.paid === 0 &&
+                          monthBalances.length > 0 &&
+                          monthBalances.every((b) => b.paid === 0) &&
+                          periodMonth === firstMonth;
                         return (
                           <div key={periodMonth} className="sf-history-row">
                             <div>
@@ -353,6 +362,9 @@ export default async function StudentFilePage({
                             >
                               {paid ? "Payé" : `Reste ${formatDh(agg.remaining)}`}
                             </span>
+                            {canRemoveMonth ? (
+                              <RemoveMonthButton studentId={student.id} month={periodMonth} label={formatMonth(periodMonth)} />
+                            ) : null}
                           </div>
                         );
                       })}
