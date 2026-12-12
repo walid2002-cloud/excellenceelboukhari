@@ -3473,3 +3473,5 @@ a.lrd-legend-row:hover { background: var(--soft); }
 .lrd-legend-value { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
 .lrd-legend-value strong { font-size: 14px; color: var(--ink); }
 .lrd-foot { margin: 10px 0 0; font-size: 12px; }
+
+.global-search-hint { margin: 8px 4px 0; font-size: 13px; }
