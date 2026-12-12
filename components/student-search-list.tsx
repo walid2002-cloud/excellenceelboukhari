@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatDh, studentCode } from "@/lib/format";
+import { formatDh, matchesStudentCode, studentCode } from "@/lib/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { StudentActionsMenu } from "@/components/student-actions-menu";
 
@@ -120,6 +120,7 @@ export function StudentSearchList({
     if (!q) return students;
     const qDigits = digitsOnly(q);
     return students.filter((student) => {
+      if (matchesStudentCode(student.id, levelCode, query)) return true;
       const code = normalize(studentCode(student.id, levelCode));
       if (code.includes(q)) return true;
       const fullA = normalize(`${student.lastName} ${student.firstName}`);
