@@ -4052,3 +4052,37 @@ a.head-pill-warn:hover { border-color: var(--warn); }
 @media (prefers-reduced-motion: reduce) {
   .tariff-card, .mb-net, .mb-bar span, .mb-line, .share-bar span, .empty-hero, .empty-hero-icon, .retard-section { animation: none !important; }
 }
+
+/* Choix du mois : ‹ Décembre 2026 › */
+.month-stepper { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.month-step {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 11px;
+  background: #fff; color: var(--ink); cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.month-step:hover { border-color: var(--brand); color: var(--brand); }
+.month-step:active { transform: scale(.94); }
+.month-current {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 150px; height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--soft); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; overflow: hidden;
+}
+.month-current:hover { border-color: #cfcbf3; }
+.month-current input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.month-current input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.month-current-text { animation: ee-pop .3s cubic-bezier(.3, 1.4, .5, 1); }
+.month-today {
+  height: 40px; padding: 0 12px; border: 1px dashed #cfcbf3; border-radius: 11px;
+  background: transparent; color: var(--brand); font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.month-today:hover { background: #efeeff; border-style: solid; }
+@media (prefers-reduced-motion: reduce) { .month-current-text { animation: none; } }
+
+.filters.filters-search { grid-template-columns: minmax(0, 1fr) auto !important; align-items: end; }
+.toolbar-month, .toolbar-compact .toolbar-month { width: auto !important; }
+.month-stepper { flex-wrap: nowrap; }
+.toolbar-compact .month-step, .toolbar-compact .month-current, .toolbar-compact .month-today { height: 36px; }
+.toolbar-compact .month-step { width: 36px; }
+.toolbar-compact .month-current { min-width: 136px; font-size: 13px; }
+.month-current input { min-height: 0 !important; height: 100% !important; padding: 0 !important; border: 0 !important; }
