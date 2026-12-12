@@ -7,6 +7,26 @@ import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
 import { MonthToolbar } from "@/components/toolbar";
+import { SalariesGrid, type SalaryPlace } from "@/components/salaries-grid";
+import { levelLabel } from "@/lib/format";
+import type { ShareLine } from "@/lib/domain/billing";
+import type { Locale } from "@/lib/i18n/messages";
+
+/** Détail d'un prof : élèves et montant par niveau · matière · groupe. */
+function salaryPlaces(lines: ShareLine[], locale: Locale): SalaryPlace[] {
+  const map = new Map<string, { label: string; group: string | null; students: Set<string>; amount: number }>();
+  for (const line of lines) {
+    const label = `${levelLabel(line.levelCode, locale)} · ${line.subjectName}`;
+    const key = `${label}|${line.groupName ?? ""}`;
+    const entry = map.get(key) ?? { label, group: line.groupName, students: new Set<string>(), amount: 0 };
+    entry.students.add(line.studentId);
+    entry.amount += line.calculated;
+    map.set(key, entry);
+  }
+  return [...map.values()]
+    .map((entry) => ({ label: entry.label, group: entry.group, students: entry.students.size, amount: entry.amount }))
+    .sort((a, b) => b.amount - a.amount);
+}
 
 export default async function TeachersPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const [{ supabase, profile }, locale] = await Promise.all([
@@ -39,6 +59,17 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
         monthLabel={m.common.month}
         pdfLabel={m.common.exportPdf}
         pdfHref={`/api/reports/professeur?mois=${mois}`}
+      />
+      <SalariesGrid
+        title={`${m.nav.salaries} · ${formatMonth(month, tag).replace(/^./, (c) => c.toUpperCase())}`}
+        mois={mois}
+        teachers={report.teachers.map((teacher) => ({
+          id: teacher.id,
+          name: teacher.name,
+          amount: teacher.calculated,
+          students: teacher.students,
+          places: salaryPlaces(report.lines.filter((line) => line.teacherId === teacher.id), locale),
+        }))}
       />
       <div className="table-wrap card">
         <table>

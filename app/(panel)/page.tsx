@@ -1,19 +1,30 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { getCollectionsSeries, getDashboard } from "@/lib/data";
-import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
-import { formatDh, methodLabel } from "@/lib/format";
+import { getCollectionsSeries, getDashboard, getLevels, getLevelsMonthMoney, getMonthKpis } from "@/lib/data";
+import { formatDay, formatMonth, monthInputValue, parseMonth, shiftMonth } from "@/lib/dates";
+import { formatDh, levelLabel, methodLabel } from "@/lib/format";
+import { LevelBadge } from "@/components/ui";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 import { CollectionsChart } from "@/components/collections-chart";
 import { MonthToolbar } from "@/components/toolbar";
+import { DashKpis } from "@/components/dash-kpis";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireUser();
   const month = parseMonth((await searchParams).mois);
-  const [data, series] = await Promise.all([
+  const showKpis = canSeePayroll(profile.role) && canSeeCharges(profile.role);
+  const prevMonth = shiftMonth(month, -1);
+  const [data, series, kpisNow, kpisBefore, levels, levelMoney] = await Promise.all([
     getDashboard(supabase, month, profile.role),
     getCollectionsSeries(supabase, 12, month),
+    showKpis ? getMonthKpis(supabase, month, profile.role) : Promise.resolve(null),
+    showKpis ? getMonthKpis(supabase, prevMonth, profile.role) : Promise.resolve(null),
+    isStaff(profile.role) ? getLevels(supabase) : Promise.resolve([]),
+    isStaff(profile.role) ? getLevelsMonthMoney(supabase, month) : Promise.resolve(null),
   ]);
+  const prevLabel = formatMonth(prevMonth).split(" ")[0].replace(/^./, (c) => c.toUpperCase());
+  const shortMonth = (value: string) =>
+    new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" }).format(new Date(`${value.slice(0, 7)}-01T00:00:00Z`)).replace(".", "");
   const mois = monthInputValue(month);
   const recent = data.recent.slice(0, 6);
 
@@ -29,6 +40,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <MonthToolbar month={month} compact />
       </div>
 
+      {kpisNow && kpisBefore ? (
+        <DashKpis now={kpisNow} before={kpisBefore} prevLabel={prevLabel} prevShort={shortMonth(prevMonth)} nowShort={shortMonth(month)} />
+      ) : (
       <section className="grid-stats dash-stats">
         {isStaff(profile.role) ? (
           <Link href={`/paiements?mois=${mois}`} className="card stat-link">
@@ -41,10 +55,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="stat-value">{formatDh(data.collected)}</p>
           </article>
         )}
-        <Link href={`/retards?mois=${mois}`} className="card stat-link">
-          <p className="stat-label">Impayés</p>
-          <p className="stat-value">{formatDh(data.monthOverdue)}</p>
-        </Link>
         {canSeePayroll(profile.role) ? (
           <Link href={`/professeurs?mois=${mois}`} className="card stat-link">
             <p className="stat-label">Salaire des profs</p>
@@ -70,6 +80,30 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </article>
         )}
       </section>
+      )}
+
+      {levels.length > 0 ? (
+        <section style={{ marginBottom: 18 }}>
+          <h2 style={{ margin: "0 0 10px" }}>Groupes</h2>
+          <div className="class-list">
+            {levels.map((level) => (
+              <Link key={level.id} href={`/eleves/niveaux/${level.id}`} className="class-row" style={{ color: "inherit", textDecoration: "none" }}>
+                <div className="class-row-main">
+                  <LevelBadge code={level.code} color={level.color} />
+                  <div>
+                    <strong>{levelLabel(level.code)}</strong>
+                    <p className="muted">{level.name}</p>
+                  </div>
+                </div>
+                <div className="class-row-count">
+                  <span className="stat-value" style={{ fontSize: 22 }}>{levelMoney?.get(level.id)?.students ?? 0}</span>
+                  <span className="muted">élèves</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="card dash-recent">
         <div className="dash-recent-head">

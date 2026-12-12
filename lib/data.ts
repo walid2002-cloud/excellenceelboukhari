@@ -2178,3 +2178,45 @@ export async function listShareRules(db: Db) {
     configured: rule.configured as boolean,
   }));
 }
+
+/** Chiffres clés du mois pour l'administrateur (tableau de bord). */
+export type MonthKpis = {
+  recettes: number;
+  salaires: number;
+  charges: number;
+  net: number;
+  elevesPayes: number;
+};
+
+async function paidStudentsCount(db: Db, month: string): Promise<number> {
+  const rows = list(
+    await must(
+      db
+        .from("installments")
+        .select("student_id, amount_due_dh, payments(amount_dh, voided_at)")
+        .eq("period_month", month),
+    ),
+  ) as { student_id: string; amount_due_dh: number; payments: { amount_dh: number; voided_at: string | null }[] | null }[];
+  const byStudent = new Map<string, { due: number; paid: number }>();
+  for (const row of rows) {
+    const entry = byStudent.get(row.student_id) ?? { due: 0, paid: 0 };
+    entry.due += Number(row.amount_due_dh) || 0;
+    entry.paid += paidAmount(row.payments);
+    byStudent.set(row.student_id, entry);
+  }
+  let count = 0;
+  for (const { due, paid } of byStudent.values()) if (due > 0 && paid >= due) count += 1;
+  return count;
+}
+
+export async function getMonthKpis(db: Db, month: string, role: Role): Promise<MonthKpis> {
+  const [cash, report, elevesPayes] = await Promise.all([
+    getCashMovement(db, month, role),
+    getTeacherReport(db, month).catch(() => null),
+    paidStudentsCount(db, month),
+  ]);
+  const recettes = cash.collected;
+  const salaires = report?.totals.calculated ?? 0;
+  const charges = cash.chargesDue;
+  return { recettes, salaires, charges, net: recettes - salaires - charges, elevesPayes };
+}

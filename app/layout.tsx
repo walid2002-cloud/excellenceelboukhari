@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { localeDir } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
+import "./theme-dark.css";
 
 const poppins = localFont({
   src: [
@@ -35,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const dir = localeDir(locale);
   return (
-    <html lang={locale} dir={dir}>
+    <html lang={locale} dir={dir} data-theme="dark">
       <body className={`${poppins.variable} ${tajawal.variable} locale-${locale}`}>{children}</body>
     </html>
   );

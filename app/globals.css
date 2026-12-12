@@ -2520,3 +2520,83 @@ html[dir="rtl"] .nav-section-title .chev.open {
 .sa-delete-btn:hover { background: #fff0f4 !important; }
 .sa-danger-zone { border-color: #f7c9d6; }
 .sa-archived-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #f1f0f7; color: #5c588a; font-size: 12px; font-weight: 700; }
+
+/* ---------- Tableau de bord : 5 chiffres clés (administrateur) ---------- */
+.kpi-grid { display: grid; gap: 14px; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 4px 0 18px; }
+.kpi-card {
+  background: #1b1764; border: 1px solid #2a2580; border-radius: 16px; padding: 16px 18px 15px; color: #fff; min-width: 0;
+  box-shadow: 0 14px 30px -22px rgba(27, 23, 100, 0.8);
+}
+.kpi-label { margin: 0 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #fdb944; }
+.kpi-value { margin: 0; font-size: 31px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: #fff; white-space: nowrap; }
+.kpi-value small { font-size: 0.62em; font-weight: 800; }
+.kpi-foot { margin: 10px 0 0; font-size: 14px; color: rgba(239, 238, 255, 0.72); }
+.kpi-delta { color: #efeeff; }
+.kpi-up { color: #2bc4a0; }
+.kpi-down { color: #fc3a72; }
+.kpi-highlight { background: linear-gradient(135deg, #3d39e0, #524efd 60%, #6d6aff); border-color: #524efd; }
+.kpi-highlight .kpi-label { color: #fff; }
+.kpi-highlight .kpi-foot { color: #efeeff; }
+.kpi-highlight .kpi-down { color: #ffd0dd; }
+.kpi-highlight .kpi-up { color: #c9fff0; }
+@media (max-width: 1280px) { .kpi-value { font-size: 26px; } }
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-highlight { grid-column: 1 / -1; order: -1; }
+}
+@media (max-width: 420px) { .kpi-value { font-size: 24px; } .kpi-card { padding: 14px; } }
+@media (min-width: 760px) { .class-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Net du centre : petit graphique mois précédent / mois en cours */
+.kpi-highlight { display: flex; align-items: stretch; gap: 12px; }
+.kpi-net-text { flex: 1; min-width: 0; }
+.kpi-bars { display: flex; align-items: flex-end; gap: 8px; height: 82px; flex: none; align-self: center; }
+.kpi-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 100%; width: 30px; }
+.kpi-bar { width: 100%; border-radius: 7px 7px 3px 3px; background: rgba(255, 255, 255, 0.35); min-height: 6px; }
+.kpi-bar-now { background: #fdb944; box-shadow: 0 6px 16px -6px rgba(253, 185, 68, 0.8); }
+.kpi-bar-neg { background: #fc3a72; }
+.kpi-bar-label { font-size: 11.5px; font-weight: 600; color: rgba(239, 238, 255, 0.8); line-height: 1; }
+.kpi-bar-label-now { color: #fff; font-weight: 800; }
+@media (min-width: 1101px) { .kpi-bars { height: 70px; } .kpi-bar-col { width: 18px; } }
+
+/* ---------- Tableau de bord : salaires du mois, une carte par prof ---------- */
+.sal-wrap { margin: 0 0 20px; }
+.sal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.sal-title { margin: 0; font-size: 22px; color: #1b1764; }
+.sal-head-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sal-total { font-size: 17px; color: #1b1764; white-space: nowrap; }
+.sal-pdf { background: #524efd; color: #fff; border-radius: 12px; padding: 9px 14px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.sal-pdf:hover { background: #3d39e0; }
+.sal-grid { display: grid; gap: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sal-card {
+  display: grid; gap: 6px; padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid #e4e1f5;
+  color: #1b1764; text-decoration: none; min-width: 0; transition: transform 0.12s ease, border-color 0.12s ease;
+  box-shadow: 0 6px 18px -14px rgba(27, 23, 100, 0.35);
+}
+.sal-card:hover { transform: translateY(-2px); border-color: #524efd; }
+.sal-name { font-size: 14.5px; color: #524efd; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sal-amount { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.sal-students { font-size: 13.5px; color: #5c588a; }
+.sal-hint { margin: 10px 0 0; font-size: 13.5px; color: #5c588a; }
+@media (max-width: 1280px) { .sal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .sal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .sal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sal-card { padding: 13px 14px; }
+  .sal-amount { font-size: 20px; }
+}
+@media (min-width: 1101px) { .kpi-grid { grid-template-columns: 1fr 1fr 1fr 1.45fr 1fr; } }
+button.sal-card { font: inherit; text-align: start; cursor: pointer; width: 100%; }
+.sal-dialog { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow: auto; margin: 0; }
+.sal-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sal-dialog-head h2 { margin: 0 0 4px; font-size: 21px; color: #1b1764; }
+.sal-dialog-head p { margin: 0; }
+.sal-close { border: 0; background: #f1f0ff; color: #1b1764; width: 36px; height: 36px; border-radius: 10px; font-size: 22px; cursor: pointer; flex: none; }
+.sal-places { display: grid; gap: 8px; }
+.sal-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; border: 1px solid #e4e1f5; border-radius: 12px; }
+.sal-place-info { display: grid; gap: 2px; min-width: 0; }
+.sal-place-info strong { color: #1b1764; font-size: 15px; }
+.sal-place-info .muted { font-size: 13px; }
+.sal-place-nums { display: grid; justify-items: end; gap: 2px; flex: none; }
+.sal-place-count { font-size: 13px; color: #524efd; font-weight: 700; }
+.sal-place-nums strong { color: #1b1764; white-space: nowrap; }
+.sal-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
