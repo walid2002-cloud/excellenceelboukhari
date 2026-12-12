@@ -217,6 +217,7 @@ export default async function AbsencesPage({
           sessionDate={sessionDate}
           rows={rows}
           monthLabel={`${group.level.code || group.level.name} · ${group.subject.name}`}
+          levelCode={group.level.code}
         />
       ) : (
         <p className="muted">Aucune classe active. Créez une classe dans Groupes.</p>
