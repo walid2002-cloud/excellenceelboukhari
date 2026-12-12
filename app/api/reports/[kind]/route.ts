@@ -13,8 +13,8 @@ import {
   loadStudentPhotos,
 } from "@/lib/data";
 import { formatDay, formatMonth, monthEnd, parseMonth } from "@/lib/dates";
-import { formatDh, fullName, levelLabel, statusLabel } from "@/lib/format";
-import { pdfResponse, receiptPdf, studentRosterPdf, tablePdf } from "@/lib/pdf";
+import { formatDh, fullName, levelLabel, statusLabel, studentCode } from "@/lib/format";
+import { levelRosterPdf, pdfResponse, receiptPdf, studentRosterPdf, tablePdf } from "@/lib/pdf";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 
 export async function GET(request: Request, context: { params: Promise<{ kind: string }> }) {
@@ -54,23 +54,29 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
       ]);
       const level = levels.find((item) => item.id === levelId);
       if (!level) return new Response("Groupe introuvable", { status: 404 });
-      const photos = await loadStudentPhotos(supabase, students);
       const title = levelLabel(level.code);
-      const paidTotal = students.reduce((sum, student) => sum + student.paid, 0);
-      const bytes = await studentRosterPdf({
+      const rows = [...students]
+        .sort((a, b) => fullName(a.firstName, a.lastName).localeCompare(fullName(b.firstName, b.lastName), "fr"))
+        .map((student) => {
+          const remaining =
+            student.paymentStatus === "none" || student.paymentStatus === "paid" ? 0 : Math.max(0, student.monthly - student.paid);
+          return {
+            code: studentCode(student.id, level.code),
+            name: fullName(student.firstName, student.lastName),
+            phone: student.parentPhone,
+            subjects: student.subjects,
+            monthly: student.monthly,
+            paid: student.paid,
+            remaining,
+            status: student.paymentStatus,
+          };
+        });
+      const bytes = await levelRosterPdf({
         title: `Groupe ${title}`,
-        period: `${level.name} · ${formatMonth(periodMonth)} · ${students.length} élève${students.length > 1 ? "s" : ""}`,
+        subtitle: `${level.name} · ${formatMonth(periodMonth)} · ${students.length} élève${students.length > 1 ? "s" : ""}`,
         whatsapp: settings.whatsapp,
-        rows: students.map((student) => ({
-          name: fullName(student.firstName, student.lastName),
-          phone: student.parentPhone,
-          subjects: student.subjects,
-          paid: formatDh(student.paid),
-          status: student.paymentStatus === "none" ? "—" : statusLabel(student.paymentStatus),
-          photo: photos.get(student.id) ?? null,
-        })),
-        totalLabel: "Total payé par les élèves",
-        totalValue: formatDh(paidTotal),
+        levelColor: level.color,
+        rows,
       });
       return pdfResponse(bytes, `groupe-${level.code.toLowerCase()}.pdf`);
     }
