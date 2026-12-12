@@ -3439,3 +3439,11 @@ body.locale-ar .cmdk-group { letter-spacing: 0; text-transform: none; }
 .void-form .btn-rose { min-height: 36px; height: 36px; padding: 0 12px; }
 .void-form .form-error { flex-basis: 100%; margin: 0; }
 .void-trigger:hover { color: var(--danger); border-color: #f6b6c8; }
+
+/* Retirer un mois facturé par erreur (fiche élève) */
+.sf-history-row { flex-wrap: wrap; }
+.remove-month-trigger { min-height: 30px; font-size: 11px; }
+.remove-month-trigger:hover { color: var(--danger); border-color: #f6b6c8; }
+.remove-month-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; margin-top: 6px; }
+.remove-month-form .btn-rose { min-height: 32px; height: 32px; padding: 0 12px; }
+.remove-month-form .form-error { flex-basis: 100%; }
