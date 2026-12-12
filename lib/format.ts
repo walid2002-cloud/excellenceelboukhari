@@ -74,8 +74,16 @@ export function dbMessage(error: { message?: string } | null | undefined): strin
   return "L'opération n'a pas abouti.";
 }
 
-/** Identifiant court et stable d'un élève (ex. EL-0010). */
-export function studentCode(id: string): string {
+const STUDENT_CODE_PREFIX: Record<string, string> = {
+  "3AC": "C",
+  TCS: "TC",
+  "1BAC": "1BAC",
+  "2BAC": "2BAC",
+};
+
+/** Identifiant court affiché : préfixe du niveau + 4 derniers caractères (ex. C-0004, 2BAC-0012). */
+export function studentCode(id: string, levelCode?: string | null): string {
   const clean = id.replace(/-/g, "").toUpperCase();
-  return `EL-${clean.slice(-4)}`;
+  const prefix = (levelCode && STUDENT_CODE_PREFIX[levelCode]) || "EL";
+  return `${prefix}-${clean.slice(-4)}`;
 }
