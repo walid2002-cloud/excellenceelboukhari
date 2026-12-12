@@ -1307,6 +1307,13 @@ export async function getDashboard(db: Db, month: string, role: Role) {
     collected,
     monthOverdue,
     allOverdue: allOverdue.totalRemaining,
+    overdueStudents: new Set(allOverdue.rows.map((row) => row.studentId)).size,
+    toCallCount: new Set(allOverdue.toCall.map((row) => row.studentId)).size,
+    followUpCount: new Set(allOverdue.followUp.map((row) => row.studentId)).size,
+    collectedToday: collectedRows
+      .filter((payment) => payment.paid_on === todayInCasablanca())
+      .reduce((sum, payment) => sum + (payment.amount_dh as number), 0),
+    paymentsToday: collectedRows.filter((payment) => payment.paid_on === todayInCasablanca()).length,
     teacherRemaining,
     teacherCalculated,
     teacherPaid,
