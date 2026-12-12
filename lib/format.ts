@@ -87,3 +87,26 @@ export function studentCode(id: string, levelCode?: string | null): string {
   const prefix = (levelCode && STUDENT_CODE_PREFIX[levelCode]) || "EL";
   return `${prefix}-${clean.slice(-4)}`;
 }
+
+const CODE_QUERY = /^(c|tc|1bac|2bac|el)?([0-9a-f]{1,4})$/;
+
+/**
+ * La recherche ressemble-t-elle à un identifiant élève ? « c001 », « C-0001 », « 2bac 12 », « 0004 ».
+ * Il faut au moins un chiffre, pour ne pas confondre avec un début de nom.
+ */
+export function parseStudentCodeQuery(query: string): { prefix: string | null; suffix: string } | null {
+  const compact = query.toLowerCase().replace(/[\s\-_.]/g, "");
+  const match = compact.match(CODE_QUERY);
+  if (!match || !/\d/.test(match[2])) return null;
+  return { prefix: match[1] ?? null, suffix: match[2] };
+}
+
+/** Vrai si l'identifiant de l'élève correspond à la recherche (« c001 » trouve C-0001). */
+export function matchesStudentCode(id: string, levelCode: string | null | undefined, query: string): boolean {
+  const parsed = parseStudentCodeQuery(query);
+  if (!parsed) return false;
+  const code = studentCode(id, levelCode).toLowerCase();
+  const [prefix, tail] = code.split("-");
+  if (parsed.prefix && parsed.prefix !== prefix) return false;
+  return tail === parsed.suffix.padStart(4, "0") || (parsed.suffix.length >= 2 && tail.endsWith(parsed.suffix));
+}
