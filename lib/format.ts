@@ -4,10 +4,13 @@ import { getMessages, type Locale } from "@/lib/i18n/core";
 import type { Role } from "@/lib/roles";
 
 export function formatDh(amount: number, locale: Locale = "fr"): string {
-  const tag = locale === "ar" ? "ar-MA" : "fr-MA";
+  // fr-FR : milliers séparés par une espace (4 400 DH), comme partout dans l'appli.
+  const tag = locale === "ar" ? "ar-MA" : "fr-FR";
   const formatted = new Intl.NumberFormat(tag, {
     maximumFractionDigits: 0,
-  }).format(Math.round(amount));
+  })
+    .format(Math.round(amount))
+    .replace(/\u202f/g, "\u00a0");
   return locale === "ar" ? `${formatted}\u00a0د.م.` : `${formatted}\u00a0DH`;
 }
 

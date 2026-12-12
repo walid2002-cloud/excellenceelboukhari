@@ -1917,6 +1917,7 @@ export async function getLevelsMonthMoney(db: Db, month: string) {
     : [];
 
   type Bucket = { students: Set<string>; due: number; collected: number; remaining: number };
+  const perStudent = new Map<string, { due: number; remaining: number }>();
   const byLevel = new Map<string, Bucket>();
   const touch = (levelId: string) => {
     const current = byLevel.get(levelId) ?? { students: new Set<string>(), due: 0, collected: 0, remaining: 0 };
@@ -1940,11 +1941,28 @@ export async function getLevelsMonthMoney(db: Db, month: string) {
     bucket.due += installment.amount_due_dh as number;
     bucket.collected += paid;
     bucket.remaining += balance.remaining;
+    const studentAgg = perStudent.get(installment.student_id as string) ?? { due: 0, remaining: 0 };
+    studentAgg.due += installment.amount_due_dh as number;
+    studentAgg.remaining += balance.remaining;
+    perStudent.set(installment.student_id as string, studentAgg);
   });
 
-  const result = new Map<string, { students: number; due: number; collected: number; remaining: number }>();
+  const result = new Map<
+    string,
+    { students: number; due: number; collected: number; remaining: number; paidStudents: number; unpaidStudents: number }
+  >();
   byLevel.forEach((bucket, levelId) => {
+    let paidStudents = 0;
+    let unpaidStudents = 0;
+    bucket.students.forEach((studentId) => {
+      const agg = perStudent.get(studentId);
+      if (!agg || agg.due <= 0) return;
+      if (agg.remaining > 0) unpaidStudents += 1;
+      else paidStudents += 1;
+    });
     result.set(levelId, {
+      paidStudents,
+      unpaidStudents,
       students: bucket.students.size,
       due: bucket.due,
       collected: bucket.collected,
