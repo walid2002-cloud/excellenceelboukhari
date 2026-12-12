@@ -7,6 +7,7 @@ import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
 import { MonthToolbar } from "@/components/toolbar";
+import { TeacherTabs } from "@/components/teacher-tabs";
 import { SalariesGrid, type SalaryPlace } from "@/components/salaries-grid";
 import { levelLabel } from "@/lib/format";
 import type { ShareLine } from "@/lib/domain/billing";
@@ -45,6 +46,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      <TeacherTabs role={profile.role} active="salaries" m={m} />
       <div className="page-head">
         <div>
           <p className="kicker">{m.pages.salaries.kicker}</p>
