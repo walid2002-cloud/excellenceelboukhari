@@ -1157,6 +1157,10 @@ export async function voidPayment(formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath("/paiements");
   revalidatePath("/");
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/retards");
+  revalidatePath("/profs");
+  revalidatePath("/professeurs");
   return { ok: "Encaissement annulé et journalisé." };
 }
 
