@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createPlanAction, createSubjectAction, updatePlanAction } from "@/lib/actions";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, getPlans, getSubjects } from "@/lib/data";
-import { formatDh } from "@/lib/format";
+import { formatDh, levelLabel } from "@/lib/format";
 import { LevelBadge, StateForm, Submit } from "@/components/ui";
 
 export default async function TariffsPage({
@@ -21,21 +21,27 @@ export default async function TariffsPage({
         <div>
           <p className="kicker">Administration</p>
           <h1>Tarifs et packs</h1>
-          <p className="lead">Les matières incluses apparaissent sous chaque formule.</p>
+          <p className="lead">Choisissez un niveau, changez un prix puis « Enregistrer ». Un nouveau prix s\u2019applique aux nouvelles inscriptions.</p>
         </div>
         <div className="row">
           <Link className="btn-ghost" href="/parametres">Paramètres du centre</Link>
           <Link className="btn-blue" href={`/tarifs?niveau=${selectedLevel}&nouveau=1`}>Nouvelle formule</Link>
         </div>
       </div>
-      <form className="filters" method="get">
-        <label className="field">Niveau
-          <select name="niveau" defaultValue={selectedLevel}>
-            {levels.map((level) => <option key={level.id} value={level.id}>{level.code}</option>)}
-          </select>
-        </label>
-        <button className="btn-blue" type="submit">Filtrer</button>
-      </form>
+      <nav className="tariff-tabs" aria-label="Niveau">
+        {levels.map((level) => (
+          <Link
+            key={level.id}
+            href={`/tarifs?niveau=${level.id}`}
+            className={level.id === selectedLevel ? "tariff-tab active" : "tariff-tab"}
+            aria-current={level.id === selectedLevel ? "page" : undefined}
+          >
+            <LevelBadge code={level.code} color={level.color} />
+            <span>{levelLabel(level.code)}</span>
+            <em>{plans.filter((plan) => plan.level_id === level.id).length}</em>
+          </Link>
+        ))}
+      </nav>
       {params.nouveau === "1" ? (
         <section className="compact-form">
           <h2>Nouvelle formule</h2>
@@ -55,29 +61,51 @@ export default async function TariffsPage({
           </StateForm>
         </section>
       ) : null}
-      <div className="list">
-        {visible.map((plan) => {
-          const level = levels.find((item) => item.id === plan.level_id);
-          return (
-            <article key={plan.id} className="card">
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <div>
-                  {level ? <LevelBadge code={level.code} color={level.color} /> : null}
-                  <h2 style={{ marginTop: 8 }}>{plan.name}</h2>
-                  <p className="muted">{plan.subjects.map((subject) => subject.name).join(", ") || "Aucune matière"}</p>
-                </div>
-                <strong className="money">{formatDh(plan.price_dh)}</strong>
-              </div>
-              <StateForm action={updatePlanAction} className="row" >
-                <input type="hidden" name="plan_id" value={plan.id} />
-                <label className="field">Prix<input type="number" name="price_dh" min={1} defaultValue={plan.price_dh} required /></label>
-                <label className="choice"><input type="checkbox" name="active" defaultChecked={plan.active} /> Active</label>
-                <Submit variant="btn-ghost">Mettre à jour</Submit>
-              </StateForm>
-            </article>
-          );
-        })}
-      </div>
+      {(["subject", "pack"] as const).map((kind) => {
+        const items = visible.filter((plan) => plan.kind === kind).sort((a, b) => Number(b.active) - Number(a.active) || a.price_dh - b.price_dh);
+        if (items.length === 0) return null;
+        return (
+          <section key={kind} className="tariff-section">
+            <h2 className="tariff-section-title">
+              {kind === "subject" ? "Matières à l'unité" : "Packs"} <span className="muted">{items.length}</span>
+            </h2>
+            <div className="tariff-grid">
+              {items.map((plan) => (
+                <article key={plan.id} className={plan.active ? "tariff-card" : "tariff-card is-off"}>
+                  <div className="tariff-card-top">
+                    <div className="tariff-card-name">
+                      <strong>{plan.name}</strong>
+                      {!plan.active ? <span className="pill pill-pending">Désactivée</span> : null}
+                    </div>
+                    <span className="tariff-price">{formatDh(plan.price_dh)}</span>
+                  </div>
+                  <div className="tariff-subjects">
+                    {plan.subjects.length > 0 ? (
+                      plan.subjects.map((subject) => <span key={subject.id} className="tariff-subject">{subject.name}</span>)
+                    ) : (
+                      <span className="muted">Aucune matière</span>
+                    )}
+                  </div>
+                  <StateForm action={updatePlanAction} className="tariff-edit">
+                    <input type="hidden" name="plan_id" value={plan.id} />
+                    <label className="tariff-price-input">
+                      <span className="sr-only">Prix</span>
+                      <input type="number" name="price_dh" min={1} defaultValue={plan.price_dh} required />
+                      <span aria-hidden="true">DH</span>
+                    </label>
+                    <label className="tariff-switch">
+                      <input type="checkbox" name="active" defaultChecked={plan.active} />
+                      <span className="tariff-switch-track" aria-hidden="true"><span /></span>
+                      <span>Active</span>
+                    </label>
+                    <Submit variant="btn-ghost">Enregistrer</Submit>
+                  </StateForm>
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })}
       {visible.length === 0 ? <p className="muted">Aucune formule pour ce niveau.</p> : null}
       <section className="card" style={{ marginTop: 16 }}>
         <h2>Nouvelle matière</h2>
