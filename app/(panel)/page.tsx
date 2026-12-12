@@ -8,6 +8,7 @@ import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 import { CollectionsChart } from "@/components/collections-chart";
 import { MonthToolbar } from "@/components/toolbar";
 import { DashKpis } from "@/components/dash-kpis";
+import { LevelRevenueDonut } from "@/components/level-revenue-donut";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireUser();
@@ -19,8 +20,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     getCollectionsSeries(supabase, 12, month),
     showKpis ? getMonthKpis(supabase, month, profile.role) : Promise.resolve(null),
     showKpis ? getMonthKpis(supabase, prevMonth, profile.role) : Promise.resolve(null),
-    isStaff(profile.role) ? getLevels(supabase) : Promise.resolve([]),
-    isStaff(profile.role) ? getLevelsMonthMoney(supabase, month) : Promise.resolve(null),
+    profile.role !== "absences" ? getLevels(supabase).catch(() => []) : Promise.resolve([]),
+    profile.role !== "absences" ? getLevelsMonthMoney(supabase, month).catch(() => null) : Promise.resolve(null),
   ]);
   const prevLabel = formatMonth(prevMonth).split(" ")[0].replace(/^./, (c) => c.toUpperCase());
   const shortMonth = (value: string) =>
@@ -82,7 +83,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </section>
       )}
 
-      {levels.length > 0 ? (
+      {levels.length > 0 && levelMoney ? (
+        <LevelRevenueDonut
+          monthLabel={formatMonth(month)}
+          linkLevels={isStaff(profile.role)}
+          slices={levels.map((level) => {
+            const money = levelMoney.get(level.id);
+            return {
+              id: level.id,
+              code: level.code,
+              name: level.name,
+              color: level.color,
+              students: money?.students ?? 0,
+              collected: money?.collected ?? 0,
+              remaining: money?.remaining ?? 0,
+            };
+          })}
+        />
+      ) : null}
+
+      {levels.length > 0 && isStaff(profile.role) ? (
         <section style={{ marginBottom: 18 }}>
           <h2 style={{ margin: "0 0 10px" }}>Groupes</h2>
           <div className="class-list">
