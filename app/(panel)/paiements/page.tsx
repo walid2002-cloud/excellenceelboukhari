@@ -9,13 +9,15 @@ import {
 import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
 import { formatDh, methodLabel } from "@/lib/format";
 import { PaymentForm } from "@/components/payment-form";
+import { VoidPaymentButton } from "@/components/void-payment-button";
 
 export default async function PaymentsPage({
   searchParams,
 }: {
   searchParams: Promise<{ eleve?: string; recu?: string; nouveau?: string; mois?: string; q?: string; echeance?: string }>;
 }) {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
+  const isAdmin = profile.role === "admin";
   const params = await searchParams;
   const month = parseMonth(params.mois);
   const showForm = params.nouveau === "1" || Boolean(params.eleve);
@@ -146,7 +148,12 @@ export default async function PaymentsPage({
                 <td>{payment.receipt}{payment.voided ? " · annulé" : ""}</td>
                 <td>{methodLabel(payment.method)}</td>
                 <td className="num">{formatDh(payment.amount)}</td>
-                <td><a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a></td>
+                <td>
+                  <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+                    <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
+                    {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -162,6 +169,7 @@ export default async function PaymentsPage({
             <div className="row">
               <span className="money">{formatDh(payment.amount)}</span>
               <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
+              {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
             </div>
           </div>
         ))}
