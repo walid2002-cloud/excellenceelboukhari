@@ -1944,3 +1944,20 @@ export async function archiveStudentAction(_state: ActionState, formData: FormDa
   revalidatePath("/");
   return { ok: m.archivedOk };
 }
+
+/** Retire un mois facturé par erreur au début d'une inscription (aucun paiement dessus). */
+export async function removeUnpaidStartMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  const { error } = await supabase.rpc("remove_unpaid_start_month", { p_student_id: studentId, p_month: month });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/profs");
+  revalidatePath("/professeurs");
+  revalidatePath("/");
+  return { ok: "Mois retiré. L'inscription commence désormais au mois suivant." };
+}
