@@ -36,6 +36,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { CommandPalette, openCommandPalette } from "@/components/command-palette";
 import { getOverdueStudentCount } from "@/lib/overdue-actions";
 import { Logo } from "@/components/ui";
+import { MotionEffects } from "@/components/motion-effects";
 
 type NavItem = {
   id: string;
@@ -375,6 +376,7 @@ export function Shell({
 
   return (
     <div className="app-shell">
+      <MotionEffects />
       {pendingHref ? <div className="nav-progress-bar" aria-hidden="true" /> : null}
       <aside className="sidebar">
         <SideNav

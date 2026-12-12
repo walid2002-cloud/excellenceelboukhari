@@ -1,4 +1,5 @@
 import type { MonthKpis } from "@/lib/data";
+import { CountUp } from "@/components/count-up";
 
 const intl = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 // Espace insécable « normale » entre les milliers (l'espace fine est trop serrée avec Poppins).
@@ -50,7 +51,7 @@ export function DashKpis({
   nowShort: string;
 }) {
   const money = (value: number) => (
-    <p className="kpi-value">{nf.format(Math.round(value))} <small>DH</small></p>
+    <p className="kpi-value"><CountUp value={Math.round(value)} /> <small>DH</small></p>
   );
   return (
     <section className="kpi-grid">
@@ -79,7 +80,7 @@ export function DashKpis({
       </article>
       <article className="kpi-card">
         <p className="kpi-label">Élèves payés</p>
-        <p className="kpi-value">{now.elevesPayes}</p>
+        <p className="kpi-value"><CountUp value={now.elevesPayes} /></p>
         <Delta value={now.elevesPayes - before.elevesPayes} label={prevLabel} tone="good-up" />
       </article>
     </section>

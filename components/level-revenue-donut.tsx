@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatDh, levelLabel } from "@/lib/format";
+import { CountUp } from "@/components/count-up";
 
 export type LevelRevenueSlice = {
   id: string;
@@ -24,10 +25,6 @@ const STROKE = 30;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRC = 2 * Math.PI * RADIUS;
 const GAP = 3; // espace blanc entre deux parts, en pixels le long du cercle
-
-function formatShort(value: number) {
-  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value).replace(/ | /g, " ");
-}
 
 /** Anneau « Recettes par niveau » : argent encaissé ce mois, part de chaque niveau. */
 export function LevelRevenueDonut({
@@ -65,7 +62,7 @@ export function LevelRevenueDonut({
           <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Recettes ${formatDh(total)} réparties par niveau`}>
             <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke="#efeeff" strokeWidth={STROKE} />
             <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
-              {arcs.map(({ slice, share, dash, offset: dashOffset }) => (
+              {arcs.map(({ slice, share, dash, offset: dashOffset }, index) => (
                 <circle
                   key={slice.id}
                   className="lrd-arc"
@@ -77,6 +74,7 @@ export function LevelRevenueDonut({
                   strokeWidth={STROKE}
                   strokeDasharray={dash}
                   strokeDashoffset={dashOffset}
+                  style={{ animationDelay: `${120 + index * 110}ms` }}
                 >
                   <title>
                     {`${levelLabel(slice.code)} · ${formatDh(slice.collected)} (${Math.round(share * 100)} %) · ${slice.students} élève${slice.students > 1 ? "s" : ""}`}
@@ -87,7 +85,7 @@ export function LevelRevenueDonut({
           </svg>
           <div className="lrd-center">
             <span className="lrd-center-label">Recettes</span>
-            <strong className="lrd-center-value">{formatShort(total)}</strong>
+            <strong className="lrd-center-value"><CountUp value={total} /></strong>
             <span className="lrd-center-unit">DH</span>
           </div>
         </div>
