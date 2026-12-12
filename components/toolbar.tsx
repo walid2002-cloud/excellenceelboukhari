@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthInputValue } from "@/lib/dates";
+import { MonthStepper } from "@/components/month-stepper";
 
 export function MonthToolbar({
   month,
@@ -24,18 +25,18 @@ export function MonthToolbar({
 
   return (
     <div className={compact ? "toolbar toolbar-compact" : "toolbar"}>
-      <label className="field toolbar-month">
-        {monthLabel}
-        <input
-          type="month"
+      <div className="field toolbar-month">
+        <span>{monthLabel}</span>
+        <MonthStepper
           value={monthInputValue(month)}
-          onChange={(event) => {
+          label={monthLabel}
+          onChange={(value) => {
             const next = new URLSearchParams(params.toString());
-            next.set("mois", event.target.value);
+            next.set("mois", value);
             router.push(`${pathname}?${next.toString()}`);
           }}
         />
-      </label>
+      </div>
       {children}
       {pdfHref ? (
         <a className="btn-ghost toolbar-pdf" href={pdfHref}>{pdfLabel}</a>

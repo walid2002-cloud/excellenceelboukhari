@@ -1,5 +1,7 @@
 "use client";
 
+import { MonthStepper } from "@/components/month-stepper";
+
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthInputValue } from "@/lib/dates";
 
@@ -34,14 +36,10 @@ export function ChargesToolbar({
 
   return (
     <div className="filter-bar">
-      <label className="field">
-        Mois
-        <input
-          type="month"
-          value={mois}
-          onChange={(event) => push({ mois: event.target.value, categorie: category ?? "", statut: status ?? "" })}
-        />
-      </label>
+      <div className="field">
+        <span>Mois</span>
+        <MonthStepper value={mois} onChange={(value) => push({ mois: value, categorie: category ?? "", statut: status ?? "" })} />
+      </div>
       <label className="field">
         Catégorie
         <select
