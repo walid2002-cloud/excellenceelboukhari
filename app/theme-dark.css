@@ -1,0 +1,42 @@
+/* ==========================================================================
+   Thème « noir sur blanc » — fond blanc, menu, barres et chiffres en noir,
+   couleurs de marque : bleu #524efd · or #fdb944 · rose #fc3a72 · vert #2bc4a0
+   Actif seulement avec <html data-theme="dark">.
+   ========================================================================== */
+
+html[data-theme="dark"] {
+  --nb-black: #1b1764;
+  --nb-black-2: #15133a;
+  --nb-line: #ececf3;
+  --nb-text: #0a0920;
+  --nb-muted: #6b6a80;
+}
+
+/* Fond blanc pur, texte noir */
+html[data-theme="dark"] body { background: #ffffff; color: var(--nb-text); }
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2 { color: var(--nb-text); letter-spacing: -0.01em; }
+
+/* Menu latéral et barre du bas : noir */
+html[data-theme="dark"] .mobile-bar { background: var(--nb-black); border-color: var(--nb-black); }
+html[data-theme="dark"] .mobile-link { color: rgba(255, 255, 255, 0.6); }
+html[data-theme="dark"] .mobile-link.active { background: rgba(82, 78, 253, 0.28); color: #fff; }
+
+/* Barre du haut : blanche, fine ligne */
+html[data-theme="dark"] .topbar { background: rgba(255, 255, 255, 0.92); border-color: var(--nb-line); backdrop-filter: blur(12px); }
+
+/* Lignes de groupes : pastille de couleur du niveau en grand, chiffre noir */
+html[data-theme="dark"] .class-row { border-radius: 18px; box-shadow: 0 1px 0 rgba(10, 9, 32, 0.04); }
+html[data-theme="dark"] .class-row:hover { border-color: #524efd; }
+
+/* Listes : blanches, bordure fine, texte noir */
+html[data-theme="dark"] .class-row,
+html[data-theme="dark"] .student-row-card,
+html[data-theme="dark"] .teacher-row-card,
+html[data-theme="dark"] .card { border-color: var(--nb-line); }
+html[data-theme="dark"] .class-row .stat-value { color: var(--nb-text) !important; }
+
+/* Boutons secondaires : contour noir */
+html[data-theme="dark"] .btn-quiet,
+html[data-theme="dark"] .student-row-edit,
+html[data-theme="dark"] .sf-btn-secondary { background: #fff; border-color: #d9d8e4; color: var(--nb-text); }

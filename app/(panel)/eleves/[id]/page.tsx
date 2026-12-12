@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
-import { currentMonth, formatDay, formatMonth } from "@/lib/dates";
+import { currentMonth, formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
+import { getMessages } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
+import { StudentActionsMenu } from "@/components/student-actions-menu";
 import { formatDh, methodLabel, studentCode } from "@/lib/format";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { StudentAvatarUpload } from "@/components/student-avatar-upload";
@@ -40,6 +43,8 @@ export default async function StudentFilePage({
   const editing = query.modifier === "1";
   const canEdit = profile.role === "admin" || profile.role === "secretary";
   const canSeeMoney = profile.role === "admin" || profile.role === "secretary";
+  const canDelete = profile.role === "admin" && student.status !== "archived";
+  const studentLabels = canDelete ? getMessages(await getLocale()).studentFile : null;
   const currMonth = currentMonth();
   const levelLabel = GROUP_LABEL[student.level.code] ?? student.level.name;
 
@@ -194,6 +199,16 @@ export default async function StudentFilePage({
               <Link className="sf-btn-secondary" href={`/eleves/${student.id}?modifier=1`}>
                 Modifier
               </Link>
+              {studentLabels ? (
+                <StudentActionsMenu
+                  studentId={student.id}
+                  name={`${student.lastName} ${student.firstName}`}
+                  hasPayments={student.payments.length > 0}
+                  today={todayInCasablanca()}
+                  labels={studentLabels}
+                  trigger="button"
+                />
+              ) : null}
             </div>
           ) : null}
         </div>

@@ -3,6 +3,15 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDh, studentCode } from "@/lib/format";
+import type { Messages } from "@/lib/i18n/messages";
+import { StudentActionsMenu } from "@/components/student-actions-menu";
+
+/** Fourni seulement pour l'administrateur : bouton supprimer / archiver sur chaque ligne. */
+export type AdminRowActions = {
+  labels: Messages["studentFile"];
+  today: string;
+  paidIds: string[];
+};
 
 export type StudentRow = {
   id: string;
@@ -42,12 +51,15 @@ export function StudentSearchList({
   students,
   canEdit,
   canSeeMoney,
+  admin,
 }: {
   levelId: string;
   students: StudentRow[];
   canEdit: boolean;
   canSeeMoney: boolean;
+  admin?: AdminRowActions;
 }) {
+  const paidIds = useMemo(() => new Set(admin?.paidIds ?? []), [admin?.paidIds]);
   const [query, setQuery] = useState("");
   const [restored, setRestored] = useState(false);
   const restoredScrollRef = useRef(false);
@@ -207,6 +219,17 @@ export function StudentSearchList({
                     >
                       Modifier
                     </Link>
+                  ) : null}
+                  {admin ? (
+                    <StudentActionsMenu
+                      studentId={student.id}
+                      name={`${student.lastName} ${student.firstName}`}
+                      hasPayments={paidIds.has(student.id)}
+                      today={admin.today}
+                      labels={admin.labels}
+                      trigger="trash"
+                      stay
+                    />
                   ) : null}
                 </div>
               </div>

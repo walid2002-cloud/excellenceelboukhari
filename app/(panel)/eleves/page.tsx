@@ -5,9 +5,20 @@ import { currentMonth, formatMonth, monthInputValue } from "@/lib/dates";
 import { formatDh, levelLabel } from "@/lib/format";
 import { LevelBadge } from "@/components/ui";
 import { GlobalStudentSearch } from "@/components/global-student-search";
+import { getMessages } from "@/lib/i18n/core";
+import { getLocale } from "@/lib/i18n/server";
 
-export default async function StudentsPage() {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+export default async function StudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ supprime?: string }>;
+}) {
+  const [{ supabase }, locale, query] = await Promise.all([
+    requireRoles(["admin", "secretary"]),
+    getLocale(),
+    searchParams,
+  ]);
+  const sf = getMessages(locale).studentFile;
   const mois = monthInputValue(currentMonth());
   const month = currentMonth();
   const [levels, money] = await Promise.all([
@@ -30,9 +41,11 @@ export default async function StudentsPage() {
           </p>
         </div>
         <div className="row">
+          <Link className="btn-quiet" href="/eleves/archives">{sf.archivedFilter}</Link>
           <Link className="btn-blue" href="/eleves/nouveau">Inscrire un élève</Link>
         </div>
       </div>
+      {query.supprime ? <p className="form-ok">{sf.deleted}</p> : null}
 
       <GlobalStudentSearch />
 
