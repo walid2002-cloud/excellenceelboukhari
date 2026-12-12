@@ -29,6 +29,8 @@ export const messages = {
       tariffs: "Tarifs et packs",
       settings: "Paramètres",
       team: "Équipe",
+      absences: "Absences",
+      teacherFollowUp: "Suivi des profs",
       home: "Accueil",
       cash: "Caisse",
       more: "Plus",
@@ -54,6 +56,7 @@ export const messages = {
       admin: "Administrateur",
       secretary: "Secrétaire",
       associate: "Associé",
+      absences: "Absences",
     },
     status: {
       paid: "Payé",
@@ -179,6 +182,8 @@ export const messages = {
       tariffs: "الأسعار والباقات",
       settings: "الإعدادات",
       team: "الفريق",
+      absences: "الغيابات",
+      teacherFollowUp: "متابعة الأساتذة",
       home: "الرئيسية",
       cash: "الصندوق",
       more: "المزيد",
@@ -204,6 +209,7 @@ export const messages = {
       admin: "مدير",
       secretary: "كاتبة",
       associate: "شريك",
+      absences: "الغيابات",
     },
     status: {
       paid: "مدفوع",

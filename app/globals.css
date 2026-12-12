@@ -2430,3 +2430,583 @@ html[dir="rtl"] .nav-section-title .chev.open {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* ---------- Absences ---------- */
+.absence-date-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.absence-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid #d9d6ff;
+  border-radius: 10px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #fff;
+  user-select: none;
+}
+.absence-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #fc3a72;
+  cursor: pointer;
+}
+.absence-check.is-on {
+  border-color: #fc3a72;
+  color: #c2185b;
+  background: #fff0f5;
+}
+.absence-date-input {
+  border: 1px solid #d9d6ff;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e1b4b;
+}
+.absence-filter-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.absence-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.absence-filter-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+.absence-banner {
+  background: #fff7e6;
+  border: 1px solid #f5c26b;
+  color: #8a5a00;
+  padding: 10px 14px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.absence-toolbar {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.absence-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.absence-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d9d6ff;
+  background: #fff;
+  color: #1e1b4b;
+  text-decoration: none;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.absence-chip:hover {
+  border-color: #524efd;
+  color: #524efd;
+}
+.absence-chip.is-active {
+  background: #524efd;
+  border-color: #524efd;
+  color: #fff;
+}
+.absence-count {
+  margin: 0;
+}
+.absence-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+.absence-stat {
+  background: #fff;
+  border: 1px solid #e7e5ff;
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.absence-stat-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: #1e1b4b;
+  line-height: 1.1;
+}
+.absence-stat-label {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 600;
+}
+.absence-stat.is-absent .absence-stat-value {
+  color: #c2185b;
+}
+.absence-stat.is-present .absence-stat-value {
+  color: #0f8a4b;
+}
+.absence-stat.is-warn .absence-stat-value {
+  color: #b7791f;
+}
+.absence-head {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(320px, 1.8fr) 130px;
+  gap: 14px;
+  padding: 0 16px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+.absence-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.absence-line {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(320px, 1.8fr) 130px;
+  gap: 14px;
+  align-items: end;
+  background: #fff;
+  border: 1px solid #e7e5ff;
+  border-radius: 14px;
+  padding: 12px 16px;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.absence-line:hover {
+  box-shadow: 0 4px 14px rgba(82, 78, 253, 0.08);
+}
+.absence-line.is-absent {
+  border-color: #fc3a72;
+  background: #fff5f8;
+}
+.absence-main {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 12px;
+  min-width: 0;
+}
+.absence-main-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.absence-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #524efd, #8b5cf6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.absence-line.is-absent .absence-avatar {
+  background: linear-gradient(135deg, #fc3a72, #f97316);
+}
+.absence-name {
+  color: #1e1b4b;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.absence-paid,
+.absence-unpaid {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.absence-paid {
+  color: #0f7a43;
+  background: #e7f8ef;
+}
+.absence-unpaid {
+  color: #b42363;
+  background: #fde8f1;
+}
+.absence-phones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.absence-phone-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  min-width: 0;
+}
+.absence-phone-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+.absence-phone-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.absence-phone-save {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.absence-phone-field input {
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid #e0defc;
+  background: #faf9ff;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1e1b4b;
+  text-transform: none;
+  letter-spacing: normal;
+  width: 100%;
+  min-width: 0;
+}
+.absence-phone-field input:focus {
+  outline: none;
+  border-color: #524efd;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(82, 78, 253, 0.12);
+}
+.absence-phone-field .absence-phone-ok {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.absence-phone-ok {
+  color: #0f8a4b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.absence-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
+.absence-nophone {
+  font-size: 12px;
+  text-align: center;
+}
+.absence-wa {
+  text-align: center;
+  font-size: 13px;
+}
+.absence-month {
+  margin-top: 16px;
+}
+.absence-month-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.absence-count-alert {
+  color: #fc3a72;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .absence-head {
+    display: none;
+  }
+  .absence-line {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .absence-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .absence-check {
+    flex: 1;
+  }
+  .absence-wa {
+    flex: 1;
+  }
+  .absence-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .absence-phones {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Suivi des profs ---------- */
+.teacher-follow-list {
+  display: grid;
+  gap: 14px;
+}
+.teacher-follow-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.teacher-follow-head h2 {
+  margin: 0;
+}
+.teacher-follow-progress {
+  font-size: 22px;
+  color: #524efd;
+}
+.teacher-follow-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #efedff;
+  overflow: hidden;
+  margin: 10px 0 6px;
+}
+.teacher-follow-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #524efd, #8b5cf6);
+  border-radius: 999px;
+}
+.teacher-follow-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.teacher-follow-table th,
+.teacher-follow-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #efedff;
+  text-align: left;
+}
+.teacher-unpaid {
+  margin-top: 10px;
+}
+.teacher-unpaid summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.teacher-unpaid-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.teacher-unpaid-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #efedff;
+  padding-bottom: 6px;
+}
+
+/* ---------- Comparaison des mois ---------- */
+.compare-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.compare-table th,
+.compare-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #efedff;
+  text-align: left;
+}
+.compare-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.compare-good {
+  color: #0f8a4b;
+  font-weight: 700;
+}
+.compare-bad {
+  color: #c2185b;
+  font-weight: 700;
+}
+
+/* ---------- Recherche globale élève (Groupes) ---------- */
+.global-student-search {
+  margin-bottom: 16px;
+}
+.global-search-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.global-search-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.global-search-icon {
+  position: absolute;
+  left: 14px;
+  color: #6b7280;
+  pointer-events: none;
+}
+.global-search-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 38px 0 40px;
+  border: 1px solid #d9d6ff;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+  color: #1e1b4b;
+}
+.global-search-input:focus {
+  outline: none;
+  border-color: #524efd;
+  box-shadow: 0 0 0 3px rgba(82, 78, 253, 0.12);
+}
+.global-search-clear {
+  position: absolute;
+  right: 10px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 4px;
+}
+.global-search-results {
+  margin-top: 10px;
+  padding: 10px 14px;
+}
+.global-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.global-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #efedff;
+}
+.global-search-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.global-search-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+.global-search-badge {
+  flex: 0 0 auto;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.global-search-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Alerte absences (3 et plus) ---------- */
+.absence-alert-banner {
+  background: #fff0f5;
+  border: 1px solid #fc3a72;
+  color: #b42363;
+  padding: 10px 14px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.absence-alert-badge {
+  align-self: flex-start;
+  background: #fde8f1;
+  color: #b42363;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.absence-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Badge ID élève ---------- */
+.student-id-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #524efd;
+  background: #efedff;
+  border: 1px solid #d9d6ff;
+  border-radius: 6px;
+  padding: 2px 6px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}

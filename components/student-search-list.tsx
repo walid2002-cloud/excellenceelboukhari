@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatDh } from "@/lib/format";
+import { formatDh, studentCode } from "@/lib/format";
 
 export type StudentRow = {
   id: string;
@@ -106,6 +106,8 @@ export function StudentSearchList({
     if (!q) return students;
     const qDigits = digitsOnly(q);
     return students.filter((student) => {
+      const code = normalize(studentCode(student.id));
+      if (code.includes(q)) return true;
       const fullA = normalize(`${student.lastName} ${student.firstName}`);
       const fullB = normalize(`${student.firstName} ${student.lastName}`);
       if (fullA.includes(q) || fullB.includes(q)) return true;
@@ -180,6 +182,7 @@ export function StudentSearchList({
                   </span>
                   <div className="student-row-info">
                     <div className="student-row-name">
+                      <span className="student-id-pill">{studentCode(student.id)}</span>
                       <strong>{student.lastName} {student.firstName}</strong>
                       {student.parentPhone ? (
                         <span className="student-row-phone">{student.parentPhone}</span>

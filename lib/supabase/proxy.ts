@@ -6,7 +6,7 @@ import type { Role } from "@/lib/roles";
 const OPEN = ["/login", "/setup"];
 
 const profileCache = new Map<string, { role: Role; active: boolean; expiresAt: number }>();
-const PROFILE_TTL_MS = 30_000;
+const PROFILE_TTL_MS = 300_000;
 
 function copySession(from: NextResponse, to: NextResponse) {
   from.cookies.getAll().forEach((cookie) => {
@@ -20,6 +20,12 @@ function copySession(from: NextResponse, to: NextResponse) {
 }
 
 function allowed(role: Role, pathname: string): boolean {
+  if (role === "absences") {
+    return pathname.startsWith("/absences");
+  }
+  if (pathname.startsWith("/profs")) {
+    return role === "admin" || role === "secretary";
+  }
   if (
     pathname.startsWith("/equipe") ||
     pathname.startsWith("/parametres") ||
@@ -117,7 +123,7 @@ export async function updateSession(request: NextRequest) {
       return copySession(supabaseResponse, NextResponse.redirect(url));
     } else if (!allowed(profile.role as Role, pathname)) {
       const url = request.nextUrl.clone();
-      url.pathname = "/";
+      url.pathname = profile.role === "absences" ? "/absences" : "/";
       url.search = "";
       return copySession(supabaseResponse, NextResponse.redirect(url));
     }

@@ -4,7 +4,7 @@ import { Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
 import { currentMonth, formatDay, formatMonth } from "@/lib/dates";
-import { formatDh, methodLabel } from "@/lib/format";
+import { formatDh, methodLabel, studentCode } from "@/lib/format";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { StudentAvatarUpload } from "@/components/student-avatar-upload";
 import { StudentEditForm } from "@/components/student-edit-form";
@@ -153,6 +153,10 @@ export default async function StudentFilePage({
             </div>
 
             <dl className="sf-id-fields">
+              <div className="sf-id-field">
+                <dt>ID</dt>
+                <dd><span className="student-id-pill">{studentCode(student.id)}</span></dd>
+              </div>
               <div className="sf-id-field">
                 <dt>Nom</dt>
                 <dd>{student.lastName}</dd>

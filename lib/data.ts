@@ -661,7 +661,7 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
         await must(
           db
             .from("enrollments")
-            .select("student_id, plan:plans(name)")
+            .select("student_id, monthly_amount_dh, start_month, end_month, plan:plans(name)")
             .in("student_id", ids)
             .lte("start_month", month)
             .or(`end_month.is.null,end_month.gte.${month}`),
@@ -669,10 +669,22 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
       )
     : [];
   const formulaByStudent = new Map<string, string[]>();
+  const enrollmentsByStudent = new Map<
+    string,
+    { monthly_amount_dh: number; start_month: string; end_month: string | null }[]
+  >();
   formulas.forEach((enrollment) => {
-    const names = formulaByStudent.get(enrollment.student_id) ?? [];
+    const sid = enrollment.student_id as string;
+    const names = formulaByStudent.get(sid) ?? [];
     if (enrollment.plan?.name) names.push(enrollment.plan.name);
-    formulaByStudent.set(enrollment.student_id, names);
+    formulaByStudent.set(sid, names);
+    const arr = enrollmentsByStudent.get(sid) ?? [];
+    arr.push({
+      monthly_amount_dh: Number(enrollment.monthly_amount_dh || 0),
+      start_month: enrollment.start_month as string,
+      end_month: (enrollment.end_month as string | null) ?? null,
+    });
+    enrollmentsByStudent.set(sid, arr);
   });
   const rows: RosterRow[] = students
     .filter((student) => student.status === "active")
@@ -690,8 +702,19 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
           remaining: 0,
         };
       }
+      const activeForMonth = activeEnrollmentsForMonth(
+        enrollmentsByStudent.get(student.id) ?? [],
+        month,
+      );
+      let effectiveDue = money.due;
+      if (activeForMonth.length > 0) {
+        const activeDue = activeForMonth.reduce((sum, e) => sum + e.monthly_amount_dh, 0);
+        if (activeDue > 0 && activeDue < effectiveDue) {
+          effectiveDue = activeDue;
+        }
+      }
       const balance = installmentBalance({
-        amountDue: money.due,
+        amountDue: effectiveDue,
         amountPaid: money.paid,
         dueDate: money.dueDate,
         today,
@@ -2177,4 +2200,141 @@ export async function listShareRules(db: Db) {
     amount: rule.amount_dh as number | null,
     configured: rule.configured as boolean,
   }));
+}
+
+export type TeacherFollowUpLevel = { code: string; name: string; students: number; paid: number };
+export type TeacherFollowUpUnpaid = {
+  studentId: string;
+  name: string;
+  parentPhone: string | null;
+  level: string;
+  subjects: string[];
+};
+export type TeacherFollowUp = {
+  teacherId: string;
+  name: string;
+  phone: string | null;
+  groups: number;
+  students: number;
+  paid: number;
+  levels: TeacherFollowUpLevel[];
+  unpaid: TeacherFollowUpUnpaid[];
+};
+
+/**
+ * Suivi par professeur : élèves payés / non payés pour le mois.
+ * Ne renvoie aucun montant de salaire (accessible au secrétariat).
+ */
+export async function getTeacherFollowUp(db: Db, month: string): Promise<TeacherFollowUp[]> {
+  const [teachers, groups, members] = await Promise.all([
+    must(db.from("teachers").select("id, full_name, phone, active").order("full_name")),
+    must(
+      db
+        .from("groups")
+        .select("id, teacher_id, active, level:levels(code, name, sort_order), subject:subjects(name)")
+        .eq("active", true),
+    ),
+    must(
+      db
+        .from("group_members")
+        .select("group_id, student:students(id, first_name, last_name, parent_phone, status)")
+        .is("left_on", null),
+    ),
+  ]);
+
+  const groupList = list(groups).filter((group) => group.teacher_id);
+  const groupById = new Map(groupList.map((group) => [group.id as string, group]));
+  const activeMembers = list(members).filter(
+    (member) => member.student && member.student.status === "active" && groupById.has(member.group_id),
+  );
+  const studentIds = [...new Set(activeMembers.map((member) => member.student.id as string))];
+
+  const installments = studentIds.length
+    ? list(
+        await must(
+          db
+            .from("installments")
+            .select("student_id, amount_due_dh, payments(amount_dh, voided_at)")
+            .eq("period_month", month)
+            .in("student_id", studentIds),
+        ),
+      )
+    : [];
+
+  const money = new Map<string, { due: number; paid: number }>();
+  installments.forEach((installment) => {
+    const current = money.get(installment.student_id) ?? { due: 0, paid: 0 };
+    current.due += installment.amount_due_dh as number;
+    current.paid += paidAmount(installment.payments);
+    money.set(installment.student_id, current);
+  });
+  const isPaid = (studentId: string) => {
+    const figures = money.get(studentId);
+    return Boolean(figures && figures.due > 0 && figures.paid >= figures.due);
+  };
+
+  const result: TeacherFollowUp[] = [];
+  list(teachers).forEach((teacher) => {
+    const teacherGroups = groupList.filter((group) => group.teacher_id === teacher.id);
+    if (teacherGroups.length === 0) return;
+    const teacherGroupIds = new Set(teacherGroups.map((group) => group.id as string));
+
+    const studentSubjects = new Map<string, { student: any; subjects: Set<string>; level: string }>();
+    const levelStudents = new Map<string, { code: string; name: string; students: Set<string> }>();
+    activeMembers.forEach((member) => {
+      if (!teacherGroupIds.has(member.group_id)) return;
+      const group = groupById.get(member.group_id);
+      const studentId = member.student.id as string;
+      const levelCode = (group?.level?.code as string) ?? "";
+      const entry = studentSubjects.get(studentId) ?? { student: member.student, subjects: new Set<string>(), level: levelCode };
+      if (group?.subject?.name) entry.subjects.add(group.subject.name as string);
+      studentSubjects.set(studentId, entry);
+
+      const level = levelStudents.get(levelCode) ?? {
+        code: levelCode,
+        name: (group?.level?.name as string) ?? levelCode,
+        students: new Set<string>(),
+      };
+      level.students.add(studentId);
+      levelStudents.set(levelCode, level);
+    });
+
+    const unpaid: TeacherFollowUpUnpaid[] = [];
+    let paidCount = 0;
+    studentSubjects.forEach((entry, studentId) => {
+      if (isPaid(studentId)) {
+        paidCount += 1;
+        return;
+      }
+      unpaid.push({
+        studentId,
+        name: `${entry.student.first_name} ${entry.student.last_name}`,
+        parentPhone: (entry.student.parent_phone as string | null) ?? null,
+        level: entry.level,
+        subjects: [...entry.subjects].sort(),
+      });
+    });
+    unpaid.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
+    const levels: TeacherFollowUpLevel[] = [...levelStudents.values()]
+      .map((level) => ({
+        code: level.code,
+        name: level.name,
+        students: level.students.size,
+        paid: [...level.students].filter((id) => isPaid(id)).length,
+      }))
+      .sort((a, b) => a.code.localeCompare(b.code, "fr"));
+
+    result.push({
+      teacherId: teacher.id as string,
+      name: teacher.full_name as string,
+      phone: (teacher.phone as string | null) ?? null,
+      groups: teacherGroups.length,
+      students: studentSubjects.size,
+      paid: paidCount,
+      levels,
+      unpaid,
+    });
+  });
+  return result;
 }

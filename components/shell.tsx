@@ -49,13 +49,19 @@ function buildSections(m: Messages): NavSection[] {
           roles: ["admin"],
           match: (pathname) => pathname.startsWith("/enseignants"),
         },
+        {
+          href: "/profs",
+          label: m.nav.teacherFollowUp,
+          roles: ["admin", "secretary"],
+          match: (pathname) => pathname.startsWith("/profs"),
+        },
+        { href: "/absences", label: m.nav.absences, roles: ["admin", "secretary", "absences"] },
       ],
     },
     {
       id: "finances",
       label: m.sections.finances,
       items: [
-        { href: "/paiements", label: m.nav.payments, roles: ["admin", "secretary"] },
         { href: "/retards", label: m.nav.overdue, roles: ["admin", "secretary", "associate"] },
         {
           href: "/professeurs",
@@ -64,7 +70,6 @@ function buildSections(m: Messages): NavSection[] {
           match: (pathname) => pathname === "/professeurs" || pathname.startsWith("/professeurs/"),
         },
         { href: "/charges", label: m.nav.charges, roles: ["admin", "associate"] },
-        { href: "/bilans", label: m.nav.reports, roles: ["admin", "associate"] },
       ],
     },
     {
@@ -155,7 +160,6 @@ function SideNav({
                       <Link
                         key={item.href}
                         href={item.href}
-                        prefetch={true}
                         className={active ? "nav-link active" : "nav-link"}
                         onClick={() => {
                           if (item.href !== pathname) onSelectHref?.(item.href);
@@ -173,8 +177,28 @@ function SideNav({
         })}
       </nav>
       <div className="side-user">
-        <strong>{profile.full_name}</strong>
-        <p className="muted" style={{ color: "#EFEEFF" }}>{roleLabel(profile.role, m)}</p>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          {profile.role === "admin" || profile.full_name.toLowerCase().includes("reda") ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/brand/reda.jpg?v=2"
+              alt={profile.full_name}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: "50%",
+                objectFit: "cover",
+                objectPosition: "center",
+                border: "2px solid rgba(255,255,255,0.45)",
+                flexShrink: 0,
+              }}
+            />
+          ) : null}
+          <div style={{ minWidth: 0 }}>
+            <strong style={{ display: "block", lineHeight: 1.2 }}>{profile.full_name}</strong>
+            <p className="muted" style={{ color: "#EFEEFF", margin: 0, fontSize: 12 }}>{roleLabel(profile.role, m)}</p>
+          </div>
+        </div>
         <form action={logout}>
           <button className="nav-link" type="submit"><LogOut size={16} strokeWidth={2} /> {m.nav.logout}</button>
         </form>
@@ -239,11 +263,13 @@ export function Shell({
     setOpenSections((current) => ({ ...current, [id]: current[id] === false }));
   }
 
-  const mobile = staff
+  const mobile = profile.role === "absences"
+    ? [{ href: "/absences", label: m.nav.absences, icon: Users }]
+    : staff
     ? [
         { href: "/", label: m.nav.home, icon: Home },
         { href: "/eleves", label: m.nav.groups, icon: Users },
-        { href: "/paiements", label: m.nav.cash, icon: Banknote },
+        { href: "/absences", label: m.nav.absences, icon: AlertCircle },
       ]
     : [
         { href: "/", label: m.nav.home, icon: Home },
@@ -308,7 +334,6 @@ export function Shell({
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={true}
                 className={active ? "mobile-link active" : "mobile-link"}
                 onClick={() => {
                   if (item.href !== pathname) setPendingHref(item.href);

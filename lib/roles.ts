@@ -1,4 +1,4 @@
-export type Role = "admin" | "secretary" | "associate";
+export type Role = "admin" | "secretary" | "associate" | "absences";
 
 export function isStaff(role: Role): boolean {
   return role === "admin" || role === "secretary";
@@ -26,4 +26,14 @@ export function canManageCharges(role: Role): boolean {
 
 export function canManageTeachers(role: Role): boolean {
   return role === "admin";
+}
+
+/** Prise des absences et modification des numéros parents. */
+export function canTakeAttendance(role: Role): boolean {
+  return role === "admin" || role === "secretary" || role === "absences";
+}
+
+/** Suivi des professeurs (sans salaires) : élèves payés / non payés. */
+export function canSeeTeacherFollowUp(role: Role): boolean {
+  return role === "admin" || role === "secretary";
 }

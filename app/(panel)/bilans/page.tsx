@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { getCollectionsSeries, getMonthlyStatement } from "@/lib/data";
 import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
@@ -24,7 +25,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <p className="lead">{formatMonth(month)} · solde {formatDh(cash.cashBalance)}</p>
         </div>
       </div>
-      <MonthToolbar month={month} pdfHref={`/api/reports/bilan?mois=${mois}`} pdfLabel="Exporter le bilan" />
+      <MonthToolbar month={month} pdfHref={`/api/reports/bilan?mois=${mois}`} pdfLabel="Exporter le bilan">
+        <Link className="btn-ghost" href="/bilans/comparaison">Comparer deux mois</Link>
+      </MonthToolbar>
 
       <CollectionsChart series={series} focusMonth={month} />
 

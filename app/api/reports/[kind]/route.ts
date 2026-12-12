@@ -12,7 +12,7 @@ import {
   listStudents,
   loadStudentPhotos,
 } from "@/lib/data";
-import { formatDay, formatMonth, parseMonth } from "@/lib/dates";
+import { formatDay, formatMonth, monthEnd, parseMonth } from "@/lib/dates";
 import { formatDh, fullName, levelLabel, statusLabel } from "@/lib/format";
 import { pdfResponse, receiptPdf, studentRosterPdf, tablePdf } from "@/lib/pdf";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
@@ -95,6 +95,65 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
       totalValue: String(roster.rows.length),
     });
     return pdfResponse(bytes, `groupe-${roster.group.name}.pdf`);
+  }
+
+  if (kind === "absences") {
+    if (!isStaff(profile.role)) return new Response("Accès refusé", { status: 403 });
+    const groupId = url.searchParams.get("groupe") ?? "";
+    if (!/^[0-9a-f-]{36}$/i.test(groupId)) return new Response("Classe introuvable", { status: 404 });
+    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const [groupResult, absencesResult] = await Promise.all([
+      supabase
+        .from("groups")
+        .select("name, subject:subjects(name), level:levels(name)")
+        .eq("id", groupId)
+        .maybeSingle(),
+      supabase
+        .from("absences")
+        .select("student_id, session_date")
+        .eq("group_id", groupId)
+        .gte("session_date", periodMonth)
+        .lte("session_date", monthEnd(periodMonth))
+        .order("session_date"),
+    ]);
+    if (!groupResult.data) return new Response("Classe introuvable", { status: 404 });
+    const absences = (absencesResult.data ?? []) as { student_id: string; session_date: string }[];
+    const ids = [...new Set(absences.map((row) => row.student_id))];
+    const { data: students } = ids.length
+      ? await supabase.from("students").select("id, first_name, last_name").in("id", ids)
+      : { data: [] as { id: string; first_name: string; last_name: string }[] };
+    const names = new Map(
+      ((students ?? []) as { id: string; first_name: string; last_name: string }[]).map((row) => [
+        row.id,
+        `${row.first_name} ${row.last_name}`,
+      ]),
+    );
+    const byStudent = new Map<string, string[]>();
+    absences.forEach((row) => {
+      const list = byStudent.get(row.student_id) ?? [];
+      list.push(formatDay(row.session_date));
+      byStudent.set(row.student_id, list);
+    });
+    const subject = (groupResult.data.subject as unknown as { name: string } | null)?.name ?? "";
+    const level = (groupResult.data.level as unknown as { name: string } | null)?.name ?? "";
+    const rows = [...byStudent.entries()]
+      .map(([id, dates]) => ({ name: names.get(id) ?? "Élève", dates }))
+      .sort((a, b) => b.dates.length - a.dates.length || a.name.localeCompare(b.name, "fr"))
+      .map((row) => [row.name, String(row.dates.length), row.dates.join(", ")]);
+    const bytes = await tablePdf({
+      title: `Absences · ${level} · ${subject}`,
+      period: `${formatMonth(periodMonth)} · ${groupResult.data.name}`,
+      whatsapp: settings.whatsapp,
+      columns: [
+        { title: "Élève", width: 170 },
+        { title: "Absences", width: 60, align: "right" },
+        { title: "Dates", width: 285 },
+      ],
+      rows,
+      totalLabel: "Total absences",
+      totalValue: String(absences.length),
+    });
+    return pdfResponse(bytes, `absences-${groupResult.data.name}-${monthValue ?? "mois"}.pdf`);
   }
 
   if (kind === "retards") {

@@ -836,7 +836,7 @@ export async function applyStudentSubjectChange(
         p_installment_id: inst.id,
         p_amount: openAmt,
         p_method: paymentMethod,
-        p_paid_on: paidOn,
+        p_paid_on: safePaidOn(paidOn),
         p_notes:
           kind === "add"
             ? `Ajout de ${targetSubjectName}`
@@ -1117,14 +1117,21 @@ export async function leaveGroup(formData: FormData) {
   return { ok: "Élève retiré du groupe." };
 }
 
+function safePaidOn(raw: string): string {
+  const utcToday = new Date().toISOString().slice(0, 10);
+  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : utcToday;
+  return candidate > utcToday ? utcToday : candidate;
+}
+
 export async function recordPayment(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin", "secretary"]);
   const amount = Number(formData.get("amount"));
+  const paidOn = safePaidOn(String(formData.get("paid_on") ?? todayInCasablanca()));
   const { data, error } = await supabase.rpc("record_payment", {
     p_installment_id: String(formData.get("installment_id") ?? ""),
     p_amount: amount,
     p_method: String(formData.get("method") ?? "cash"),
-    p_paid_on: String(formData.get("paid_on") ?? todayInCasablanca()),
+    p_paid_on: paidOn,
     p_notes: String(formData.get("notes") ?? ""),
     p_idempotency_key: String(formData.get("idempotency_key") ?? ""),
   });
@@ -1133,7 +1140,10 @@ export async function recordPayment(_state: ActionState, formData: FormData): Pr
   revalidatePath("/paiements");
   revalidatePath("/");
   revalidatePath("/retards");
-  const paidOn = String(formData.get("paid_on") ?? todayInCasablanca());
+  revalidatePath("/eleves");
+  revalidatePath("/profs");
+  revalidatePath("/absences");
+  revalidatePath("/professeurs");
   const mois = paidOn.slice(0, 7);
   redirect(`/paiements?mois=${mois}&recu=${row?.id ?? ""}`);
 }
@@ -1436,7 +1446,7 @@ const inviteSchema = z.object({
   email: z.string().trim().email("Indiquez un e-mail valide."),
   password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
   full_name: z.string().trim().min(3, "Indiquez le nom."),
-  role: z.enum(["admin", "secretary", "associate"]),
+  role: z.enum(["admin", "secretary", "associate", "absences"]),
 });
 
 export async function inviteMember(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -1817,4 +1827,67 @@ export async function createExpenseCategory(_state: ActionState, formData: FormD
   if (error) return { error: dbMessage(error) };
   revalidatePath("/charges");
   return { ok: "Catégorie ajoutée." };
+}
+
+// ---------------------------------------------------------------------------
+// Absences (rôle Absences, secrétariat, direction)
+// ---------------------------------------------------------------------------
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function toggleAbsence(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase, profile } = await requireRoles(["admin", "secretary", "absences"]);
+  const groupId = String(formData.get("group_id") ?? "");
+  const studentId = String(formData.get("student_id") ?? "");
+  const sessionDate = String(formData.get("session_date") ?? "");
+  const absent = formData.get("absent") === "1";
+  if (!UUID_RE.test(groupId) || !UUID_RE.test(studentId) || !DATE_RE.test(sessionDate)) {
+    return { error: "Séance incomplète." };
+  }
+
+  if (absent) {
+    const { error } = await supabase.from("absences").upsert(
+      {
+        group_id: groupId,
+        student_id: studentId,
+        session_date: sessionDate,
+        created_by: profile.id,
+      },
+      { onConflict: "session_date,student_id,group_id", ignoreDuplicates: true },
+    );
+    if (error) return { error: dbMessage(error) };
+  } else {
+    const { data, error } = await supabase
+      .from("absences")
+      .delete()
+      .eq("group_id", groupId)
+      .eq("student_id", studentId)
+      .eq("session_date", sessionDate)
+      .select("id");
+    if (error) return { error: dbMessage(error) };
+    if (!data?.length) return { error: "Suppression refusée : vous ne pouvez retirer que vos saisies du jour." };
+  }
+  revalidatePath("/absences");
+  return { ok: absent ? "Absence enregistrée" : "Présence rétablie" };
+}
+
+export async function updateStudentPhone(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin", "secretary", "absences"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  if (!UUID_RE.test(studentId)) return { error: "Élève introuvable." };
+  const field = formData.get("field") === "student" ? "student" : "parent";
+  const raw = String(formData.get("phone") ?? "").trim();
+  const compact = raw.replace(/[\s.\-()]/g, "");
+  if (compact && !/^(0|\+212)[5-7]\d{8}$/.test(compact)) {
+    return { error: "Numéro invalide : 10 chiffres commençant par 05, 06 ou 07." };
+  }
+  const { error } = await supabase.rpc("set_student_phone", {
+    p_student_id: studentId,
+    p_field: field,
+    p_phone: compact,
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/absences");
+  return { ok: compact ? "Numéro enregistré" : "Numéro retiré" };
 }

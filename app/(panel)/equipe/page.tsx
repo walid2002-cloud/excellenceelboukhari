@@ -22,6 +22,7 @@ export default async function TeamPage() {
             <select name="role" defaultValue="secretary">
               <option value="secretary">Secrétaire</option>
               <option value="associate">Associé</option>
+              <option value="absences">Absences (saisie des présences)</option>
               <option value="admin">Administrateur</option>
             </select>
           </label>

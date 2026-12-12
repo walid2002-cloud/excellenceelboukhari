@@ -12,7 +12,7 @@ export type Profile = {
 };
 
 const profileCache = new Map<string, { profile: Profile; expiresAt: number }>();
-const PROFILE_TTL_MS = 60_000;
+const PROFILE_TTL_MS = 300_000;
 
 export function clearProfileCache(userId?: string) {
   if (userId) profileCache.delete(userId);

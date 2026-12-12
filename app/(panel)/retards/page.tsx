@@ -4,6 +4,7 @@ import { getOverdue, type OverdueRow } from "@/lib/data";
 import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
 import { isStaff } from "@/lib/roles";
+import { whatsappLink } from "@/lib/whatsapp";
 import { MonthToolbar } from "@/components/toolbar";
 
 function OverdueCard({
@@ -41,6 +42,20 @@ function OverdueCard({
             {row.needsCall && row.phone ? (
               <a className="btn-rose" href={`tel:${row.phone.replace(/\s+/g, "")}`}>
                 Appeler
+              </a>
+            ) : null}
+            {row.phone ? (
+              <a
+                className="btn-blue"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={whatsappLink(
+                  row.phone,
+                  `Salam, Excellence Elboukhari. Rappel : le paiement de ${formatMonth(row.periodMonth)} pour ${row.studentName} (${row.levelCode || "—"}) est de ${formatDh(row.remaining)}. Merci de passer au centre. Chokran 🙏`,
+                ) ?? undefined}
+                aria-disabled={!whatsappLink(row.phone, "") ? true : undefined}
+              >
+                WhatsApp
               </a>
             ) : null}
             <Link

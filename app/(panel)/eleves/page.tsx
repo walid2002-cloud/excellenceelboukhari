@@ -4,6 +4,7 @@ import { getLevels, getLevelsMonthMoney } from "@/lib/data";
 import { currentMonth, formatMonth, monthInputValue } from "@/lib/dates";
 import { formatDh, levelLabel } from "@/lib/format";
 import { LevelBadge } from "@/components/ui";
+import { GlobalStudentSearch } from "@/components/global-student-search";
 
 export default async function StudentsPage() {
   const { supabase } = await requireRoles(["admin", "secretary"]);
@@ -32,6 +33,8 @@ export default async function StudentsPage() {
           <Link className="btn-blue" href="/eleves/nouveau">Inscrire un élève</Link>
         </div>
       </div>
+
+      <GlobalStudentSearch />
 
       {levels.length === 0 ? (
         <p className="muted">Aucun groupe pour l’instant.</p>

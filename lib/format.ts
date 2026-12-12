@@ -73,3 +73,9 @@ export function dbMessage(error: { message?: string } | null | undefined): strin
   }
   return "L'opération n'a pas abouti.";
 }
+
+/** Identifiant court et stable d'un élève (ex. EL-0010). */
+export function studentCode(id: string): string {
+  const clean = id.replace(/-/g, "").toUpperCase();
+  return `EL-${clean.slice(-4)}`;
+}
