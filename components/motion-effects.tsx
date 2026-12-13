@@ -91,13 +91,20 @@ export function MotionEffects() {
       if (!scheduled) scheduled = window.requestAnimationFrame(scan);
     };
     schedule();
-    const mutations = new MutationObserver(schedule);
+    // Recherche seulement quand des éléments sont ajoutés (pas à chaque frappe ou changement de texte).
+    let idle = 0;
+    const mutations = new MutationObserver((records) => {
+      if (!records.some((record) => record.addedNodes.length > 0)) return;
+      window.clearTimeout(idle);
+      idle = window.setTimeout(schedule, 120);
+    });
     const root = document.querySelector(".main") ?? document.body;
     mutations.observe(root, { childList: true, subtree: true });
 
     return () => {
       document.removeEventListener("pointerdown", onDown);
       mutations.disconnect();
+      window.clearTimeout(idle);
       observer?.disconnect();
       if (scheduled) cancelAnimationFrame(scheduled);
       document.querySelectorAll<HTMLElement>(".ee-hide").forEach((el) => el.classList.remove("ee-hide"));

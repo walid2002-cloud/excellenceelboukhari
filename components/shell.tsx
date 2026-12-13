@@ -183,8 +183,8 @@ function useOverdueCount(enabled: boolean, pathname: string) {
       const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: number; at: number } | null;
       if (cached) setCount(cached.n);
       // Sur Retards / Encaissements / fiche élève, on recompte toujours (un paiement vient peut-être d'être fait).
-      const fresh = /^\/(retards|paiements|eleves\/)/.test(pathname);
-      if (cached && !fresh && Date.now() - cached.at < 30 * 1000) return;
+      const fresh = pathname.startsWith("/retards");
+      if (cached && !fresh && Date.now() - cached.at < 3 * 60 * 1000) return;
     } catch {
       // stockage indisponible
     }
