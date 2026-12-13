@@ -107,7 +107,7 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
     }
   }
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "fr");
-  billed.sort((a, b) => Number(b.canRemove) - Number(a.canRemove) || byName(a, b));
+  billed.sort(byName);
   candidates.sort((a, b) => Number(b.archived) - Number(a.archived) || byName(a, b));
 
   return (
@@ -117,7 +117,7 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
           <p className="kicker">Scolarité</p>
           <h1>Vérifier un mois</h1>
           <p className="lead">
-            Retirez les élèves qui n&apos;étaient pas là en {formatMonth(month)}, ajoutez ceux qui manquent.
+            Supprimez les élèves qui n&apos;étaient pas là en {formatMonth(month)}, ajoutez ceux qui manquent.
           </p>
         </div>
       </div>

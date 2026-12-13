@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { RemoveMonthButton } from "@/components/remove-month-button";
+import { RemoveStudentMonthButton } from "@/components/remove-student-month-button";
 import { AddMonthButton, type AddMonthEnrollment } from "@/components/add-month-button";
 
 export type BilledRow = {
@@ -74,7 +74,7 @@ export function MonthReview({
       {tab === "billed" ? (
         <>
           <p className="muted month-review-help">
-            Élèves qui ont une mensualité en {monthLabel}. S&apos;il n&apos;était pas là ce mois-ci, cliquez « Retirer ce mois ».
+            Élèves qui ont une mensualité en {monthLabel}. S&apos;il n&apos;était pas là ce mois-ci, cliquez « Supprimer ».
           </p>
           <ul className="month-review-list">
             {billedVisible.map((row) => (
@@ -91,11 +91,13 @@ export function MonthReview({
                   <span className={row.paid > 0 ? "month-review-paid" : "muted"}>{row.paid > 0 ? `payé ${money(row.paid)}` : "rien payé"}</span>
                 </div>
                 <div className="month-review-action">
-                  {row.canRemove ? (
-                    <RemoveMonthButton studentId={row.studentId} month={month} label={monthLabel} />
-                  ) : (
-                    <span className="muted month-review-reason">{row.reason}</span>
-                  )}
+                  <RemoveStudentMonthButton
+                    studentId={row.studentId}
+                    name={row.name}
+                    month={month}
+                    monthLabel={monthLabel}
+                    paid={row.paid}
+                  />
                 </div>
               </li>
             ))}
@@ -125,6 +127,11 @@ export function MonthReview({
             ))}
             {candidatesVisible.length === 0 ? <li className="muted">Aucun élève.</li> : null}
           </ul>
+          <p className="month-review-new">
+            L&apos;élève n&apos;est pas dans la liste (jamais inscrit dans l&apos;appli) ?{" "}
+            <Link href="/eleves/nouveau">Inscrivez-le</Link> avec la date d&apos;inscription en {monthLabel}, puis revenez ici
+            sur le mois suivant pour le supprimer s&apos;il est parti.
+          </p>
         </>
       )}
     </>
