@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { InstallmentStatus } from "@/lib/domain/billing";
 import { initials, statusLabel } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/messages";
@@ -84,6 +84,16 @@ export function StateForm({
   className?: string;
 }) {
   const [state, formAction] = useActionState(action, {} as ActionState);
+  // Une action réussie peut changer les retards : on prévient la pastille du menu.
+  useEffect(() => {
+    if (!state.ok) return;
+    try {
+      sessionStorage.removeItem("ee:overdue-count");
+    } catch {
+      // stockage indisponible
+    }
+    window.dispatchEvent(new Event("ee:data-changed"));
+  }, [state]);
   return (
     <form action={formAction} className={className}>
       {children}

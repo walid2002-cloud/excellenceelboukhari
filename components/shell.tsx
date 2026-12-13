@@ -171,14 +171,20 @@ const OVERDUE_CACHE_KEY = "ee:overdue-count";
 /** Nombre d'élèves en retard, chargé après l'affichage pour ne pas ralentir la page. */
 function useOverdueCount(enabled: boolean, pathname: string) {
   const [count, setCount] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((value) => value + 1);
+    window.addEventListener("ee:data-changed", bump);
+    return () => window.removeEventListener("ee:data-changed", bump);
+  }, []);
   useEffect(() => {
     if (!enabled) return;
     try {
       const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: number; at: number } | null;
-      if (cached && Date.now() - cached.at < 2 * 60 * 1000) {
-        setCount(cached.n);
-        return;
-      }
+      if (cached) setCount(cached.n);
+      // Sur Retards / Encaissements / fiche élève, on recompte toujours (un paiement vient peut-être d'être fait).
+      const fresh = /^\/(retards|paiements|eleves\/)/.test(pathname);
+      if (cached && !fresh && Date.now() - cached.at < 30 * 1000) return;
     } catch {
       // stockage indisponible
     }
@@ -200,7 +206,7 @@ function useOverdueCount(enabled: boolean, pathname: string) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [enabled, pathname]);
+  }, [enabled, pathname, tick]);
   return count;
 }
 

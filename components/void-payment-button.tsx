@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { voidPaymentAction } from "@/lib/actions";
 import type { ActionState } from "@/lib/result";
 
@@ -8,6 +8,15 @@ import type { ActionState } from "@/lib/result";
 export function VoidPaymentButton({ paymentId, receipt }: { paymentId: string; receipt: string }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(voidPaymentAction, {} as ActionState);
+  useEffect(() => {
+    if (!state.ok) return;
+    try {
+      sessionStorage.removeItem("ee:overdue-count");
+    } catch {
+      // stockage indisponible
+    }
+    window.dispatchEvent(new Event("ee:data-changed"));
+  }, [state]);
 
   if (state.ok) return <span className="pill pill-overdue">Annulé</span>;
 
