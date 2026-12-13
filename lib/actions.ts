@@ -1962,6 +1962,24 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   return { ok: "Mois retiré. L'inscription commence désormais au mois suivant." };
 }
 
+/** Supprime un mois à un élève (ex. mois dupliqué alors qu'il n'était pas là). Mois sans paiement uniquement. */
+export async function removeStudentMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  const { error } = await supabase.rpc("remove_student_month", { p_student_id: studentId, p_month: month });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/profs");
+  revalidatePath("/professeurs");
+  revalidatePath("/bilans");
+  revalidatePath("/");
+  return { ok: "Mois supprimé." };
+}
+
 /** Ajoute un mois à un élève pour les inscriptions choisies (élève venu ce mois-là puis parti, mois oublié…). */
 export async function addStudentMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin"]);
