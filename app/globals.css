@@ -4337,3 +4337,9 @@ tbody tr:hover { background: rgba(82, 78, 253, .045); }
   .ee-hide { opacity: 1; transform: none; }
   .ee-ripple { display: none; }
 }
+
+/* Barre de filtres : le choix du mois prend la place dont il a besoin (‹ mois › Ce mois-ci) */
+@media (min-width: 720px) {
+  .filter-bar { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr) !important; align-items: end; }
+}
+.filter-bar .month-stepper { flex-wrap: wrap; }
