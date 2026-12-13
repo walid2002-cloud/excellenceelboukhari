@@ -1368,6 +1368,7 @@ export async function getReceipt(db: Db, paymentId: string) {
   });
   return {
     id: payment.id as string,
+    studentId: payment.student_id as string,
     receipt: payment.receipt_number as string,
     amount: payment.amount_dh as number,
     paidOn: payment.paid_on as string,
