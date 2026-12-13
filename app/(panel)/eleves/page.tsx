@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, FileDown, UserPlus } from "lucide-react";
+import { Archive, CalendarCheck, FileDown, UserPlus } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, getLevelsMonthMoney } from "@/lib/data";
 import { currentMonth, formatMonth, monthInputValue } from "@/lib/dates";
@@ -15,7 +15,7 @@ export default async function StudentsPage({
 }: {
   searchParams: Promise<{ supprime?: string }>;
 }) {
-  const [{ supabase }, locale, query] = await Promise.all([
+  const [{ supabase, profile }, locale, query] = await Promise.all([
     requireRoles(["admin", "secretary"]),
     getLocale(),
     searchParams,
@@ -61,6 +61,11 @@ export default async function StudentsPage({
           </div>
         </div>
         <div className="page-actions">
+          {profile.role === "admin" ? (
+            <Link className="btn-ghost" href="/eleves/mois" title="Retirer ou ajouter des élèves sur un mois">
+              <CalendarCheck size={16} /> Vérifier un mois
+            </Link>
+          ) : null}
           <Link className="btn-ghost" href="/eleves/archives">
             <Archive size={16} /> {sf.archivedFilter}
             {archivedCount > 0 ? <span className="btn-count">{archivedCount}</span> : null}
