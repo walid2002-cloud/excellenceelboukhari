@@ -145,6 +145,7 @@ function crumbsFor(pathname: string, role: Role, m: Messages): Crumb[] {
   let trail: Crumb[] | null = null;
   if (pathname.startsWith("/eleves/nouveau")) trail = deep("groups", m.crumbs.inscription);
   else if (pathname.startsWith("/eleves/archives")) trail = deep("groups", m.studentFile.archivedFilter);
+  else if (pathname.startsWith("/eleves/mois")) trail = deep("groups", "Vérifier un mois");
   else if (pathname.startsWith("/eleves/niveaux/")) trail = deep("groups", m.crumbs.group);
   else if (pathname.startsWith("/eleves/classes/") || pathname.startsWith("/groupes/")) trail = deep("groups", m.crumbs.class);
   else if (/^\/eleves\/[^/]+$/.test(pathname)) trail = deep("groups", m.crumbs.student);
