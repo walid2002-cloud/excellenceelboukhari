@@ -4235,6 +4235,24 @@ body::before {
   animation: ee-sheen 6s ease-in-out infinite;
   box-shadow: 0 18px 40px -26px rgba(27, 23, 100, .9), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
+.kpi-card.kpi-highlight {
+  background-color: #524efd;
+  background-image:
+    linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .14) 50%, transparent 65%),
+    linear-gradient(135deg, #3d39e0, #524efd 60%, #6d6aff);
+}
+.mb-net {
+  background-color: #1b1764;
+  background-image:
+    linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .10) 50%, transparent 65%),
+    linear-gradient(120deg, #1b1764 0%, #3a2fb8 55%, #6d5cff 100%);
+}
+.mb-net.is-loss {
+  background-color: #a3204f;
+  background-image:
+    linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .10) 50%, transparent 65%),
+    linear-gradient(120deg, #4a1029 0%, #a3204f 60%, #fc3a72 100%);
+}
 .kpi-card:nth-child(2), .kpi:nth-child(2) { animation-delay: 1.2s; }
 .kpi-card:nth-child(3), .kpi:nth-child(3) { animation-delay: 2.4s; }
 .kpi-card:nth-child(4), .kpi:nth-child(4) { animation-delay: 3.6s; }
