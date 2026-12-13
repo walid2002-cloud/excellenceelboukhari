@@ -5,7 +5,7 @@ import { StudentForm } from "@/components/student-form";
 export default async function NewStudentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ niveau?: string }>;
+  searchParams: Promise<{ niveau?: string; date?: string }>;
 }) {
   const { supabase } = await requireRoles(["admin", "secretary"]);
   const params = await searchParams;
@@ -20,7 +20,9 @@ export default async function NewStudentPage({
       <h1>Inscrire un élève</h1>
       <p className="lead">La photo peut être prise depuis le téléphone. Le prix est figé au moment de l&apos;inscription.</p>
       <div className="card" style={{ marginTop: 16 }}>
-        <StudentForm levels={levels} plans={plans} groups={groups} defaultLevelId={params.niveau} />
+        <StudentForm levels={levels} plans={plans} groups={groups} defaultLevelId={params.niveau}
+          defaultEnrolledOn={params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined}
+        />
       </div>
     </>
   );
