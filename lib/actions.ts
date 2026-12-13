@@ -1961,3 +1961,27 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   revalidatePath("/");
   return { ok: "Mois retiré. L'inscription commence désormais au mois suivant." };
 }
+
+/** Ajoute un mois à un élève pour les inscriptions choisies (élève venu ce mois-là puis parti, mois oublié…). */
+export async function addStudentMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
+  const enrollmentIds = formData.getAll("enrollment_id").map(String).filter(Boolean);
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  if (enrollmentIds.length === 0) return { error: "Choisissez au moins une matière." };
+  const { error } = await supabase.rpc("add_student_month", {
+    p_student_id: studentId,
+    p_month: month,
+    p_enrollment_ids: enrollmentIds,
+  });
+  if (error) return { error: dbMessage(error) };
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/paiements");
+  revalidatePath("/retards");
+  revalidatePath("/profs");
+  revalidatePath("/professeurs");
+  revalidatePath("/bilans");
+  revalidatePath("/");
+  return { ok: "Mois ajouté." };
+}
