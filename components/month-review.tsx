@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import { RemoveStudentMonthButton } from "@/components/remove-student-month-button";
 import { AddMonthButton, type AddMonthEnrollment } from "@/components/add-month-button";
 
@@ -57,6 +57,7 @@ export function MonthReview({
 
   return (
     <>
+      <div className="month-review-bar">
       <div className="month-review-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "billed"} className={tab === "billed" ? "seg-tab active" : "seg-tab"} onClick={() => setTab("billed")}>
           Facturés en {monthLabel} <em>{billed.length}</em>
@@ -64,6 +65,10 @@ export function MonthReview({
         <button type="button" role="tab" aria-selected={tab === "add"} className={tab === "add" ? "seg-tab active" : "seg-tab"} onClick={() => setTab("add")}>
           Pas dans {monthLabel} <em>{candidates.length}</em>
         </button>
+      </div>
+      <button type="button" className="btn-blue month-review-add-cta" onClick={() => setTab("add")}>
+        <UserPlus size={17} aria-hidden="true" /> Ajouter un élève à {monthLabel}
+      </button>
       </div>
 
       <label className="month-review-search">
@@ -106,6 +111,17 @@ export function MonthReview({
         </>
       ) : (
         <>
+          <div className="month-review-newcard">
+            <div>
+              <strong>Élève venu en {monthLabel} mais pas dans l&apos;appli ?</strong>
+              <span className="muted">
+                Inscrivez-le avec une date d&apos;inscription en {monthLabel}. Ensuite passez au mois suivant (›) et cliquez « Supprimer » s&apos;il est parti.
+              </span>
+            </div>
+            <Link className="btn-blue" href={`/eleves/nouveau?date=${month}`}>
+              <UserPlus size={16} aria-hidden="true" /> Inscrire en {monthLabel}
+            </Link>
+          </div>
           <p className="muted month-review-help">
             Élèves sans mensualité en {monthLabel} (partis, archivés ou inscrits plus tard). S&apos;il était là ce mois-ci, cliquez
             « Ajouter à {monthLabel} » et cochez ses matières.
@@ -127,11 +143,7 @@ export function MonthReview({
             ))}
             {candidatesVisible.length === 0 ? <li className="muted">Aucun élève.</li> : null}
           </ul>
-          <p className="month-review-new">
-            L&apos;élève n&apos;est pas dans la liste (jamais inscrit dans l&apos;appli) ?{" "}
-            <Link href="/eleves/nouveau">Inscrivez-le</Link> avec la date d&apos;inscription en {monthLabel}, puis revenez ici
-            sur le mois suivant pour le supprimer s&apos;il est parti.
-          </p>
+          
         </>
       )}
     </>

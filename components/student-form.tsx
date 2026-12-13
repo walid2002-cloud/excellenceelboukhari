@@ -15,12 +15,14 @@ export function StudentForm({
   groups,
   student,
   defaultLevelId,
+  defaultEnrolledOn,
 }: {
   levels: Level[];
   plans: Plan[];
   groups: GroupItem[];
   student?: StudentFile;
   defaultLevelId?: string;
+  defaultEnrolledOn?: string;
 }) {
   const initialLevel =
     student?.level.id
@@ -75,7 +77,7 @@ export function StudentForm({
           </label>
         ) : (
           <label className="field">Date d'inscription
-            <input type="date" name="enrolled_on" defaultValue={todayInCasablanca()} required />
+            <input type="date" name="enrolled_on" defaultValue={defaultEnrolledOn ?? todayInCasablanca()} required />
           </label>
         )}
         <label className="field">Niveau
