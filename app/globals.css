@@ -4125,3 +4125,11 @@ a.head-pill-warn:hover { border-color: var(--warn); }
   .month-review-action, .month-review-action-wide { grid-column: 1 / -1; justify-content: stretch; }
   .month-add-form, .month-add-choices { justify-items: start; justify-content: flex-start; }
 }
+
+.month-remove-trigger { min-height: 36px; gap: 6px; color: #b4234a; border-color: #f3d3dc; }
+.month-remove-trigger:hover { background: #fff1f4; border-color: #e9a9bb; }
+.month-remove-box { display: grid; gap: 8px; justify-items: end; max-width: 340px; font-size: 13px; text-align: end; animation: ee-rise .25s ease backwards; }
+.month-remove-box .btn-rose, .month-remove-box .btn-blue { min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center; }
+.month-review-new { margin: 14px 2px 0; color: var(--muted); font-size: 13px; }
+.month-review-new a { color: var(--brand); font-weight: 700; }
+@media (max-width: 720px) { .month-remove-box { justify-items: start; text-align: start; max-width: none; } }
