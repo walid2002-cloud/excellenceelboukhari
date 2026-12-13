@@ -10,11 +10,10 @@ import {
   getTeacherRoster,
   listCenterExpenses,
   listStudents,
-  loadStudentPhotos,
 } from "@/lib/data";
 import { formatDay, formatMonth, monthEnd, parseMonth } from "@/lib/dates";
-import { formatDh, fullName, levelLabel, statusLabel, studentCode } from "@/lib/format";
-import { levelRosterPdf, pdfResponse, receiptPdf, studentRosterPdf, tablePdf } from "@/lib/pdf";
+import { formatDh, fullName, levelLabel, studentCode } from "@/lib/format";
+import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf, teacherRosterPdf } from "@/lib/pdf";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 
 export async function GET(request: Request, context: { params: Promise<{ kind: string }> }) {
@@ -38,7 +37,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
     if (!isStaff(profile.role)) return new Response("Accès refusé", { status: 403 });
     const receipt = await getReceipt(supabase, url.searchParams.get("id") ?? "");
     if (!receipt) return new Response("Reçu introuvable", { status: 404 });
-    const bytes = await receiptPdf({ ...receipt, whatsapp: settings.whatsapp });
+    const bytes = await receiptPdf({ ...receipt, studentCode: studentCode(receipt.studentId, receipt.level), whatsapp: settings.whatsapp });
     return pdfResponse(bytes, `${receipt.receipt}.pdf`);
   }
 
@@ -212,27 +211,31 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
       );
       const toPay = scopedLines.reduce((sum, line) => sum + line.payable, 0);
       const subjectsLabel = roster.subjects.length ? roster.subjects.join(" · ") : "Aucune matière";
-      const photoStudents = roster.sections.flatMap((section) =>
-        section.rows.map((row) => ({ id: row.studentId, photoPath: row.photoPath })),
-      );
-      const photos = await loadStudentPhotos(supabase, photoStudents);
-      const bytes = await studentRosterPdf({
-        title: roster.teacherName,
-        period: `${formatMonth(periodMonth)} · ${subjectsLabel} · ${roster.studentCount} élève${roster.studentCount > 1 ? "s" : ""} · à payer ${formatDh(toPay)}`,
+      const bytes = await teacherRosterPdf({
+        teacherName: roster.teacherName,
+        subtitle: `${formatMonth(periodMonth)} · ${subjectsLabel} · ${roster.studentCount} élève${roster.studentCount > 1 ? "s" : ""}`,
         whatsapp: settings.whatsapp,
-        sections: roster.sections.map((section) => ({
-          heading: `${section.groupName} · ${levelLabel(section.levelCode)}`,
-          rows: section.rows.map((row) => ({
-            name: row.studentName,
-            phone: row.parentPhone,
-            subjects: row.subjects,
-            paid: formatDh(row.paid),
-            status: row.paymentStatus === "none" ? "—" : statusLabel(row.paymentStatus),
-            photo: photos.get(row.studentId) ?? null,
-          })),
-        })),
-        totalLabel: `À payer à ${roster.teacherName}`,
-        totalValue: formatDh(toPay),
+        sections: roster.sections.map((section) => {
+          const sectionLines = scopedLines.filter(
+            (line) => line.levelCode === section.levelCode && line.subjectName === section.subjectName,
+          );
+          return {
+            heading: `${section.groupName} · ${levelLabel(section.levelCode)}`,
+            rows: section.rows.map((row) => {
+              const mine = sectionLines.filter((line) => line.studentId === row.studentId);
+              return {
+                code: studentCode(row.studentId, row.levelCode),
+                name: row.studentName,
+                phone: row.parentPhone,
+                formula: row.formula || row.subjects,
+                paid: row.paid,
+                status: row.paymentStatus,
+                part: mine.reduce((sum, line) => sum + line.payable, 0),
+                partExpected: mine.reduce((sum, line) => sum + line.calculated, 0),
+              };
+            }),
+          };
+        }),
       });
       const slug = roster.teacherName.toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "professeur";
       return pdfResponse(bytes, `classe-${slug}.pdf`);
