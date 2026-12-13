@@ -4540,3 +4540,16 @@ tbody tr:hover { background: rgba(82, 78, 253, .045); }
 
 .tl-warn { display: block; margin-top: -6px; padding: 8px 10px; border-radius: 10px; background: #fff7e6; color: #9a5b00; font-size: 12.5px; font-weight: 600; text-decoration: none; }
 .tl-warn:hover { text-decoration: underline; }
+
+
+/* ---- Performance : animations continues coupées (elles faisaient travailler l'ordinateur sans arrêt) ---- */
+body::before { animation: none !important; }
+.topbar::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(255, 255, 255, .96) !important; }
+.kpi-card, .kpi, .mb-net { animation: ee-sheen 1.6s ease-out 1 backwards !important; }
+.page-head h1, .page > h1 { animation: none !important; background-position: 30% 50% !important; }
+.tl-hero::after { animation: ee-sheen 1.8s ease-out 1 backwards !important; }
+.team-status.on::before { animation: team-pulse 2s ease-out 3 !important; }
+.nav-link:hover .nav-icon { animation: none !important; }
+.tl-stats > div { backdrop-filter: none !important; }
+.card:hover, .class-row:hover, .level-card:hover, .today-card:hover, .tariff-card:hover, .teacher-row-card:hover,
+.board-card:hover, .sal-card:hover, .month-choice-card:hover, .month-review-row:hover { animation-duration: 5s; }
