@@ -1,15 +1,110 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
-const TILT_SELECTOR = ".kpi-card, .class-row, .today-card, .lrd, .stat-link, .level-card, .kpi, .mb-net";
-const MAX_TILT = 5; // degrés
+const TILT_SELECTOR =
+  ".kpi-card, .class-row, .today-card, .lrd, .stat-link, .level-card, .kpi, .mb-net, .tariff-card, .board-card, .sal-card, .month-choice-card";
+const SPOT_SELECTOR =
+  ".card, .class-row, .level-card, .today-card, .tariff-card, .teacher-row-card, .board-card, .sal-card, .month-choice-card, .month-review-row";
+const RIPPLE_SELECTOR = ".btn-blue, .btn-rose, .btn-gold, .btn-ghost, .btn-quiet";
+const REVEAL_SELECTOR =
+  ".page .card, .page .class-row, .page .level-card, .page .today-card, .page .tariff-card, .page .teacher-row-card, .page .board-card, .page .sal-card, .page .month-review-row, .page .kpi-card, .page .kpi";
+const MAX_TILT = 6; // degrés
 
 /**
- * Effet de profondeur : les cartes s'inclinent légèrement vers le pointeur (souris uniquement).
- * Aucun effet au toucher ni si l'utilisateur a demandé moins d'animations.
+ * Effets visuels : cartes qui s'inclinent en 3D, projecteur qui suit la souris, onde au clic,
+ * apparition des cartes au défilement et entrée animée à chaque changement de page.
+ * Rien ne se passe si l'utilisateur a demandé moins d'animations.
  */
 export function MotionEffects() {
+  const pathname = usePathname();
+
+  // Entrée de page
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const page = document.querySelector<HTMLElement>(".page");
+    page?.animate?.(
+      [
+        { opacity: 0, transform: "translateY(14px)", filter: "blur(6px)" },
+        { opacity: 1, transform: "none", filter: "blur(0)" },
+      ],
+      { duration: 450, easing: "cubic-bezier(.2,.7,.2,1)" },
+    );
+  }, [pathname]);
+
+  // Onde au clic + apparition au défilement (toutes plateformes)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const onDown = (event: PointerEvent) => {
+      const button = (event.target as Element | null)?.closest<HTMLElement>(RIPPLE_SELECTOR);
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      const ripple = document.createElement("span");
+      ripple.className = "ee-ripple";
+      ripple.style.left = `${event.clientX - rect.left}px`;
+      ripple.style.top = `${event.clientY - rect.top}px`;
+      ripple.style.setProperty("--r", `${Math.max(rect.width, rect.height) * 2.4}px`);
+      button.appendChild(ripple);
+      window.setTimeout(() => ripple.remove(), 650);
+    };
+    document.addEventListener("pointerdown", onDown, { passive: true });
+
+    const observer =
+      "IntersectionObserver" in window
+        ? new IntersectionObserver(
+            (entries) => {
+              entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                const el = entry.target as HTMLElement;
+                el.classList.add("ee-show");
+                el.classList.remove("ee-hide");
+                observer?.unobserve(el);
+                window.setTimeout(() => {
+                  el.classList.remove("ee-show");
+                  el.style.removeProperty("--ee-delay");
+                }, 1400);
+              });
+            },
+            { rootMargin: "0px 0px -6% 0px" },
+          )
+        : null;
+
+    let scheduled = 0;
+    const scan = () => {
+      scheduled = 0;
+      if (!observer) return;
+      const fold = window.innerHeight;
+      let index = 0;
+      document.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((el) => {
+        if (el.dataset.eeSeen) return;
+        el.dataset.eeSeen = "1";
+        const top = el.getBoundingClientRect().top;
+        if (top < fold) return; // déjà visible : on ne cache rien
+        el.style.setProperty("--ee-delay", `${Math.min(index++ % 6, 5) * 0.06}s`);
+        el.classList.add("ee-hide");
+        observer.observe(el);
+      });
+    };
+    const schedule = () => {
+      if (!scheduled) scheduled = window.requestAnimationFrame(scan);
+    };
+    schedule();
+    const mutations = new MutationObserver(schedule);
+    const root = document.querySelector(".main") ?? document.body;
+    mutations.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      mutations.disconnect();
+      observer?.disconnect();
+      if (scheduled) cancelAnimationFrame(scheduled);
+      document.querySelectorAll<HTMLElement>(".ee-hide").forEach((el) => el.classList.remove("ee-hide"));
+    };
+  }, []);
+
+  // Inclinaison 3D + projecteur (souris uniquement)
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -27,12 +122,19 @@ export function MotionEffects() {
     };
 
     const onMove = (event: PointerEvent) => {
-      const target = (event.target as Element | null)?.closest<HTMLElement>(TILT_SELECTOR) ?? null;
+      const element = event.target as Element | null;
+      const spot = element?.closest<HTMLElement>(SPOT_SELECTOR) ?? null;
+      const target = element?.closest<HTMLElement>(TILT_SELECTOR) ?? null;
       if (current && current !== target) reset(current);
       current = target;
-      if (!target) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        if (spot) {
+          const r = spot.getBoundingClientRect();
+          spot.style.setProperty("--mx", `${event.clientX - r.left}px`);
+          spot.style.setProperty("--my", `${event.clientY - r.top}px`);
+        }
+        if (!target) return;
         const rect = target.getBoundingClientRect();
         const px = (event.clientX - rect.left) / rect.width;
         const py = (event.clientY - rect.top) / rect.height;
