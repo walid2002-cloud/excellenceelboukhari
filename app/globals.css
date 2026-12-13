@@ -4133,3 +4133,10 @@ a.head-pill-warn:hover { border-color: var(--warn); }
 .month-review-new { margin: 14px 2px 0; color: var(--muted); font-size: 13px; }
 .month-review-new a { color: var(--brand); font-weight: 700; }
 @media (max-width: 720px) { .month-remove-box { justify-items: start; text-align: start; max-width: none; } }
+
+.month-review-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 12px; }
+.month-review-bar .month-review-tabs { margin: 0; }
+.month-review-add-cta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; }
+.month-review-newcard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; padding: 14px 16px; border: 1px dashed #c9c5ff; border-radius: 14px; background: #f6f5ff; }
+.month-review-newcard > div { display: grid; gap: 3px; font-size: 13.5px; }
+.month-review-newcard .btn-blue { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; white-space: nowrap; }
