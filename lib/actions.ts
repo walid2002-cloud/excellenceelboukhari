@@ -1968,7 +1968,12 @@ export async function removeStudentMonthAction(_state: ActionState, formData: Fo
   const studentId = String(formData.get("student_id") ?? "");
   const month = String(formData.get("month") ?? "");
   if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
-  const { error } = await supabase.rpc("remove_student_month", { p_student_id: studentId, p_month: month });
+  const withPayments = formData.get("with_payments") === "1";
+  const { error } = await supabase.rpc("remove_student_month", {
+    p_student_id: studentId,
+    p_month: month,
+    p_with_payments: withPayments,
+  });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
