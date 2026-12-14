@@ -1,3 +1,4 @@
+import type React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
@@ -62,7 +63,11 @@ export default async function LevelGroupPage({
         </div>
         <LevelMonthStepper levelId={level.id} value={mois} />
         <div className="page-actions">
-          <span className="level-tag" style={{ background: level.color }}>{level.code}</span>
+          <span className="level-tag" style={{ "--lt": level.color } as React.CSSProperties} title={level.name}>
+            <span className="level-tag-dot" aria-hidden />
+            <span className="level-tag-label">Niveau</span>
+            <strong>{level.code}</strong>
+          </span>
           {canEdit ? (
             <Link className="btn-blue" href={`/eleves/nouveau?niveau=${level.id}`}>Inscrire</Link>
           ) : null}
