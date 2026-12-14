@@ -12,6 +12,7 @@ import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { StudentAvatarUpload } from "@/components/student-avatar-upload";
 import { StudentEditForm } from "@/components/student-edit-form";
 import { RemoveMonthButton } from "@/components/remove-month-button";
+import { QuickPayMonths, type QuickPayMonth } from "@/components/quick-pay-months";
 import { StudentSubjectsCard } from "@/components/student-subjects-card";
 import type { LevelGroupOption } from "@/components/subject-change-modal";
 
@@ -92,6 +93,22 @@ export default async function StudentFilePage({
     overpayment: 0,
   };
   const isMonthPaid = currentMonthSummary.remaining <= 0 && currentMonthSummary.due > 0;
+  const payMonths: QuickPayMonth[] = Object.entries(student.monthTotals)
+    .filter(([month, totals]) => totals.remaining > 0 && month <= currMonth)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, totals]) => {
+      const firstDue = student.balances
+        .filter((b) => b.periodMonth === month)
+        .map((b) => b.dueDate)
+        .sort()[0];
+      return {
+        month,
+        label: formatMonth(month),
+        remaining: totals.remaining,
+        past: month < currMonth,
+        dueLabel: firstDue ? formatDay(firstDue) : formatMonth(month),
+      };
+    });
   const lastPayment = student.payments.find((payment) => !payment.voided) ?? null;
 
   if (editing && canEdit) {
@@ -304,14 +321,7 @@ export default async function StudentFilePage({
                 ) : null}
               </dl>
 
-              {canEdit && currentMonthSummary.remaining > 0 ? (
-                <Link
-                  className="sf-btn-primary sf-btn-full"
-                  href={`/paiements?eleve=${student.id}&nouveau=1`}
-                >
-                  Encaisser
-                </Link>
-              ) : null}
+              {canEdit ? <QuickPayMonths studentId={student.id} months={payMonths} /> : null}
 
               <div className="sf-payment-footer">
                 {lastPayment ? (
