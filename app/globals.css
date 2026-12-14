@@ -4581,3 +4581,8 @@ body::before { animation: none !important; }
 
 .only-month-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff7e6; color: #8a5b00; font-size: 13px; font-weight: 600; cursor: pointer; }
 .only-month-check input { width: 16px; height: 16px; accent-color: #524efd; }
+
+/* Sélecteur de mois — page d'un groupe */
+.level-month { display: flex; align-items: center; margin-inline: auto; transition: opacity .2s; }
+.level-month.is-loading { opacity: .55; pointer-events: none; }
+@media (max-width: 760px) { .level-month { order: 3; width: 100%; margin: 6px 0 0; } }
