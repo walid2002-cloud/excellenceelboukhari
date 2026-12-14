@@ -1148,6 +1148,63 @@ export async function recordPayment(_state: ActionState, formData: FormData): Pr
   redirect(`/paiements?mois=${mois}&recu=${row?.id ?? ""}`);
 }
 
+/** Encaisse en une fois tout ce qui reste à payer pour un mois (toutes les matières de l'élève). */
+export async function payMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
+  const method = String(formData.get("method") ?? "cash");
+  const datedInMonth = formData.get("date_mode") === "month";
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  if (!["cash", "transfer", "check"].includes(method)) return { error: "Mode de paiement invalide." };
+
+  const { data, error } = await supabase
+    .from("installments")
+    .select("id, due_date, amount_due_dh, payments(amount_dh, voided_at)")
+    .eq("student_id", studentId)
+    .eq("period_month", month)
+    .order("due_date");
+  if (error) return { error: dbMessage(error) };
+
+  const today = todayInCasablanca();
+  const open = (data ?? [])
+    .map((row) => {
+      const paid = (row.payments ?? [])
+        .filter((p: { voided_at: string | null }) => !p.voided_at)
+        .reduce((sum: number, p: { amount_dh: number }) => sum + p.amount_dh, 0);
+      return { id: row.id as string, due: row.due_date as string, remaining: (row.amount_due_dh as number) - paid };
+    })
+    .filter((row) => row.remaining > 0);
+  if (open.length === 0) return { ok: "Ce mois est déjà payé." };
+
+  let total = 0;
+  for (const row of open) {
+    // Mois passé « daté dans le mois » : le paiement compte dans la caisse de ce mois (jour d'échéance).
+    const paidOn = datedInMonth && row.due < today ? row.due : today;
+    const { error: payError } = await supabase.rpc("record_payment", {
+      p_installment_id: row.id,
+      p_amount: row.remaining,
+      p_method: method,
+      p_paid_on: paidOn,
+      p_notes: "",
+      p_idempotency_key: crypto.randomUUID(),
+    });
+    if (payError) {
+      return { error: total > 0 ? `${formatDh(total)} encaissés, puis erreur : ${dbMessage(payError)}` : dbMessage(payError) };
+    }
+    total += row.remaining;
+  }
+
+  revalidatePath("/paiements");
+  revalidatePath("/");
+  revalidatePath("/retards");
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/profs");
+  revalidatePath("/professeurs");
+  revalidatePath("/bilans");
+  return { ok: `${formatDh(total)} encaissés pour ${formatMonth(month)}.` };
+}
+
 export async function voidPayment(formData: FormData) {
   const { supabase } = await requireRoles(["admin"]);
   const { error } = await supabase.rpc("void_payment", {
