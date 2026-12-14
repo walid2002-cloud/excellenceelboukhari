@@ -177,6 +177,24 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     });
     if (assigned.error) return { error: dbMessage(assigned.error), id: studentId };
   }
+  // « Seulement ce mois » : on retire les mois suivants créés automatiquement (du plus récent au plus ancien).
+  const onlyMonth = String(formData.get("only_month") ?? "");
+  if (/^\d{4}-\d{2}-01$/.test(onlyMonth)) {
+    const { data: later } = await supabase
+      .from("installments")
+      .select("period_month")
+      .eq("student_id", studentId)
+      .gt("period_month", onlyMonth);
+    const months = [...new Set((later ?? []).map((row) => row.period_month as string))].sort().reverse();
+    for (const month of months) {
+      const removed = await supabase.rpc("remove_student_month", {
+        p_student_id: studentId,
+        p_month: month,
+        p_with_payments: false,
+      });
+      if (removed.error) return { error: dbMessage(removed.error), id: studentId };
+    }
+  }
   const photoError = await savePhoto(studentId, formData, null);
   revalidatePath("/eleves");
   revalidatePath("/");
