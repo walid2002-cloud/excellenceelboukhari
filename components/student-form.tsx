@@ -36,14 +36,31 @@ export function StudentForm({
   const [levelId, setLevelId] = useState(initialLevel);
   const [mode, setMode] = useState<"subjects" | "pack">("subjects");
   const [selected, setSelected] = useState<string[]>([]);
+  const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
   const chosen = levelPlans.filter((plan) => selected.includes(plan.id));
   const subjectIds = new Set(chosen.flatMap((plan) => plan.subjects.map((subject) => subject.id)));
-  const matchingGroups = groups.filter(
-    (group) => group.active && group.level.id === levelId && subjectIds.has(group.subject.id),
-  );
+  const levelGroups = groups.filter((group) => group.active && group.level.id === levelId);
+  const groupsBySubject = new Map<string, GroupItem[]>();
+  levelGroups.forEach((group) => {
+    groupsBySubject.set(group.subject.id, [...(groupsBySubject.get(group.subject.id) ?? []), group]);
+  });
+  // Un groupe par matière choisie, automatiquement (le seul groupe de la matière, ou celui choisi dans la liste).
+  const assignedGroupIds = [...subjectIds]
+    .map((subjectId) => {
+      const options = groupsBySubject.get(subjectId) ?? [];
+      if (options.length === 0) return null;
+      const picked = groupChoice[subjectId];
+      return options.some((group) => group.id === picked) ? picked : options[0].id;
+    })
+    .filter((id): id is string => Boolean(id));
+  const teachersFor = (plan: Plan) =>
+    plan.subjects
+      .map((subject) => groupsBySubject.get(subject.id)?.[0]?.teacher?.full_name)
+      .filter(Boolean)
+      .join(", ");
   const action = useMemo(
     () => (student ? updateStudent.bind(null, student.id) : createStudent) as (
       state: ActionState,
@@ -124,22 +141,33 @@ export function StudentForm({
                 />
                 <span>
                   <strong>{plan.name}</strong>
-                  <span className="muted">{plan.subjects.map((subject) => subject.name).join(", ")} · {formatDh(plan.price_dh)} / mois</span>
+                  <span className="muted">
+                    {plan.subjects.map((subject) => subject.name).join(", ")} · {formatDh(plan.price_dh)} / mois
+                    {teachersFor(plan) ? ` · Prof : ${teachersFor(plan)}` : ""}
+                  </span>
                 </span>
               </label>
             ))}
           </div>
-          {matchingGroups.length > 0 ? (
-            <div className="list">
-              <p className="muted">Groupes correspondants, facultatifs</p>
-              {matchingGroups.map((group) => (
-                <label key={group.id} className="choice">
-                  <input type="checkbox" name="group_id" value={group.id} />
-                  <span><strong>{group.name}</strong><span className="muted">{group.subject.name} · {group.teacher?.full_name ?? "Sans professeur"}</span></span>
+          {assignedGroupIds.map((id) => <input key={id} type="hidden" name="group_id" value={id} />)}
+          {[...subjectIds]
+            .filter((subjectId) => (groupsBySubject.get(subjectId)?.length ?? 0) > 1)
+            .map((subjectId) => {
+              const options = groupsBySubject.get(subjectId) ?? [];
+              return (
+                <label key={subjectId} className="field">
+                  Groupe de {options[0].subject.name}
+                  <select
+                    value={groupChoice[subjectId] ?? options[0].id}
+                    onChange={(event) => setGroupChoice((current) => ({ ...current, [subjectId]: event.target.value }))}
+                  >
+                    {options.map((group) => (
+                      <option key={group.id} value={group.id}>{group.name} · {group.teacher?.full_name ?? "Sans professeur"}</option>
+                    ))}
+                  </select>
                 </label>
-              ))}
-            </div>
-          ) : null}
+              );
+            })}
         </>
       )}
       <Submit variant="btn-rose">{student ? "Enregistrer la fiche" : "Inscrire l'élève"}</Submit>
