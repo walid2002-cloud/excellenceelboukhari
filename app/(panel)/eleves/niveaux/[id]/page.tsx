@@ -7,6 +7,8 @@ import { getMessages } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { StudentSearchList } from "@/components/student-search-list";
 import { LevelStatsBanner } from "@/components/level-stats-banner";
+import { LevelMonthStepper } from "@/components/level-month-stepper";
+import { currentMonth } from "@/lib/dates";
 
 const GROUP_LABEL: Record<string, string> = {
   "3AC": "3ème collège",
@@ -27,10 +29,15 @@ export default async function LevelGroupPage({
   const month = parseMonth(query.mois);
   const mois = monthInputValue(month);
 
-  const [levels, students] = await Promise.all([
+  const [levels, allStudents] = await Promise.all([
     getLevels(supabase),
     listStudents(supabase, { level: id, month }),
   ]);
+  // Mois passé ou futur : seulement les élèves facturés ce mois-là.
+  const isCurrentMonth = month === currentMonth();
+  const students = isCurrentMonth
+    ? allStudents
+    : allStudents.filter((student) => student.paymentStatus !== "none");
   const level = levels.find((item) => item.id === id);
   if (!level) notFound();
 
@@ -53,6 +60,7 @@ export default async function LevelGroupPage({
           <Link className="back-link" href="/eleves">← Tous les groupes</Link>
           <h1>{GROUP_LABEL[level.code] ?? level.name}</h1>
         </div>
+        <LevelMonthStepper levelId={level.id} value={mois} />
         <div className="page-actions">
           <span className="level-tag" style={{ background: level.color }}>{level.code}</span>
           {canEdit ? (
