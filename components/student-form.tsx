@@ -16,6 +16,8 @@ export function StudentForm({
   student,
   defaultLevelId,
   defaultEnrolledOn,
+  onlyMonth,
+  onlyMonthLabel,
 }: {
   levels: Level[];
   plans: Plan[];
@@ -23,6 +25,9 @@ export function StudentForm({
   student?: StudentFile;
   defaultLevelId?: string;
   defaultEnrolledOn?: string;
+  /** Inscription pour un seul mois passé (ex. venu en novembre puis parti). */
+  onlyMonth?: string;
+  onlyMonthLabel?: string;
 }) {
   const initialLevel =
     student?.level.id
@@ -80,6 +85,12 @@ export function StudentForm({
             <input type="date" name="enrolled_on" defaultValue={defaultEnrolledOn ?? todayInCasablanca()} required />
           </label>
         )}
+        {onlyMonth ? (
+          <label className="only-month-check">
+            <input type="checkbox" name="only_month" value={onlyMonth} defaultChecked />
+            <span>Seulement {onlyMonthLabel} : ne pas facturer les mois suivants</span>
+          </label>
+        ) : null}
         <label className="field">Niveau
           <select name="level_id" value={levelId} disabled={Boolean(student)} onChange={(event) => { setLevelId(event.target.value); setSelected([]); }}>
             {levels.map((level) => <option key={level.id} value={level.id}>{level.code} — {level.name}</option>)}

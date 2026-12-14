@@ -115,10 +115,10 @@ export function MonthReview({
             <div>
               <strong>Élève venu en {monthLabel} mais pas dans l&apos;appli ?</strong>
               <span className="muted">
-                Inscrivez-le avec une date d&apos;inscription en {monthLabel}. Ensuite passez au mois suivant (›) et cliquez « Supprimer » s&apos;il est parti.
+                Inscrivez-le : il sera facturé seulement pour {monthLabel} (case cochée dans le formulaire).
               </span>
             </div>
-            <Link className="btn-blue" href={`/eleves/nouveau?date=${month}`}>
+            <Link className="btn-blue" href={`/eleves/nouveau?date=${month}&seul=1`}>
               <UserPlus size={16} aria-hidden="true" /> Inscrire en {monthLabel}
             </Link>
           </div>
