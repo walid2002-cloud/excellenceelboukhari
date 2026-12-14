@@ -192,7 +192,8 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
         p_month: month,
         p_with_payments: false,
       });
-      if (removed.error) return { error: dbMessage(removed.error), id: studentId };
+      // L'élève est déjà créé : on ne bloque pas le formulaire (sinon il serait inscrit deux fois).
+      if (removed.error) redirect(`/eleves/${studentId}?mois=erreur`);
     }
   }
   const photoError = await savePhoto(studentId, formData, null);
