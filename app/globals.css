@@ -4553,3 +4553,31 @@ body::before { animation: none !important; }
 .tl-stats > div { backdrop-filter: none !important; }
 .card:hover, .class-row:hover, .level-card:hover, .today-card:hover, .tariff-card:hover, .teacher-row-card:hover,
 .board-card:hover, .sal-card:hover, .month-choice-card:hover, .month-review-row:hover { animation-duration: 5s; }
+
+/* Encaissement rapide (fiche élève) */
+.qp-box { display: grid; gap: 8px; margin: 14px 0 4px; }
+.qp-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.qp-row { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.qp-row.is-open { border-color: #c9c5ff; box-shadow: 0 0 0 3px #efeeff; }
+.qp-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.qp-info { display: grid; gap: 1px; }
+.qp-month { font-weight: 700; color: var(--ink); text-transform: capitalize; }
+.qp-left { font-size: 12.5px; color: var(--muted); }
+.qp-left.is-late { color: #c0264f; font-weight: 600; }
+.qp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; white-space: nowrap; }
+.qp-form { display: grid; gap: 8px; animation: ee-rise .25s ease backwards; }
+.qp-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.qp-chip { position: relative; cursor: pointer; }
+.qp-chip input { position: absolute; opacity: 0; }
+.qp-chip span { display: inline-block; padding: 6px 11px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.qp-chip input:checked + span { border-color: #524efd; background: #efeeff; color: #524efd; }
+.qp-chip input:focus-visible + span { outline: 2px solid #524efd; outline-offset: 2px; }
+.qp-actions { display: flex; gap: 8px; }
+.qp-actions .btn-blue { flex: 1; min-height: 42px; }
+.qp-row.is-done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #eefaf5; border-color: #bfe9dd; }
+.qp-done { display: inline-flex; align-items: center; gap: 5px; color: #0f8a6c; font-weight: 700; font-size: 13px; flex: 1; }
+.qp-receipts, .qp-detail { color: var(--brand); font-size: 12.5px; font-weight: 700; text-decoration: none; }
+.qp-detail { justify-self: start; margin-top: 2px; }
+
+.only-month-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff7e6; color: #8a5b00; font-size: 13px; font-weight: 600; cursor: pointer; }
+.only-month-check input { width: 16px; height: 16px; accent-color: #524efd; }
