@@ -1,6 +1,7 @@
 "use server";
 
 import { timingSafeEqual } from "node:crypto";
+import { prorationFor } from "@/lib/domain/proration";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -178,7 +179,11 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     if (assigned.error) return { error: dbMessage(assigned.error), id: studentId };
   }
   // « Seulement ce mois » : on retire les mois suivants créés automatiquement (du plus récent au plus ancien).
-  const onlyMonth = String(formData.get("only_month") ?? "");
+  let onlyMonth = String(formData.get("only_month") ?? "");
+  // Inscription après le 25 : la facturation démarre le mois suivant (qui couvre aussi la fin du mois).
+  const enrolledOn = String(formData.get("enrolled_on") ?? todayInCasablanca());
+  const rule = prorationFor(enrolledOn);
+  if (onlyMonth === rule.month && rule.rule === "two_months") onlyMonth = rule.billedMonth;
   if (/^\d{4}-\d{2}-01$/.test(onlyMonth)) {
     const { data: later } = await supabase
       .from("installments")
@@ -310,6 +315,7 @@ export async function applyStudentSubjectChange(
   const groupId = String(formData.get("group_id") ?? "").trim() || null;
   const rawMonth = String(formData.get("effective_month") ?? "").trim();
   const collectPayment = formData.get("collect_payment") === "1";
+  const rawEffectiveOn = String(formData.get("effective_on") ?? "").trim();
   const rawMethod = String(formData.get("payment_method") ?? "cash").trim();
   const paymentMethod: "cash" | "transfer" | "check" =
     rawMethod === "transfer" || rawMethod === "check" ? rawMethod : "cash";
@@ -330,6 +336,14 @@ export async function applyStudentSubjectChange(
   if (effectiveMonth < currMonth) {
     return { error: "Le mois d'application ne peut pas être antérieur au mois en cours." };
   }
+
+  // Date d'ajout (dans le mois en cours) : décide de la règle 100 % / 50 % / deux mois.
+  const today = todayInCasablanca();
+  const effectiveOn =
+    /^\d{4}-\d{2}-\d{2}$/.test(rawEffectiveOn) && `${rawEffectiveOn.slice(0, 7)}-01` === currMonth
+      ? rawEffectiveOn
+      : today;
+  const usesDateRule = kind === "add" && effectiveMonth === currMonth;
 
   const admin = createAdminClient();
 
@@ -457,7 +471,15 @@ export async function applyStudentSubjectChange(
     p_remove_subject_id: kind === "remove" ? subjectId : null,
     p_change_kind: kind,
     p_subject_name: targetSubjectName,
+    p_effective_on: usesDateRule ? effectiveOn : null,
   });
+  const rpcInfo = (rpcResult.error ? null : one(rpcResult.data) ?? rpcResult.data) as {
+    effective_month?: string;
+    billing_rule?: "full" | "half" | "two_months";
+    charged_now_dh?: number;
+  } | null;
+  // Après le 25, la nouvelle matière est facturée sur le mois suivant (qui couvre aussi la fin du mois).
+  const collectMonth = rpcInfo?.effective_month ?? effectiveMonth;
 
   if (rpcResult.error && !isMissingRpc(rpcResult.error)) {
     return { error: dbMessage(rpcResult.error) };
@@ -749,22 +771,22 @@ export async function applyStudentSubjectChange(
 
   if (collectPayment) {
     const dueDay = Number(settings?.due_day ?? 5);
-    const [yy, mm] = effectiveMonth.split("-").map(Number);
+    const [yy, mm] = collectMonth.split("-").map(Number);
     const dueDate = `${yy}-${String(mm).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
 
-    // For a future month, ensure installments exist for the newly created enrollments at effectiveMonth
-    if (effectiveMonth > currMonth) {
+    // For a future month, ensure installments exist for the newly created enrollments at collectMonth
+    if (collectMonth > currMonth) {
       const { data: effEnrs } = await admin
         .from("enrollments")
         .select("id, monthly_amount_dh")
         .eq("student_id", studentId)
-        .eq("start_month", effectiveMonth);
+        .eq("start_month", collectMonth);
 
       const { data: existingEffInsts } = await admin
         .from("installments")
         .select("id, enrollment_id")
         .eq("student_id", studentId)
-        .eq("period_month", effectiveMonth);
+        .eq("period_month", collectMonth);
 
       const coveredEnrIds = new Set(
         (existingEffInsts ?? []).map((i: { enrollment_id: string }) => i.enrollment_id),
@@ -778,7 +800,7 @@ export async function applyStudentSubjectChange(
           missingEnrs.map((e: { id: string; monthly_amount_dh: number }) => ({
             enrollment_id: e.id,
             student_id: studentId,
-            period_month: effectiveMonth,
+            period_month: collectMonth,
             due_date: dueDate,
             amount_due_dh: Number(e.monthly_amount_dh || 0),
           })),
@@ -787,7 +809,7 @@ export async function applyStudentSubjectChange(
       }
     }
 
-    // Load ONLY installments belonging to active (non-closed) enrollments for effectiveMonth,
+    // Load ONLY installments belonging to active (non-closed) enrollments for collectMonth,
     // and cap total collected amount to the exact remaining delta (newDue - totalAlreadyPaid)
     // so old closed/voided installments are NEVER re-collected.
     const [activeEnrsRes, allMonthInstsRes] = await Promise.all([
@@ -795,13 +817,13 @@ export async function applyStudentSubjectChange(
         .from("enrollments")
         .select("id, monthly_amount_dh, start_month, end_month")
         .eq("student_id", studentId)
-        .lte("start_month", effectiveMonth)
-        .or(`end_month.is.null,end_month.gt.${effectiveMonth}`),
+        .lte("start_month", collectMonth)
+        .or(`end_month.is.null,end_month.gt.${collectMonth}`),
       admin
         .from("installments")
         .select("id, enrollment_id, amount_due_dh, payments(amount_dh, voided_at)")
         .eq("student_id", studentId)
-        .eq("period_month", effectiveMonth)
+        .eq("period_month", collectMonth)
         .order("created_at", { ascending: true }),
     ]);
 
@@ -827,8 +849,19 @@ export async function applyStudentSubjectChange(
       0,
     );
 
-    let remainingToCollect = Math.max(0, activeMonthlyDue - alreadyPaidForMonth);
-    const targetInsts = allMonthInsts.filter((inst) => activeEnrIds.has(inst.enrollment_id));
+    // Montant réellement facturé pour le mois (règle 100 % / 50 % déjà appliquée en base),
+    // moins ce qui est déjà payé : on n'encaisse jamais deux fois.
+    const billedForMonth = allMonthInsts.reduce((sum, inst) => sum + Number(inst.amount_due_dh || 0), 0);
+    let remainingToCollect = Math.max(0, Math.min(activeMonthlyDue, billedForMonth) - alreadyPaidForMonth);
+    if (kind === "add" && rpcInfo?.billing_rule === "two_months") {
+      // Après le 25 : on encaisse seulement le tarif de la matière ajoutée (les autres matières
+      // du mois suivant restent dues à leur échéance normale).
+      remainingToCollect = Math.min(remainingToCollect, Math.max(0, Number(rpcInfo.charged_now_dh ?? 0)));
+    }
+    const targetInsts = [
+      ...allMonthInsts.filter((inst) => activeEnrIds.has(inst.enrollment_id)),
+      ...allMonthInsts.filter((inst) => !activeEnrIds.has(inst.enrollment_id)),
+    ];
 
     const paidOn = todayInCasablanca();
     let payIdx = 0;
@@ -1015,8 +1048,14 @@ export async function applyStudentSubjectChange(
   if (collectPayment && collectedNow > 0) {
     const receiptSuffix =
       recordedReceipts.length > 0 ? ` · Reçu ${recordedReceipts[recordedReceipts.length - 1]}` : "";
+    const covered =
+      rpcInfo?.billing_rule === "two_months"
+        ? ` · couvre ${formatMonth(effectiveMonth)} et ${formatMonth(collectMonth)}`
+        : rpcInfo?.billing_rule === "half"
+          ? " · 50 % ce mois-ci"
+          : "";
     return {
-      ok: `${capitalizedMonth} · ${formatDh(pricing.monthlyTotal)} encaissés · Payé${receiptSuffix}`,
+      ok: `${actionLabel} · ${formatDh(collectedNow)} encaissés${covered}${receiptSuffix}`,
     };
   }
 
@@ -1028,7 +1067,9 @@ export async function applyStudentSubjectChange(
 
   return {
     ok:
-      effectiveMonth === currMonth
+      rpcInfo?.billing_rule === "two_months"
+        ? `${actionLabel} · facturée à partir de ${formatMonth(collectMonth)} (couvre aussi la fin de ${monthLabel}) · ${formatDh(pricing.monthlyTotal)} / mois.`
+        : effectiveMonth === currMonth
         ? `${actionLabel} dès ce mois · nouveau total ${formatDh(pricing.monthlyTotal)} / mois.`
         : `${actionLabel} programmé à partir de ${monthLabel} · ${formatDh(pricing.monthlyTotal)} / mois.`,
   };
