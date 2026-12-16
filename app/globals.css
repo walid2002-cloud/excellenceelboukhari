@@ -4727,3 +4727,20 @@ body::before { animation: none !important; }
 .ks-admin-text s { color: #9b98bd; }
 .ks-admin-time { color: #6b6894; font-size: 12.5px; white-space: nowrap; }
 .ks-card h3 { font-size: 18px; font-weight: 800; }
+/* Espace élèves : titre lisible + choix du groupe */
+.ks-page .ks-top h1 { color: #fff; }
+.ks-levels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.ks-level {
+  --lc: #524efd;
+  display: grid; gap: 6px; justify-items: start; text-align: left; cursor: pointer;
+  padding: 18px; border-radius: 18px; border: 2px solid color-mix(in srgb, var(--lc) 35%, #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lc) 16%, #fff), #fff);
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.ks-level:hover, .ks-level:focus-visible { transform: translateY(-2px); border-color: var(--lc); box-shadow: 0 14px 28px -18px var(--lc); }
+.ks-level-code { font-size: 12px; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px; color: #fff; background: var(--lc); }
+.ks-level strong { font-size: 19px; color: #1b1764; }
+.ks-level-count { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #5c588a; }
+.ks-level-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ks-level-title { --lc: #524efd; margin: 0; padding-left: 12px; border-left: 5px solid var(--lc); }
+@media (max-width: 420px) { .ks-levels { grid-template-columns: 1fr; } }
