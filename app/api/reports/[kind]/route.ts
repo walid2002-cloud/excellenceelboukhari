@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import {
   getGroupRoster,
@@ -20,6 +21,8 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   try {
     return await renderReport(request, context);
   } catch (error) {
+    // Non connecté ou rôle refusé : on laisse passer la redirection vers la connexion.
+    unstable_rethrow(error);
     const message = error instanceof Error ? error.message : "Le document n'a pas pu être généré.";
     return new Response(message, { status: 500 });
   }
