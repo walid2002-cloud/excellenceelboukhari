@@ -16,6 +16,38 @@ export type KioskStudent = {
 
 export type KioskResult = { ok?: string; error?: string };
 
+export type KioskLevel = { id: string; code: string; name: string; color: string; students: number };
+
+/** Les groupes (niveaux) affichés à l'accueil de l'espace élèves. */
+export async function kioskLevels(): Promise<KioskLevel[]> {
+  const { supabase } = await requireKiosk();
+  const { data, error } = await supabase.rpc("kiosk_levels");
+  if (error || !Array.isArray(data)) return [];
+  return data.map((row: { id: string; code: string; name: string; color: string; students: number }) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    color: row.color,
+    students: Number(row.students ?? 0),
+  }));
+}
+
+/** Les élèves d'un groupe (noms et identifiant seulement). */
+export async function kioskLevelStudents(levelId: string): Promise<KioskStudent[]> {
+  const { supabase } = await requireKiosk();
+  if (!UUID.test(levelId)) return [];
+  const { data, error } = await supabase.rpc("kiosk_level_students", { p_level_id: levelId });
+  if (error || !Array.isArray(data)) return [];
+  return data.map((row: { id: string; first_name: string; last_name: string; level_code: string; level_name: string; has_photo: boolean }) => ({
+    id: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    code: studentCode(row.id, row.level_code),
+    levelName: row.level_name,
+    hasPhoto: Boolean(row.has_photo),
+  }));
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function friendly(message: string | undefined): string {
