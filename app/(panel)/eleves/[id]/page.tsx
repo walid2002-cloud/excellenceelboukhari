@@ -159,6 +159,7 @@ export default async function StudentFilePage({
               hasPhoto={student.hasPhoto}
               photoPath={student.photoPath}
               canEdit={canEdit}
+              canDeletePhoto={profile.role === "admin"}
             />
           </div>
 
