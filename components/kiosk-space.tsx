@@ -1,8 +1,9 @@
 "use client";
 
+import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Camera, Check, ImageUp, LogOut, RotateCcw, Search, UserRound, X } from "lucide-react";
-import { kioskSaveName, kioskSavePhoto, kioskSearch, type KioskStudent } from "@/lib/kiosk-actions";
+import { ArrowLeft, Camera, Check, ImageUp, LogOut, RotateCcw, Search, UserRound, Users, X } from "lucide-react";
+import { kioskLevelStudents, kioskSaveName, kioskSavePhoto, kioskSearch, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
 
 const IDLE_RESET_MS = 120_000;
 const MAX_SIDE = 900;
@@ -91,7 +92,22 @@ function CameraCapture({ onCapture, onClose }: { onCapture: (blob: Blob) => void
   );
 }
 
-export function KioskSpace({ logoutAction }: { logoutAction: () => Promise<void> }) {
+const LEVEL_LABEL: Record<string, string> = {
+  "3AC": "3ème collège",
+  TCS: "Tronc commun",
+  "1BAC": "1er bac",
+  "2BAC": "2ème bac",
+};
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promise<void>; levels: KioskLevel[] }) {
+  const [level, setLevel] = useState<KioskLevel | null>(null);
+  const [roster, setRoster] = useState<KioskStudent[]>([]);
+  const [loadingRoster, startRoster] = useTransition();
+  const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KioskStudent[]>([]);
   const [searching, startSearch] = useTransition();
@@ -109,6 +125,9 @@ export function KioskSpace({ logoutAction }: { logoutAction: () => Promise<void>
   const lastActivity = useRef(Date.now());
 
   const reset = useCallback(() => {
+    setLevel(null);
+    setRoster([]);
+    setFilter("");
     setQuery("");
     setResults([]);
     setStudent(null);
@@ -151,6 +170,30 @@ export function KioskSpace({ logoutAction }: { logoutAction: () => Promise<void>
     }, 280);
     return () => window.clearTimeout(t);
   }, [query, student]);
+
+  const openLevel = (l: KioskLevel) => {
+    setLevel(l);
+    setFilter("");
+    setRoster([]);
+    startRoster(async () => setRoster(await kioskLevelStudents(l.id)));
+  };
+
+  const shownRoster = filter.trim()
+    ? roster.filter((s) => normalize(`${s.lastName} ${s.firstName} ${s.firstName} ${s.lastName} ${s.code}`).includes(normalize(filter.trim())))
+    : roster;
+
+  const studentButton = (s: KioskStudent) => (
+    <li key={s.id}>
+      <button type="button" className="ks-result" onClick={() => choose(s)}>
+        <span className="ks-avatar"><UserRound size={20} /></span>
+        <span className="ks-result-text">
+          <strong>{s.lastName} {s.firstName}</strong>
+          <span>{s.code} · {s.levelName}</span>
+        </span>
+        {s.hasPhoto ? <span className="ks-badge"><Check size={14} /> Photo</span> : <span className="ks-badge is-missing">Sans photo</span>}
+      </button>
+    </li>
+  );
 
   const choose = (s: KioskStudent) => {
     setStudent(s);
@@ -213,48 +256,66 @@ export function KioskSpace({ logoutAction }: { logoutAction: () => Promise<void>
         </form>
       </header>
 
-      {!student ? (
-        <section className="ks-card ks-search">
-          <h2>Trouve ta fiche</h2>
-          <p className="ks-lead">Tape ton nom, ton prénom ou ton identifiant (ex. 1BAC-0014).</p>
+      {!student && !level ? (
+        <>
+          <section className="ks-card">
+            <h2>1. Choisis ton groupe</h2>
+            <div className="ks-levels">
+              {levels.map((l) => (
+                <button key={l.id} type="button" className="ks-level" style={{ "--lc": l.color } as React.CSSProperties} onClick={() => openLevel(l)}>
+                  <span className="ks-level-code">{l.code}</span>
+                  <strong>{LEVEL_LABEL[l.code] ?? l.name}</strong>
+                  <span className="ks-level-count"><Users size={14} /> {l.students} élève{l.students > 1 ? "s" : ""}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="ks-card ks-search">
+            <h3>Ou cherche directement ton nom</h3>
+            <label className="ks-search-box">
+              <Search size={20} aria-hidden="true" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Nom, prénom ou identifiant (ex. 1BAC-0014)"
+                autoComplete="off"
+                aria-label="Rechercher ma fiche"
+              />
+            </label>
+            {searching ? <p className="ks-hint">Recherche…</p> : null}
+            {!searching && query.trim().length >= 2 && results.length === 0 ? (
+              <p className="ks-hint">Aucun élève trouvé. Vérifie l&apos;orthographe ou demande à l&apos;accueil.</p>
+            ) : null}
+            <ul className="ks-results">{results.map(studentButton)}</ul>
+          </section>
+        </>
+      ) : !student && level ? (
+        <section className="ks-card">
+          <div className="ks-level-head">
+            <button type="button" className="btn-ghost" onClick={() => { setLevel(null); setRoster([]); }}>
+              <ArrowLeft size={16} /> Groupes
+            </button>
+            <h2 style={{ "--lc": level.color } as React.CSSProperties} className="ks-level-title">
+              {LEVEL_LABEL[level.code] ?? level.name}
+            </h2>
+          </div>
+          <p className="ks-lead">2. Touche ton nom.</p>
           <label className="ks-search-box">
             <Search size={20} aria-hidden="true" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ex. Ajaba Yahya"
-              autoComplete="off"
-              aria-label="Rechercher ma fiche"
-            />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer la liste…" autoComplete="off" aria-label="Filtrer la liste" />
           </label>
-          {searching ? <p className="ks-hint">Recherche…</p> : null}
-          {!searching && query.trim().length >= 2 && results.length === 0 ? (
-            <p className="ks-hint">Aucun élève trouvé. Vérifie l&apos;orthographe ou demande à l&apos;accueil.</p>
-          ) : null}
-          <ul className="ks-results">
-            {results.map((s) => (
-              <li key={s.id}>
-                <button type="button" className="ks-result" onClick={() => choose(s)}>
-                  <span className="ks-avatar"><UserRound size={20} /></span>
-                  <span className="ks-result-text">
-                    <strong>{s.lastName} {s.firstName}</strong>
-                    <span>{s.code} · {s.levelName}</span>
-                  </span>
-                  {s.hasPhoto ? <span className="ks-badge"><Check size={14} /> Photo</span> : <span className="ks-badge is-missing">Sans photo</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {loadingRoster ? <p className="ks-hint">Chargement…</p> : null}
+          {!loadingRoster && shownRoster.length === 0 ? <p className="ks-hint">Personne dans ce groupe avec ce nom.</p> : null}
+          <ul className="ks-results">{shownRoster.map(studentButton)}</ul>
         </section>
-      ) : (
+      ) : student ? (
         <>
           <section className="ks-card ks-who">
             <div>
               <p className="ks-code">{student.code} · {student.levelName}</p>
               <h2>{student.lastName} {student.firstName}</h2>
             </div>
-            <button type="button" className="btn-ghost" onClick={reset}><X size={16} /> Ce n&apos;est pas moi</button>
+            <button type="button" className="btn-ghost" onClick={() => { setStudent(null); setNameMsg(null); setPhotoMsg(null); setPhoto(null); setPhotoUrl(null); }}><X size={16} /> Ce n&apos;est pas moi</button>
           </section>
 
           <section className="ks-card">
@@ -321,7 +382,7 @@ export function KioskSpace({ logoutAction }: { logoutAction: () => Promise<void>
             <Check size={18} /> J&apos;ai terminé
           </button>
         </>
-      )}
+      ) : null}
 
       {camera ? <CameraCapture onCapture={(blob) => void usePhoto(blob)} onClose={() => setCamera(false)} /> : null}
     </div>
