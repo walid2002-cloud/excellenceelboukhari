@@ -80,7 +80,7 @@ export default async function StudentSpaceChangesPage() {
                   )}
                 </div>
                 {profile.role === "admin" && row.action === "student_self_photo" && row.student_id && current.get(row.student_id) === d.new_path ? (
-                  <DeletePhotoButton studentId={row.student_id} compact />
+                  <DeletePhotoButton studentId={row.student_id} variant="inline" />
                 ) : null}
                 <time className="ks-admin-time" dateTime={row.created_at}>
                   {formatDay(row.created_at.slice(0, 10))} · {time(row.created_at)}
