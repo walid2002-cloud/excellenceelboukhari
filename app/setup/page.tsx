@@ -1,8 +1,28 @@
+import { notFound } from "next/navigation";
 import { setupAdmin } from "@/lib/actions";
-import { isConfigured } from "@/lib/supabase/env";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isConfigured, serviceKey } from "@/lib/supabase/env";
 import { Logo, StateForm, Submit } from "@/components/ui";
 
-export default function SetupPage() {
+export const dynamic = "force-dynamic";
+
+/** Vrai dès qu'un administrateur actif existe : la page de démarrage disparaît alors complètement. */
+async function adminExists(): Promise<boolean> {
+  if (!serviceKey()) return false;
+  try {
+    const { count } = await createAdminClient()
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin")
+      .eq("active", true);
+    return (count ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+export default async function SetupPage() {
+  if (await adminExists()) notFound();
   const ready = isConfigured();
   const enabled = process.env.ALLOW_BOOTSTRAP !== "false";
   return (
