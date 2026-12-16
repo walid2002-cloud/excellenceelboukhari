@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { applyStudentSubjectChange } from "@/lib/actions";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { formatDh } from "@/lib/format";
-import { formatMonth, shiftMonth } from "@/lib/dates";
+import { formatDay, formatMonth, monthEnd, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { firstMonthAmount, prorationFor, ruleShortLabel } from "@/lib/domain/proration";
 import type { ActionState } from "@/lib/result";
 
 export type LevelGroupOption = {
@@ -47,6 +48,21 @@ const MONTHS_FR = [
   { value: "11", label: "Novembre" },
   { value: "12", label: "Décembre" },
 ];
+
+type PreviewWithRule = {
+  newRemaining: number;
+  dateRule: {
+    rule: ReturnType<typeof prorationFor>;
+    added: number;
+    charge: number;
+    coveredMonths: string[];
+    nextMonthOthers: number;
+  };
+};
+
+function validPreviewForRule(preview: unknown): preview is PreviewWithRule {
+  return Boolean(preview && typeof preview === "object" && "dateRule" in preview && (preview as PreviewWithRule).dateRule);
+}
 
 function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   const {
@@ -95,6 +111,10 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   const [customYear, setCustomYear] = useState<string>(nextParts[0]);
   const [customMonth, setCustomMonth] = useState<string>(nextParts[1]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "transfer" | "check">("cash");
+  const todayIso = todayInCasablanca();
+  const [effectiveOn, setEffectiveOn] = useState<string>(
+    todayIso.slice(0, 7) === currentMonth.slice(0, 7) ? todayIso : currentMonth,
+  );
   const [idempotencyKey] = useState<string>(() => crypto.randomUUID());
   const submittedRef = useRef(false);
 
@@ -136,8 +156,35 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
     const monthMoney = monthTotals[effectiveMonth];
     const paid = monthMoney?.paid ?? 0;
-    const newRemaining = Math.max(0, pricing.monthlyTotal - paid);
+    let newRemaining = Math.max(0, pricing.monthlyTotal - paid);
     const newOverpayment = Math.max(0, paid - pricing.monthlyTotal);
+
+    // Ajout dans le mois en cours : règle selon la date (même calcul que la base).
+    let dateRule: {
+      rule: ReturnType<typeof prorationFor>;
+      added: number;
+      charge: number;
+      coveredMonths: string[];
+      nextMonthOthers: number;
+    } | null = null;
+    if (mode === "add" && effectiveMonth === currentMonth) {
+      const rule = prorationFor(effectiveOn);
+      const added = Math.max(0, pricing.monthlyTotal - currentMonthlyDue);
+      const charge = rule.rule === "two_months" ? added : firstMonthAmount(added, rule);
+      if (rule.rule === "two_months") {
+        newRemaining = charge;
+      } else {
+        const billed = monthMoney?.due ?? currentMonthlyDue;
+        newRemaining = Math.max(0, billed + charge - paid);
+      }
+      dateRule = {
+        rule,
+        added,
+        charge,
+        coveredMonths: rule.coveredMonths,
+        nextMonthOthers: rule.rule === "two_months" ? Math.max(0, pricing.monthlyTotal - charge) : 0,
+      };
+    }
 
     return {
       empty: false as const,
@@ -145,9 +192,10 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
       pricing,
       beforeTotal: currentMonthlyDue,
       afterTotal: pricing.monthlyTotal,
-      paid,
+      paid: dateRule?.rule.rule === "two_months" ? 0 : paid,
       newRemaining,
-      newOverpayment,
+      newOverpayment: dateRule ? 0 : newOverpayment,
+      dateRule,
     };
   }, [
     subjectId,
@@ -158,6 +206,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     monthTotals,
     effectiveMonth,
     currentMonthlyDue,
+    effectiveOn,
   ]);
 
   const [state, formAction, pending] = useActionState<ActionState, FormData>(
@@ -249,6 +298,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           <input type="hidden" name="subject_id" value={subjectId} />
           <input type="hidden" name="group_id" value={mode === "add" ? groupId : ""} />
           <input type="hidden" name="effective_month" value={effectiveMonth} />
+          <input type="hidden" name="effective_on" value={mode === "add" && effectiveMonth === currentMonth ? effectiveOn : ""} />
           <input type="hidden" name="collect_payment" value={shouldCollect ? "1" : "0"} />
           <input type="hidden" name="refund_overpayment" value={shouldRefund ? "1" : "0"} />
           <input type="hidden" name="payment_method" value={paymentMethod} />
@@ -377,6 +427,46 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
               <p className="form-err">Choisissez le mois en cours ou un mois futur.</p>
             ) : null}
           </fieldset>
+
+          {mode === "add" && monthChoice === "current" ? (
+            <label className="field">
+              Date d&apos;ajout de la matière
+              <input
+                type="date"
+                value={effectiveOn}
+                min={currentMonth}
+                max={monthEnd(currentMonth)}
+                onChange={(e) => e.target.value && setEffectiveOn(e.target.value)}
+              />
+            </label>
+          ) : null}
+
+          {canSeeMoney && validPreviewForRule(preview) ? (
+            <div className="prorata-box" aria-live="polite">
+              <div className="prorata-head">
+                <span className={`prorata-chip is-${preview.dateRule.rule.rule}`}>
+                  {ruleShortLabel(preview.dateRule.rule.rule)}
+                </span>
+                <span>{preview.dateRule.rule.label}</span>
+              </div>
+              <dl className="prorata-grid">
+                <div><dt>Date effective</dt><dd>{formatDay(effectiveOn)}</dd></div>
+                <div><dt>Tarif mensuel normal</dt><dd>{formatDh(preview.dateRule.added)}</dd></div>
+                <div><dt>Facturé pour cette matière</dt><dd>{formatDh(preview.dateRule.charge)}</dd></div>
+                <div><dt>Mois couverts</dt><dd>{preview.dateRule.coveredMonths.map((m) => formatMonth(m)).join(" + ")}</dd></div>
+                <div className="is-strong"><dt>À encaisser maintenant</dt><dd>{formatDh(preview.newRemaining)}</dd></div>
+                <div><dt>Reste à payer ensuite</dt><dd>{formatDh(0)}</dd></div>
+              </dl>
+              {preview.dateRule.rule.rule === "two_months" ? (
+                <p className="prorata-note">
+                  Rien n&apos;est facturé pour la fin de {formatMonth(currentMonth)}. En {formatMonth(preview.dateRule.rule.billedMonth)}, cette matière est déjà payée ;
+                  les autres matières ({formatDh(preview.dateRule.nextMonthOthers)}) restent dues à leur échéance normale.
+                </p>
+              ) : preview.dateRule.rule.rule === "half" ? (
+                <p className="prorata-note">À partir de {formatMonth(shiftMonth(currentMonth, 1))}, le tarif normal de {formatDh(preview.dateRule.added)} s&apos;applique.</p>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Live confirmation preview */}
           {preview && "empty" in preview && preview.empty ? (

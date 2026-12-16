@@ -312,7 +312,7 @@ function OpsMenu({ staff, m }: { staff: boolean; m: Messages }) {
   return (
     <div className="ops-menu" ref={ref}>
       <button type="button" className="btn-blue ops-trigger" onClick={() => setOpen((value) => !value)}>
-        <Plus size={16} /> {m.ops.new}
+        <Plus size={16} /> <span className="ops-label">{m.ops.new}</span>
       </button>
       {open ? (
         <div className="ops-panel">

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { createStudent, updateStudent } from "@/lib/actions";
-import { todayInCasablanca } from "@/lib/dates";
+import { formatDay, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { firstMonthAmount, prorationFor, ruleShortLabel } from "@/lib/domain/proration";
 import { formatDh } from "@/lib/format";
 import type { ActionState } from "@/lib/result";
 import type { GroupItem, Level, Plan, StudentFile } from "@/lib/data";
@@ -37,6 +38,7 @@ export function StudentForm({
   const [mode, setMode] = useState<"subjects" | "pack">("subjects");
   const [selected, setSelected] = useState<string[]>([]);
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
+  const [enrolledOn, setEnrolledOn] = useState(defaultEnrolledOn ?? todayInCasablanca());
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
@@ -56,6 +58,10 @@ export function StudentForm({
       return options.some((group) => group.id === picked) ? picked : options[0].id;
     })
     .filter((id): id is string => Boolean(id));
+  // Calcul en direct selon la date d'inscription (même règle et même arrondi que la base).
+  const rule = /^\d{4}-\d{2}-\d{2}$/.test(enrolledOn) ? prorationFor(enrolledOn) : null;
+  const monthlyTotal = chosen.reduce((sum, plan) => sum + plan.price_dh, 0);
+  const firstAmount = rule ? chosen.reduce((sum, plan) => sum + firstMonthAmount(plan.price_dh, rule), 0) : 0;
   const teachersFor = (plan: Plan) =>
     plan.subjects
       .map((subject) => groupsBySubject.get(subject.id)?.[0]?.teacher?.full_name)
@@ -99,7 +105,7 @@ export function StudentForm({
           </label>
         ) : (
           <label className="field">Date d'inscription
-            <input type="date" name="enrolled_on" defaultValue={defaultEnrolledOn ?? todayInCasablanca()} required />
+            <input type="date" name="enrolled_on" value={enrolledOn} onChange={(event) => setEnrolledOn(event.target.value)} required />
           </label>
         )}
         {onlyMonth ? (
@@ -149,6 +155,27 @@ export function StudentForm({
               </label>
             ))}
           </div>
+          {rule && chosen.length > 0 ? (
+            <div className="prorata-box" aria-live="polite">
+              <div className="prorata-head">
+                <span className={`prorata-chip is-${rule.rule}`}>{ruleShortLabel(rule.rule)}</span>
+                <span>{rule.label}</span>
+              </div>
+              <dl className="prorata-grid">
+                <div><dt>Date effective</dt><dd>{formatDay(enrolledOn)}</dd></div>
+                <div><dt>Tarif mensuel normal</dt><dd>{formatDh(monthlyTotal)}</dd></div>
+                <div><dt>Règle appliquée</dt><dd>{rule.rule === "two_months" ? "1 tarif pour 2 mois" : `${rule.pct} %`}</dd></div>
+                <div><dt>Mois couverts</dt><dd>{rule.coveredMonths.map((m) => formatMonth(m)).join(" + ")}</dd></div>
+                <div className="is-strong"><dt>Montant à encaisser</dt><dd>{formatDh(firstAmount)}</dd></div>
+                <div><dt>Reste à payer</dt><dd>{formatDh(firstAmount)} <small>(à encaisser depuis la fiche)</small></dd></div>
+              </dl>
+              <p className="prorata-note">
+                {rule.rule === "two_months"
+                  ? `Rien n'est facturé pour la fin de ${formatMonth(rule.month)}. Ensuite ${formatDh(monthlyTotal)} par mois à partir de ${formatMonth(shiftMonth(rule.billedMonth, 1))}.`
+                  : `Ensuite ${formatDh(monthlyTotal)} par mois à partir de ${formatMonth(shiftMonth(rule.month, 1))}.`}
+              </p>
+            </div>
+          ) : null}
           {assignedGroupIds.map((id) => <input key={id} type="hidden" name="group_id" value={id} />)}
           {[...subjectIds]
             .filter((subjectId) => (groupsBySubject.get(subjectId)?.length ?? 0) > 1)
