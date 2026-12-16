@@ -105,12 +105,7 @@ export async function kioskSavePhoto(formData: FormData): Promise<KioskResult> {
   if (!ext) return { error: "Utilisez une photo JPEG, PNG ou WebP." };
   const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
 
-  // L'élève doit exister et être actif (vérifié par la base avec le rôle du compte).
-  const found = await supabase.rpc("kiosk_search_students", { p_query: studentCode(studentId, null).slice(-4) });
-  if (found.error || !(found.data ?? []).some((row: { id: string }) => row.id === studentId)) {
-    return { error: "Élève introuvable." };
-  }
-
+  // L'existence de l'élève (actif) est vérifiée par la base dans kiosk_set_student_photo.
   const path = `${studentId}/${crypto.randomUUID()}.${ext}`;
   const admin = createAdminClient();
   const upload = await admin.storage.from("student-photos").upload(path, bytes, { contentType, upsert: false });
