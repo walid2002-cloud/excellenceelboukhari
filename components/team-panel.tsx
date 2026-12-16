@@ -19,6 +19,7 @@ const ROLES = [
   { value: "secretary", label: "Secrétaire", hint: "Inscriptions, encaissements, retards" },
   { value: "associate", label: "Associé", hint: "Voit les chiffres et les bilans" },
   { value: "absences", label: "Absences", hint: "Saisit seulement les présences" },
+  { value: "kiosk", label: "Espace élèves", hint: "Compte partagé : l'élève corrige son nom et met sa photo" },
   { value: "admin", label: "Administrateur", hint: "Accès complet, gère l'équipe" },
 ];
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Camera,
   AlertCircle,
   ArrowLeft,
   BarChart3,
@@ -107,6 +108,7 @@ function buildSections(m: Messages, role: Role): NavSection[] {
         { id: "tariffs", href: "/tarifs", label: m.nav.tariffs, icon: Tags, roles: ["admin"] },
         { id: "settings", href: "/parametres", label: m.nav.settings, icon: Settings, roles: ["admin"] },
         { id: "team", href: "/equipe", label: m.nav.team, icon: UsersRound, roles: ["admin"] },
+        { id: "student-space", href: "/eleves/espace", label: m.roles.kiosk, icon: Camera, roles: ["admin", "secretary"] },
       ],
     },
   ];
