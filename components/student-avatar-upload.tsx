@@ -110,7 +110,7 @@ export function StudentAvatarUpload({
       />
       {error ? <p className="sf-avatar-err">{error}</p> : null}
       {canDeletePhoto && displaySrc && !isPending ? (
-        <DeletePhotoButton studentId={studentId} compact onDone={() => setPreview(null)} />
+        <DeletePhotoButton studentId={studentId} variant="overlay" onDone={() => setPreview(null)} />
       ) : null}
     </div>
   );
