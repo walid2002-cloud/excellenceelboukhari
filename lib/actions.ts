@@ -244,6 +244,29 @@ export async function updateStudentPhoto(_state: ActionState, formData: FormData
   return { ok: "Photo enregistrée." };
 }
 
+/** Supprime la photo d'un élève (admin seulement) : fiche + fichier, avec trace dans l'historique. */
+export async function removeStudentPhoto(studentId: string): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  if (!/^[0-9a-f-]{36}$/i.test(studentId)) return { error: "Élève introuvable." };
+  const { data: row } = await supabase.from("students").select("photo_path").eq("id", studentId).maybeSingle();
+  const path = (row?.photo_path as string | null) ?? null;
+  if (!path) return { ok: "Cet élève n'a pas de photo." };
+  const { error } = await supabase.rpc("set_photo_path", { p_student_id: studentId, p_path: null });
+  if (error) return { error: dbMessage(error) };
+  await supabase.storage.from("student-photos").remove([path]);
+  await supabase.rpc("admin_event", {
+    p_action: "student_photo_removed",
+    p_entity: "students",
+    p_entity_id: studentId,
+    p_details: { path },
+  });
+  revalidatePath(`/eleves/${studentId}`);
+  revalidatePath("/eleves");
+  revalidatePath("/eleves/espace");
+  revalidatePath("/groupes");
+  return { ok: "Photo supprimée." };
+}
+
 export async function changeFormula(studentId: string, formData: FormData) {
   const { supabase, profile } = await requireUser();
   const mode = String(formData.get("mode") ?? "next_month");
