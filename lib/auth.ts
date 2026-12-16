@@ -12,14 +12,15 @@ export type Profile = {
 };
 
 const profileCache = new Map<string, { profile: Profile; expiresAt: number }>();
-const PROFILE_TTL_MS = 300_000;
+// Court : un compte désactivé perd l'accès en moins d'une minute.
+const PROFILE_TTL_MS = 45_000;
 
 export function clearProfileCache(userId?: string) {
   if (userId) profileCache.delete(userId);
   else profileCache.clear();
 }
 
-export const requireUser = cache(async () => {
+const loadUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -38,6 +39,20 @@ export const requireUser = cache(async () => {
   profileCache.set(userId, { profile: typed, expiresAt: Date.now() + PROFILE_TTL_MS });
   return { supabase, profile: typed };
 });
+
+/** Compte connecté de l'équipe. Le compte partagé « Espace élèves » n'a accès qu'à son espace. */
+export const requireUser = cache(async () => {
+  const context = await loadUser();
+  if (context.profile.role === "kiosk") redirect("/espace-eleves");
+  return context;
+});
+
+/** Compte partagé « Espace élèves » (l'admin peut aussi l'ouvrir pour vérifier). */
+export async function requireKiosk() {
+  const context = await loadUser();
+  if (context.profile.role !== "kiosk" && context.profile.role !== "admin") redirect("/");
+  return context;
+}
 
 export async function requireRoles(roles: Role[]) {
   const context = await requireUser();

@@ -1,4 +1,9 @@
-export type Role = "admin" | "secretary" | "associate" | "absences";
+export type Role = "admin" | "secretary" | "associate" | "absences" | "kiosk";
+
+/** Compte partagé « Espace élèves » : recherche, nom et photo seulement. */
+export function isKiosk(role: Role): boolean {
+  return role === "kiosk";
+}
 
 export function isStaff(role: Role): boolean {
   return role === "admin" || role === "secretary";

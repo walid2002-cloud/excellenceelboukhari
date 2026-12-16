@@ -48,14 +48,14 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
   const userId = data?.claims?.sub;
   const { data: profile } = await supabase
     .from("profiles")
-    .select("active")
+    .select("active, role")
     .eq("id", userId ?? "")
     .maybeSingle();
   if (!profile?.active) {
     await supabase.auth.signOut();
     return { error: "Ce compte n'est pas autorisé. L'administrateur invite les membres de l'équipe." };
   }
-  redirect("/");
+  redirect(profile.role === "kiosk" ? "/espace-eleves" : "/");
 }
 
 export async function logout() {
@@ -1567,7 +1567,7 @@ const inviteSchema = z.object({
   email: z.string().trim().email("Indiquez un e-mail valide."),
   password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
   full_name: z.string().trim().min(3, "Indiquez le nom."),
-  role: z.enum(["admin", "secretary", "associate", "absences"]),
+  role: z.enum(["admin", "secretary", "associate", "absences", "kiosk"]),
 });
 
 export async function inviteMember(_state: ActionState, formData: FormData): Promise<ActionState> {
