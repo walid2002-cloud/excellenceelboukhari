@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { updateStudentPhoto } from "@/lib/actions";
 import { initials } from "@/lib/format";
+import { DeletePhotoButton } from "@/components/delete-photo-button";
 
 export function StudentAvatarUpload({
   studentId,
@@ -13,6 +14,7 @@ export function StudentAvatarUpload({
   hasPhoto,
   photoPath,
   canEdit,
+  canDeletePhoto = false,
 }: {
   studentId: string;
   firstName: string;
@@ -20,6 +22,7 @@ export function StudentAvatarUpload({
   hasPhoto: boolean;
   photoPath: string | null;
   canEdit: boolean;
+  canDeletePhoto?: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -106,6 +109,9 @@ export function StudentAvatarUpload({
         onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
       />
       {error ? <p className="sf-avatar-err">{error}</p> : null}
+      {canDeletePhoto && displaySrc && !isPending ? (
+        <DeletePhotoButton studentId={studentId} compact onDone={() => setPreview(null)} />
+      ) : null}
     </div>
   );
 }
