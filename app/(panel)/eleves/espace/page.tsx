@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { formatDay } from "@/lib/dates";
+import { DeletePhotoButton } from "@/components/delete-photo-button";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,16 @@ function time(iso: string) {
 
 /** Ce que les élèves ont modifié depuis le compte partagé « Espace élèves ». */
 export default async function StudentSpaceChangesPage() {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const { data, error } = await supabase.rpc("student_self_changes", { p_limit: 200 });
   const rows = (Array.isArray(data) ? data : []) as Change[];
+  // Photo encore en place sur la fiche ? (sinon pas de bouton Supprimer)
+  const photoIds = [...new Set(rows.filter((r) => r.action === "student_self_photo" && r.student_id).map((r) => r.student_id as string))];
+  const current = new Map<string, string | null>();
+  if (photoIds.length) {
+    const { data: photos } = await supabase.from("students").select("id, photo_path").in("id", photoIds);
+    for (const p of photos ?? []) current.set(p.id as string, (p.photo_path as string | null) ?? null);
+  }
 
   return (
     <>
@@ -65,9 +73,15 @@ export default async function StudentSpaceChangesPage() {
                       Nom corrigé : <s>{d.old_last_name} {d.old_first_name}</s> → <b>{d.new_last_name} {d.new_first_name}</b>
                     </span>
                   ) : (
-                    <span>{d.old_path ? "Photo remplacée" : "Photo ajoutée"}</span>
+                    <span>
+                      {d.old_path ? "Photo remplacée" : "Photo ajoutée"}
+                      {row.student_id && current.get(row.student_id) !== d.new_path ? " · plus utilisée" : ""}
+                    </span>
                   )}
                 </div>
+                {profile.role === "admin" && row.action === "student_self_photo" && row.student_id && current.get(row.student_id) === d.new_path ? (
+                  <DeletePhotoButton studentId={row.student_id} compact />
+                ) : null}
                 <time className="ks-admin-time" dateTime={row.created_at}>
                   {formatDay(row.created_at.slice(0, 10))} · {time(row.created_at)}
                 </time>
