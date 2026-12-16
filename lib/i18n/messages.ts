@@ -66,6 +66,7 @@ export const messages = {
       secretary: "Secrétaire",
       associate: "Associé",
       absences: "Absences",
+      kiosk: "Espace élèves",
     },
     status: {
       paid: "Payé",
@@ -278,6 +279,7 @@ export const messages = {
       secretary: "كاتبة",
       associate: "شريك",
       absences: "الغيابات",
+      kiosk: "فضاء التلاميذ",
     },
     status: {
       paid: "مدفوع",
