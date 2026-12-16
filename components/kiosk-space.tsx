@@ -195,6 +195,20 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
     </li>
   );
 
+  /** Retour à la liste du groupe (ou aux groupes si l'élève venait de la recherche). */
+  const backToList = () => {
+    setStudent(null);
+    setNameMsg(null);
+    setPhotoMsg(null);
+    setPhoto(null);
+    setCamera(false);
+    setPhotoUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return null;
+    });
+    if (level) startRoster(async () => setRoster(await kioskLevelStudents(level.id)));
+  };
+
   const choose = (s: KioskStudent) => {
     setStudent(s);
     setFirstName(s.firstName);
@@ -310,12 +324,15 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         </section>
       ) : student ? (
         <>
+          <button type="button" className="btn-ghost ks-back" onClick={backToList}>
+            <ArrowLeft size={18} /> {level ? `Retour à la liste ${LEVEL_LABEL[level.code] ?? level.name}` : "Retour aux groupes"}
+          </button>
           <section className="ks-card ks-who">
             <div>
               <p className="ks-code">{student.code} · {student.levelName}</p>
               <h2>{student.lastName} {student.firstName}</h2>
             </div>
-            <button type="button" className="btn-ghost" onClick={() => { setStudent(null); setNameMsg(null); setPhotoMsg(null); setPhoto(null); setPhotoUrl(null); }}><X size={16} /> Ce n&apos;est pas moi</button>
+            <button type="button" className="btn-ghost" onClick={backToList}><X size={16} /> Ce n&apos;est pas moi</button>
           </section>
 
           <section className="ks-card">
