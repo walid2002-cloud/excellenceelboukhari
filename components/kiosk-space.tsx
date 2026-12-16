@@ -2,7 +2,7 @@
 
 import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Camera, Check, ImageUp, LogOut, RotateCcw, Search, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, ImageUp, LogOut, Search, UserRound, Users, X } from "lucide-react";
 import { kioskLevelStudents, kioskSaveName, kioskSavePhoto, kioskSearch, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
 
 const IDLE_RESET_MS = 120_000;
@@ -227,6 +227,8 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         if (old) URL.revokeObjectURL(old);
         return URL.createObjectURL(jpeg);
       });
+      // Enregistrée tout de suite : rien ne se perd si l'élève clique « J'ai terminé ».
+      savePhoto(jpeg);
     } catch {
       setPhotoMsg({ error: "Cette image ne peut pas être lue. Essayez une autre photo." });
     }
@@ -245,15 +247,50 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       if (res.ok) setStudent({ ...student, firstName: firstName.trim(), lastName: lastName.trim() });
     });
 
-  const savePhoto = () =>
+  const photoSaved = useRef(false);
+  const savePhoto = (blob?: Blob) =>
     startSavePhoto(async () => {
-      if (!student || !photo) return;
+      const file = blob ?? photo;
+      if (!student || !file) return;
+      photoSaved.current = false;
       const data = new FormData();
       data.set("student_id", student.id);
-      data.set("photo", new File([photo], "photo.jpg", { type: "image/jpeg" }));
+      data.set("photo", new File([file], "photo.jpg", { type: "image/jpeg" }));
       const res = await kioskSavePhoto(data);
       setPhotoMsg(res);
-      if (res.ok) setStudent({ ...student, hasPhoto: true });
+      if (res.ok) {
+        photoSaved.current = true;
+        setStudent((cur) => (cur ? { ...cur, hasPhoto: true } : cur));
+      }
+    });
+
+  const [finishing, startFinish] = useTransition();
+  const [finishMsg, setFinishMsg] = useState<string | null>(null);
+  /** « J'ai terminé » : enregistre ce qui ne l'est pas encore, puis revient à l'accueil. */
+  const finish = () =>
+    startFinish(async () => {
+      setFinishMsg(null);
+      if (!student) return reset();
+      if (firstName.trim() !== student.firstName || lastName.trim() !== student.lastName) {
+        const res = await kioskSaveName(student.id, firstName, lastName);
+        setNameMsg(res);
+        if (res.error) {
+          setFinishMsg("Ton nom n'a pas été enregistré : corrige-le puis réessaie.");
+          return;
+        }
+      }
+      if (photo && !photoSaved.current) {
+        const data = new FormData();
+        data.set("student_id", student.id);
+        data.set("photo", new File([photo], "photo.jpg", { type: "image/jpeg" }));
+        const res = await kioskSavePhoto(data);
+        setPhotoMsg(res);
+        if (res.error) {
+          setFinishMsg("Ta photo n'a pas été enregistrée : réessaie.");
+          return;
+        }
+      }
+      reset();
     });
 
   const nameChanged = student && (firstName.trim() !== student.firstName || lastName.trim() !== student.lastName);
@@ -381,22 +418,17 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
                 }}
               />
             </div>
-            {photo ? (
-              <div className="ks-row">
-                <button type="button" className="btn-blue" disabled={savingPhoto} onClick={savePhoto}>
-                  {savingPhoto ? "Envoi…" : "Enregistrer ma photo"}
-                </button>
-                <button type="button" className="btn-ghost" onClick={() => { setPhoto(null); setPhotoUrl(null); setPhotoMsg(null); }}>
-                  <RotateCcw size={16} /> Effacer
-                </button>
-              </div>
+            {savingPhoto ? <p className="ks-hint">Envoi de la photo…</p> : null}
+            {photoMsg?.error && photo && !savingPhoto ? (
+              <button type="button" className="btn-blue" onClick={() => savePhoto()}>Réessayer d&apos;envoyer la photo</button>
             ) : null}
             {photoMsg?.ok ? <p className="ks-ok"><Check size={16} /> {photoMsg.ok}</p> : null}
             {photoMsg?.error ? <p className="ks-error">{photoMsg.error}</p> : null}
           </section>
 
-          <button type="button" className="btn-blue ks-done" onClick={reset}>
-            <Check size={18} /> J&apos;ai terminé
+          {finishMsg ? <p className="ks-error ks-finish-msg">{finishMsg}</p> : null}
+          <button type="button" className="btn-blue ks-done" onClick={finish} disabled={finishing || savingPhoto}>
+            <Check size={18} /> {finishing || savingPhoto ? "Enregistrement…" : "J'ai terminé"}
           </button>
         </>
       ) : null}
