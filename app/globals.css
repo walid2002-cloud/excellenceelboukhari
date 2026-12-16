@@ -4604,3 +4604,60 @@ body::before { animation: none !important; }
 }
 .level-tag-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .level-tag strong { font-size: 16px; font-weight: 800; letter-spacing: .02em; }
+
+/* ---------- Correctifs mobile (menu, barre du haut, photo élève) ---------- */
+/* Le menu intérieur ne doit pas reprendre le style du tiroir (bande sombre qui dépassait). */
+.drawer > nav { color: #efeeff; overflow-y: auto; overscroll-behavior: contain; }
+.drawer nav.side-nav {
+  width: auto; height: auto; padding: 0; margin: 0;
+  background: transparent; display: grid; gap: 6px; flex: 1 1 auto; overflow: visible;
+  align-content: start;
+}
+.drawer > nav > .menu-btn { align-self: flex-start; }
+.side-user strong { color: #fff; }
+
+/* Barre du haut : la flèche retour ne passe plus sous FR / ع. */
+.topbar-left { flex: none; }
+@media (max-width: 959px) {
+  .topbar { gap: 8px; padding-inline: 12px; }
+  .topbar-meta { gap: 8px; }
+  .topbar-actions { gap: 6px; }
+}
+@media (max-width: 640px) {
+  .btn-blue.ops-trigger { width: 40px; padding: 0; justify-content: center; }
+  .ops-trigger .ops-label { display: none; }
+  .topbar .brand-lockup { width: 60px; }
+}
+
+/* Photo de l'élève : toujours un rond net (Safari étirait l'image). */
+.sf-avatar-btn, .sf-avatar-static {
+  width: 68px; height: 68px; min-width: 68px; min-height: 68px; max-height: 68px;
+  aspect-ratio: 1; -webkit-appearance: none; appearance: none;
+}
+.sf-avatar-btn img, .sf-avatar-static img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border-radius: 50%; object-fit: cover;
+}
+.sf-avatar-badge { z-index: 1; }
+
+/* ---------- Facturation selon la date (inscription / ajout de matière) ---------- */
+.prorata-box {
+  display: grid; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, #f5f4ff, #ffffff);
+  border: 1px solid #dcd9fb;
+}
+.prorata-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #3d3a6b; }
+.prorata-chip {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #fff; background: #524efd;
+}
+.prorata-chip.is-half { background: #f59e0b; }
+.prorata-chip.is-two_months { background: #0ea5a4; }
+.prorata-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.prorata-grid > div { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #ebe9fb; }
+.prorata-grid dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #6b6894; }
+.prorata-grid dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: #1b1764; }
+.prorata-grid dd small { font-size: 11px; font-weight: 500; color: #6b6894; }
+.prorata-grid > div.is-strong { background: #524efd; border-color: #524efd; }
+.prorata-grid > div.is-strong dt, .prorata-grid > div.is-strong dd { color: #fff; }
+.prorata-note { margin: 0; font-size: 12.5px; color: #5c588a; }
