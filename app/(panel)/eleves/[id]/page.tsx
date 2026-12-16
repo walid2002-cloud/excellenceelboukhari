@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
-import { currentMonth, formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
+import { currentMonth, formatDay, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { getMessages } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { StudentActionsMenu } from "@/components/student-actions-menu";
@@ -94,7 +94,8 @@ export default async function StudentFilePage({
   };
   const isMonthPaid = currentMonthSummary.remaining <= 0 && currentMonthSummary.due > 0;
   const payMonths: QuickPayMonth[] = Object.entries(student.monthTotals)
-    .filter(([month, totals]) => totals.remaining > 0 && month <= currMonth)
+    // Le mois suivant n'apparaît que s'il est déjà facturé (inscription ou ajout après le 25).
+    .filter(([month, totals]) => totals.remaining > 0 && month <= shiftMonth(currMonth, 1))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, totals]) => {
       const firstDue = student.balances
@@ -103,7 +104,7 @@ export default async function StudentFilePage({
         .sort()[0];
       return {
         month,
-        label: formatMonth(month),
+        label: month > currMonth ? `${formatMonth(month)} (couvre aussi la fin de ${formatMonth(currMonth)})` : formatMonth(month),
         remaining: totals.remaining,
         past: month < currMonth,
         dueLabel: firstDue ? formatDay(firstDue) : formatMonth(month),
