@@ -120,3 +120,33 @@ export async function kioskSavePhoto(formData: FormData): Promise<KioskResult> {
   revalidatePath(`/eleves/${studentId}`);
   return { ok: "Photo enregistrée." };
 }
+
+/** Numéros déjà enregistrés, masqués (ex. « 06 •• •• •• 78 »). */
+export async function kioskContact(studentId: string): Promise<{ parent: string | null; student: string | null }> {
+  const { supabase } = await requireKiosk();
+  if (!UUID.test(studentId)) return { parent: null, student: null };
+  const { data } = await supabase.rpc("kiosk_student_contact", { p_student_id: studentId });
+  const row = Array.isArray(data) ? data[0] : null;
+  return { parent: row?.parent_phone_masked ?? null, student: row?.student_phone_masked ?? null };
+}
+
+/** Enregistre le numéro de l'élève et/ou d'un parent (les champs vides sont ignorés). */
+export async function kioskSavePhones(studentId: string, studentPhone: string, parentPhone: string): Promise<KioskResult> {
+  const { supabase } = await requireKiosk();
+  if (!UUID.test(studentId)) return { error: "Élève introuvable." };
+  const pairs: Array<["student" | "parent", string]> = [
+    ["student", String(studentPhone ?? "").trim()],
+    ["parent", String(parentPhone ?? "").trim()],
+  ];
+  let saved = 0;
+  for (const [field, phone] of pairs) {
+    if (!phone) continue;
+    const { error } = await supabase.rpc("kiosk_set_student_phone", { p_student_id: studentId, p_field: field, p_phone: phone.slice(0, 20) });
+    if (error) return { error: `${field === "student" ? "Ton numéro" : "Numéro du parent"} : ${friendly(error.message)}` };
+    saved += 1;
+  }
+  if (!saved) return { error: "Écris au moins un numéro." };
+  revalidatePath(`/eleves/${studentId}`);
+  revalidatePath("/retards");
+  return { ok: saved > 1 ? "Numéros enregistrés." : "Numéro enregistré." };
+}

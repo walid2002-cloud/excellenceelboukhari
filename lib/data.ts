@@ -320,6 +320,7 @@ export type StudentFile = {
   enrolledOn: string;
   parentName: string | null;
   parentPhone: string | null;
+  studentPhone: string | null;
   notes: string | null;
   level: Level;
   formula: {
@@ -363,7 +364,7 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
     db
       .from("students")
       .select(
-        "id, first_name, last_name, photo_path, status, enrolled_on, parent_name, parent_phone, notes, level:levels(id, code, name, color, sort_order)",
+        "id, first_name, last_name, photo_path, status, enrolled_on, parent_name, parent_phone, student_phone, notes, level:levels(id, code, name, color, sort_order)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -512,6 +513,7 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
     enrolledOn: row.enrolled_on,
     parentName: row.parent_name,
     parentPhone: row.parent_phone,
+    studentPhone: (row.student_phone as string | null) ?? null,
     notes: row.notes,
     level: row.level as Level,
     formula,
@@ -746,7 +748,10 @@ export type OverdueRow = {
   amountDue: number;
   paid: number;
   remaining: number;
+  /** Téléphone du parent (ou de l'élève s'il n'y en a pas). */
   phone: string | null;
+  /** Téléphone de l'élève. */
+  studentPhone: string | null;
   daysLate: number;
   /** Plus de 5 jours : à appeler (risque de quitter le centre). */
   needsCall: boolean;
@@ -849,12 +854,13 @@ export async function getOverdue(db: Db, month: string | "all", role: Role) {
       : Promise.resolve([]),
     role === "associate" || studentIds.length === 0
       ? Promise.resolve([])
-      : must(db.from("students").select("id, parent_phone").in("id", studentIds)),
+      : must(db.from("students").select("id, parent_phone, student_phone").in("id", studentIds)),
   ]);
   const nameById = new Map(list(names).map((student) => [student.id as string, student]));
   const levelById = new Map(levels.map((level) => [level.id, level]));
   const planByEnrollment = new Map(list(enrollments).map((enrollment) => [enrollment.id as string, enrollment.plan?.name as string]));
   const phoneById = new Map(list(phones).map((student) => [student.id as string, student.parent_phone as string | null]));
+  const studentPhoneById = new Map(list(phones).map((student) => [student.id as string, (student.student_phone as string | null) ?? null]));
   const rows: OverdueRow[] = open
     .filter(({ installment }) => {
       const student = nameById.get(installment.student_id);
@@ -875,7 +881,8 @@ export async function getOverdue(db: Db, month: string | "all", role: Role) {
         amountDue: installment.amount_due_dh as number,
         paid: balance.paid,
         remaining: balance.remaining,
-        phone: phoneById.get(installment.student_id) ?? null,
+        phone: phoneById.get(installment.student_id) ?? studentPhoneById.get(installment.student_id) ?? null,
+        studentPhone: studentPhoneById.get(installment.student_id) ?? null,
         daysLate,
         needsCall: daysLate > OVERDUE_CALL_AFTER_DAYS,
       };
