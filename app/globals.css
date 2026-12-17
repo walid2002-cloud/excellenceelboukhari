@@ -4777,3 +4777,36 @@ body::before { animation: none !important; }
 .pdel-no { background: #fff; color: #1b1764; border: 1px solid #ddd; }
 .pdel-err { color: #c0264b; font-weight: 600; }
 .pdel-done { color: #0f7a5c; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+
+/* ---------- Performance v2 : site plus léger ---------- */
+/* Lignes de listes (souvent des centaines) : fond simple, aucun dégradé recalculé. */
+.class-row, .month-review-row, .teacher-row-card, .ks-result, .ks-admin-row {
+  background: #fff !important;
+  border: 1px solid #e6e4fb !important;
+  animation: none !important;
+  box-shadow: 0 1px 2px rgba(27, 23, 100, .04) !important;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease !important;
+}
+.class-row:hover, .month-review-row:hover, .teacher-row-card:hover, .ks-result:hover, .ks-admin-row:hover {
+  border-color: #b9b4fb !important;
+  box-shadow: 0 10px 24px -18px rgba(82, 78, 253, .55) !important;
+}
+/* Les lignes hors de l'écran ne sont dessinées qu'au défilement. */
+.class-row, .month-review-row, .ks-result, .ks-admin-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+/* Cartes : plus de projecteur qui suit la souris ; bordure colorée fixe au survol (sans rotation). */
+.card, .level-card, .today-card, .tariff-card, .board-card, .sal-card, .month-choice-card {
+  background: rgba(255, 255, 255, .94) padding-box, linear-gradient(#e4e1f5, #e4e1f5) border-box !important;
+}
+.card.stat-link:hover, .card.lrd:hover, .level-card:hover, .today-card:hover, .tariff-card:hover,
+.board-card:hover, .sal-card:hover, .month-choice-card:hover {
+  animation: none !important;
+  background: #fff padding-box, linear-gradient(120deg, #524efd, #fc3a72, #fdb944) border-box !important;
+}
+/* Plus aucune animation sans fin (sauf indicateurs de chargement). */
+.tl-hero::after, .kpi-card, .kpi, .mb-net { animation: none !important; }
+.team-status.on::before { animation: none !important; }
+.nav-link:hover .nav-icon { animation: none !important; }
+body::before, .app-shell::before { animation: none !important; }
