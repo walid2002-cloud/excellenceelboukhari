@@ -29,7 +29,8 @@ function OverdueCard({
         </p>
         <p className="muted">
           En retard depuis <strong>{row.daysLate} jour{row.daysLate > 1 ? "s" : ""}</strong>
-          {staff && row.phone ? ` · ${row.phone}` : ""}
+          {staff && row.phone ? ` · Parent ${row.phone}` : ""}
+          {staff && row.studentPhone && row.studentPhone !== row.phone ? ` · Élève ${row.studentPhone}` : ""}
         </p>
       </div>
       <div className="row" style={{ alignItems: "center" }}>
@@ -41,9 +42,14 @@ function OverdueCard({
         </div>
         {staff ? (
           <div className="row" style={{ gap: 8 }}>
-            {row.needsCall && row.phone ? (
+            {row.phone ? (
               <a className="btn-rose" href={`tel:${row.phone.replace(/\s+/g, "")}`}>
-                Appeler
+                Appeler{row.studentPhone && row.studentPhone !== row.phone ? " parent" : ""}
+              </a>
+            ) : null}
+            {row.studentPhone && row.studentPhone !== row.phone ? (
+              <a className="btn-ghost" href={`tel:${row.studentPhone.replace(/\s+/g, "")}`}>
+                Appeler élève
               </a>
             ) : null}
             {row.phone ? (
