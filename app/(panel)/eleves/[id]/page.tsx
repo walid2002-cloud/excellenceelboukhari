@@ -192,7 +192,7 @@ export default async function StudentFilePage({
                 <dd>{student.firstName}</dd>
               </div>
               <div className="sf-id-field">
-                <dt>Téléphone</dt>
+                <dt>Téléphone parent</dt>
                 <dd>
                   {student.parentPhone ? (
                     <a className="sf-phone-link" href={phoneHref(student.parentPhone)}>
@@ -209,6 +209,19 @@ export default async function StudentFilePage({
                     </Link>
                   ) : (
                     <span className="sf-meta-muted">—</span>
+                  )}
+                </dd>
+              </div>
+              <div className="sf-id-field">
+                <dt>Téléphone élève</dt>
+                <dd>
+                  {student.studentPhone ? (
+                    <a className="sf-phone-link" href={phoneHref(student.studentPhone)}>
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{student.studentPhone}</span>
+                    </a>
+                  ) : (
+                    <span className="sf-meta-muted">— (l&apos;élève peut l&apos;ajouter dans l&apos;Espace élèves)</span>
                   )}
                 </dd>
               </div>
