@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 type Change = {
   id: string;
   created_at: string;
-  action: "student_self_name" | "student_self_photo";
+  action: "student_self_name" | "student_self_photo" | "student_self_phone";
   student_id: string | null;
   first_name: string | null;
   last_name: string | null;
@@ -38,7 +38,7 @@ export default async function StudentSpaceChangesPage() {
         <div>
           <p className="kicker">Scolarité</p>
           <h1>Espace élèves</h1>
-          <p className="lead">Noms corrigés et photos ajoutées par les élèves eux-mêmes, du plus récent au plus ancien.</p>
+          <p className="lead">Noms corrigés, photos et numéros ajoutés par les élèves eux-mêmes, du plus récent au plus ancien.</p>
         </div>
       </div>
 
@@ -64,11 +64,17 @@ export default async function StudentSpaceChangesPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img className="ks-admin-photo" src={`/api/photos/${row.student_id}?size=thumb&v=${encodeURIComponent(d.new_path ?? "1")}`} alt="" />
                 ) : (
-                  <span className="ks-admin-icon" aria-hidden="true">Aa</span>
+                  <span className="ks-admin-icon" aria-hidden="true">{row.action === "student_self_phone" ? "☎" : "Aa"}</span>
                 )}
                 <div className="ks-admin-text">
                   {row.student_id ? <Link href={`/eleves/${row.student_id}`}><strong>{name}</strong></Link> : <strong>{name}</strong>}
-                  {row.action === "student_self_name" ? (
+                  {row.action === "student_self_phone" ? (
+                    <span>
+                      {d.field === "parent" ? "Numéro du parent" : "Numéro de l'élève"} :{" "}
+                      <a href={`tel:${d.new_phone ?? ""}`}><b>{d.new_phone}</b></a>
+                      {d.old_phone ? <> (avant : <s>{d.old_phone}</s>)</> : null}
+                    </span>
+                  ) : row.action === "student_self_name" ? (
                     <span>
                       Nom corrigé : <s>{d.old_last_name} {d.old_first_name}</s> → <b>{d.new_last_name} {d.new_first_name}</b>
                     </span>
