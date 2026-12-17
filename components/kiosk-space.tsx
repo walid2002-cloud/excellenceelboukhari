@@ -2,8 +2,8 @@
 
 import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Camera, Check, ImageUp, LogOut, Search, UserRound, Users, X } from "lucide-react";
-import { kioskLevelStudents, kioskSaveName, kioskSavePhoto, kioskSearch, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
+import { ArrowLeft, Camera, Check, Phone, ImageUp, LogOut, Search, UserRound, Users, X } from "lucide-react";
+import { kioskContact, kioskLevelStudents, kioskSaveName, kioskSavePhones, kioskSavePhoto, kioskSearch, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
 
 const IDLE_RESET_MS = 120_000;
 const MAX_SIDE = 900;
@@ -108,6 +108,11 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
   const [roster, setRoster] = useState<KioskStudent[]>([]);
   const [loadingRoster, startRoster] = useTransition();
   const [filter, setFilter] = useState("");
+  const [myPhone, setMyPhone] = useState("");
+  const [parentPhone, setParentPhone] = useState("");
+  const [masked, setMasked] = useState<{ parent: string | null; student: string | null }>({ parent: null, student: null });
+  const [phoneMsg, setPhoneMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [savingPhones, startSavePhones] = useTransition();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KioskStudent[]>([]);
   const [searching, startSearch] = useTransition();
@@ -210,6 +215,11 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
   };
 
   const choose = (s: KioskStudent) => {
+    setMyPhone("");
+    setParentPhone("");
+    setPhoneMsg(null);
+    setMasked({ parent: null, student: null });
+    void kioskContact(s.id).then(setMasked);
     setStudent(s);
     setFirstName(s.firstName);
     setLastName(s.lastName);
@@ -264,6 +274,18 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       }
     });
 
+  const savePhones = () =>
+    startSavePhones(async () => {
+      if (!student) return;
+      const res = await kioskSavePhones(student.id, myPhone, parentPhone);
+      setPhoneMsg(res);
+      if (res.ok) {
+        setMyPhone("");
+        setParentPhone("");
+        setMasked(await kioskContact(student.id));
+      }
+    });
+
   const [finishing, startFinish] = useTransition();
   const [finishMsg, setFinishMsg] = useState<string | null>(null);
   /** « J'ai terminé » : enregistre ce qui ne l'est pas encore, puis revient à l'accueil. */
@@ -276,6 +298,14 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         setNameMsg(res);
         if (res.error) {
           setFinishMsg("Ton nom n'a pas été enregistré : corrige-le puis réessaie.");
+          return;
+        }
+      }
+      if (myPhone.trim() || parentPhone.trim()) {
+        const res = await kioskSavePhones(student.id, myPhone, parentPhone);
+        setPhoneMsg(res);
+        if (res.error) {
+          setFinishMsg("Ton numéro n'a pas été enregistré : vérifie-le puis réessaie.");
           return;
         }
       }
@@ -424,6 +454,30 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
             ) : null}
             {photoMsg?.ok ? <p className="ks-ok"><Check size={16} /> {photoMsg.ok}</p> : null}
             {photoMsg?.error ? <p className="ks-error">{photoMsg.error}</p> : null}
+          </section>
+
+          <section className="ks-card">
+            <h3>3. Mes numéros</h3>
+            <p className="ks-lead">Pour que le centre puisse te joindre, toi ou tes parents.</p>
+            <div className="ks-name-grid">
+              <label className="field">
+                Mon numéro
+                <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={myPhone} onChange={(e) => setMyPhone(e.target.value)} maxLength={20} />
+                {masked.student ? <small className="ks-hint">Déjà enregistré : {masked.student}</small> : null}
+              </label>
+              <label className="field">
+                Numéro d&apos;un parent
+                <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} maxLength={20} />
+                {masked.parent ? <small className="ks-hint">Déjà enregistré : {masked.parent}</small> : null}
+              </label>
+            </div>
+            <div className="ks-row">
+              <button type="button" className="btn-blue" disabled={savingPhones || (!myPhone.trim() && !parentPhone.trim())} onClick={savePhones}>
+                <Phone size={16} /> {savingPhones ? "Enregistrement…" : "Enregistrer mes numéros"}
+              </button>
+              {phoneMsg?.ok ? <span className="ks-ok"><Check size={16} /> {phoneMsg.ok}</span> : null}
+              {phoneMsg?.error ? <span className="ks-error">{phoneMsg.error}</span> : null}
+            </div>
           </section>
 
           {finishMsg ? <p className="ks-error ks-finish-msg">{finishMsg}</p> : null}

@@ -4,12 +4,10 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 const TILT_SELECTOR =
-  ".kpi-card, .class-row, .today-card, .lrd, .stat-link, .level-card, .kpi, .mb-net, .tariff-card, .board-card, .sal-card, .month-choice-card";
-const SPOT_SELECTOR =
-  ".card, .class-row, .level-card, .today-card, .tariff-card, .teacher-row-card, .board-card, .sal-card, .month-choice-card, .month-review-row";
+  ".kpi-card, .today-card, .lrd, .stat-link, .level-card, .kpi, .mb-net, .tariff-card, .board-card, .sal-card, .month-choice-card";
 const RIPPLE_SELECTOR = ".btn-blue, .btn-rose, .btn-gold, .btn-ghost, .btn-quiet";
 const REVEAL_SELECTOR =
-  ".page .card, .page .class-row, .page .level-card, .page .today-card, .page .tariff-card, .page .teacher-row-card, .page .board-card, .page .sal-card, .page .month-review-row, .page .kpi-card, .page .kpi";
+  ".page .card, .page .level-card, .page .today-card, .page .tariff-card, .page .board-card, .page .sal-card, .page .kpi-card, .page .kpi";
 const MAX_TILT = 6; // degrés
 
 /**
@@ -130,17 +128,12 @@ export function MotionEffects() {
 
     const onMove = (event: PointerEvent) => {
       const element = event.target as Element | null;
-      const spot = element?.closest<HTMLElement>(SPOT_SELECTOR) ?? null;
       const target = element?.closest<HTMLElement>(TILT_SELECTOR) ?? null;
       if (current && current !== target) reset(current);
       current = target;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (spot) {
-          const r = spot.getBoundingClientRect();
-          spot.style.setProperty("--mx", `${event.clientX - r.left}px`);
-          spot.style.setProperty("--my", `${event.clientY - r.top}px`);
-        }
+        // (Projecteur supprimé : il redessinait les cartes à chaque mouvement de souris.)
         if (!target) return;
         const rect = target.getBoundingClientRect();
         const px = (event.clientX - rect.left) / rect.width;
