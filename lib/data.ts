@@ -9,7 +9,7 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
-import { attributeRevenue, computeSimpleOverview, overviewCharges, type DailyOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, overviewCharges, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -1530,7 +1530,7 @@ export async function listCenterExpenses(
       notes: payment.notes as string | null,
       voided: Boolean(payment.voided_at),
     }));
-    const paid = payments.filter((payment) => !payment.voided).reduce((sum, payment) => sum + payment.amount, 0);
+    const paid = paidCharge(list(row.payments));
     const amountDue = row.amount_due_dh as number;
     const remaining = Math.max(0, amountDue - paid);
     const status = expenseStatus(amountDue, paid, row.due_date as string, today);
@@ -2453,7 +2453,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
   });
   return {
     ...overview,
-    dailyCharges: movements.filter((row) => row.paidOn === day).map(({ label, amount }) => ({ label, amount })),
+    dailyCharges: movements.filter((row) => row.paidOn === day).map(({ label, amount, paidOn }) => ({ label, amount, date: paidOn })),
     registrations: students.map((student) => ({
       name: [student.first_name, student.last_name].filter(Boolean).join(" "),
       level: student.level?.name ?? "",

@@ -140,7 +140,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
           </DayDetails>
           <DayDetails tone="out" title={`مصاريف ${dayName}`} date={formatDay(day, "ar-MA")}
             action="شوف المصاريف" empty="ما كاين حتى مصروف فهاد النهار"
-            rows={overview.dailyCharges.map(({ label, amount }) => ({ label, detail: `${amount.toLocaleString("fr-FR")} درهم` }))}
+            rows={overview.dailyCharges.map(({ label, amount, date }) => ({ label: label + " · " + formatDay(date, "ar-MA"), detail: `${amount.toLocaleString("fr-FR")} درهم` }))}
             total={`المجموع: ${overview.day.out.toLocaleString("fr-FR")} درهم`}>
             <span className="ch-icon" aria-hidden="true"><ArrowUp size={30} strokeWidth={3} /></span>
             <span className="ch-name">خرجو</span>

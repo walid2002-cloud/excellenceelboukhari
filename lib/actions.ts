@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { requireRoles, requireUser } from "@/lib/auth";
-import { currentMonth, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { currentMonth, expenseDay, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { homeFor } from "@/lib/roles";
 import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
@@ -1753,20 +1753,14 @@ export type ExpenseActionState = ActionState & {
 
 const recentExpenseKeys = new Map<string, { expiresAt: number; result: ExpenseActionState }>();
 
-function normalizeMonthDate(raw: string): string {
-  const trimmed = raw.trim();
-  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return `${trimmed.slice(0, 7)}-01`;
-  return currentMonth();
-}
-
 export async function createCenterExpense(_state: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
   const { supabase } = await requireRoles(["admin"]);
   const label = String(formData.get("label") ?? "").trim();
   const categoryId = String(formData.get("category_id") ?? "");
   const amount = Number(formData.get("amount_due_dh"));
-  const periodMonth = normalizeMonthDate(String(formData.get("period_month") ?? ""));
-  const dueDate = pastOrToday(formData.get("due_date"));
+  const dueDate = expenseDay(formData.get("due_date"));
+  if (!dueDate) return { error: "Vérifiez la date de dépense. Choisissez aujourd’hui ou une date passée." };
+  const periodMonth = dueDate.slice(0, 7) + "-01";
   const notes = String(formData.get("notes") ?? "");
   const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
 
@@ -1873,7 +1867,8 @@ export async function updateCenterExpense(_state: ExpenseActionState, formData: 
   const label = String(formData.get("label") ?? "").trim();
   const categoryId = String(formData.get("category_id") ?? "");
   const amount = Math.round(Number(formData.get("amount_due_dh")));
-  const dueDate = pastOrToday(formData.get("due_date"));
+  const dueDate = expenseDay(formData.get("due_date"));
+  if (!dueDate) return { error: "Vérifiez la date de dépense. Choisissez aujourd’hui ou une date passée." };
 
   if (label.length < 2) return { error: "Indiquez le libellé de la charge." };
   if (!categoryId) return { error: "Choisissez une catégorie." };

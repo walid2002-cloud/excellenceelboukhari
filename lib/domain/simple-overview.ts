@@ -171,6 +171,10 @@ export function studentsInDarija(count: number): string {
   return `${count} ${count <= 10 ? "تلامذ" : "تلميذ"}`;
 }
 
+export function paidCharge(payments: { amount_dh: number; voided_at: string | null }[]) {
+  return payments.reduce((sum, p) => p.voided_at ? sum : sum + Number(p.amount_dh), 0);
+}
+
 type AdminCharge = {
   label: string;
   due_date: string;
@@ -183,14 +187,14 @@ export function overviewCharges(rows: AdminCharge[]) {
   return rows.flatMap((row) => {
     const categoryCode = row.category?.code ?? null;
     if (categoryCode === SALARY_CATEGORY_CODE) return [];
-    const amount = row.payments.reduce((sum, p) => p.voided_at ? sum : sum + Number(p.amount_dh), 0);
+    const amount = paidCharge(row.payments);
     return amount > 0 ? [{ label: row.label, amount, paidOn: row.due_date, categoryCode }] : [];
   });
 }
 
 export type DailyOverview = SimpleOverview & {
   registrations: { name: string; level: string }[];
-  dailyCharges: { label: string; amount: number }[];
+  dailyCharges: { label: string; amount: number; date: string }[];
 };
 
 // Le propriétaire conserve à la fois sa rémunération et la part du centre.

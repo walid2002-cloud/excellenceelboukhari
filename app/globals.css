@@ -4967,3 +4967,12 @@ html[dir="rtl"] .tsc-track span { transform-origin: right; background: linear-gr
 .ch-calc { margin-top: 12px; }
 .ch-calc summary { cursor: pointer; color: #5040c5; font-weight: 700; padding-block: 7px; }
 .ch-calc[open] summary { margin-bottom: 8px; }
+
+.expense-days { display: flex; gap: 4px; margin-block: 4px; }
+.expense-days button, .charge-quick-form .expense-days button {
+  background: #f1f1fa; color: #393968; font-size: 13px; padding: 5px 8px;
+  width: auto; height: auto; min-height: 32px; border-radius: 8px; cursor: pointer;
+}
+.expense-days button[aria-pressed=true], .charge-quick-form .expense-days button[aria-pressed=true] {
+  background: #5046d9; color: white;
+}

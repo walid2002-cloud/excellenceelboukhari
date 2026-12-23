@@ -97,3 +97,10 @@ export const WEEKDAYS = [
 export function weekdayLabel(value: number): string {
   return WEEKDAYS.find((day) => day.value === value)?.label ?? "";
 }
+
+/** La date affichée par l'admin est obligatoire : ne jamais déplacer silencieusement une charge. */
+export function expenseDay(raw: unknown, today = todayInCasablanca()): string | null {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw) || raw > today) return null;
+  const timestamp = Date.parse(raw + "T00:00:00Z");
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === raw ? raw : null;
+}

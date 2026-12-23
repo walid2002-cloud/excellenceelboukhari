@@ -8,6 +8,7 @@ import {
   voidCenterExpense,
   voidExpensePayment,
 } from "@/lib/actions";
+import { shiftDay } from "@/lib/domain/caisse";
 import { formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
 import { formatDh, methodLabel } from "@/lib/format";
 import { getMessages, localeTag, type Locale } from "@/lib/i18n/core";
@@ -113,6 +114,20 @@ export function ChargesWorkspace({
   const [expenseDate, setExpenseDate] = useState(today);
   const [dateTouched, setDateTouched] = useState(false);
 
+  const yesterday = shiftDay(today, -1);
+  function dayButtons(selected: string, choose: (day: string) => void, busy: boolean) {
+    return (
+      <div className="expense-days">
+        {[today, yesterday].map((day, index) => (
+          <button key={day} type="button" disabled={busy} aria-pressed={selected === day}
+            onClick={() => choose(day)}>
+            {(locale === "ar" ? ["اليوم", "البارح"] : ["Aujourd’hui", "Hier"])[index]}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   async function handleAddSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (addingLockRef.current) return;
@@ -125,8 +140,13 @@ export function ChargesWorkspace({
       fd.set("label", label.trim());
       fd.set("amount_due_dh", amountInput);
       fd.set("category_id", categoryId);
-      fd.set("period_month", month);
-      fd.set("due_date", dateTouched ? expenseDate : todayInCasablanca());
+      const displayedDate = dateTouched ? expenseDate : today;
+      if (!dateTouched && today !== todayInCasablanca()) {
+        setToday(todayInCasablanca());
+        setAddFeedback({ error: locale === "ar" ? "تبدل النهار، تأكد من التاريخ." : "Le jour a changé. Vérifiez la date puis validez." });
+        return;
+      }
+      fd.set("due_date", displayedDate);
       fd.set("idempotency_key", crypto.randomUUID());
 
       const res = await createCenterExpense({}, fd);
@@ -170,7 +190,7 @@ export function ChargesWorkspace({
 
         const fitsCategory = !selectedCategory || selectedCategory === newItem.categoryId;
         const fitsStatus = matchesStatusFilter(newItem.status, selectedStatus);
-        if (fitsCategory && fitsStatus) {
+        if (fitsCategory && fitsStatus && exp.periodMonth.slice(0, 7) === month.slice(0, 7)) {
           setRows((prev) => (prev.some((r) => r.id === newItem.id) ? prev : [newItem, ...prev]));
         }
       }
@@ -178,7 +198,7 @@ export function ChargesWorkspace({
       setLabel("");
       setAmountInput("");
       setDateTouched(false);
-      setAddFeedback({ ok: res.ok ?? "Charge ajoutée." });
+      setAddFeedback({ ok: (res.ok ?? "Charge ajoutée.") + " · " + formatDay(displayedDate, tag) });
     } finally {
       setAdding(false);
       addingLockRef.current = false;
@@ -458,11 +478,15 @@ export function ChargesWorkspace({
                 ))}
               </select>
             </label>
-            <label className="field charge-date">
-              {m.common.date}
+            <div className="field charge-date">
+              <label htmlFor="charge-date">{locale === "ar" ? "نهار المصروف" : "Date de la dépense"}</label>
+              {dayButtons(dateTouched ? expenseDate : today, day => {
+                setExpenseDate(day);
+                setDateTouched(day !== today);
+              }, adding)}
               <input
                 type="date"
-                name="due_date"
+                id="charge-date" name="due_date"
                 value={dateTouched ? expenseDate : today}
                 max={today}
                 onChange={(e) => {
@@ -472,7 +496,7 @@ export function ChargesWorkspace({
                 required
                 disabled={adding}
               />
-            </label>
+            </div>
             <button type="submit" className="btn-rose" disabled={adding}>
               {adding ? "Ajout…" : m.common.add}
             </button>
@@ -650,9 +674,10 @@ export function ChargesWorkspace({
                       ))}
                     </select>
                   </label>
-                  <label className="field">
-                    {m.common.date}
-                    <input
+                  <div className="field">
+                    <label htmlFor="edit-charge-day">{locale === "ar" ? "نهار المصروف" : "Date de la dépense"}</label>
+                    {dayButtons(editDraft.date, date => setEditDraft(d => ({ ...d, date })), editBusy)}
+                    <input id="edit-charge-day"
                       type="date"
                       value={editDraft.date}
                       max={today}
@@ -660,7 +685,7 @@ export function ChargesWorkspace({
                       required
                       disabled={editBusy}
                     />
-                  </label>
+                  </div>
                   <div className="row" style={{ alignItems: "flex-end" }}>
                     <button type="submit" className="btn-rose" disabled={editBusy}>
                       {editBusy ? "Enregistrement…" : m.common.save}
