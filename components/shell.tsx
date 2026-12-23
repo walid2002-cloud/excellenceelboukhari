@@ -11,7 +11,6 @@ import {
   Banknote,
   CalendarX,
   ChevronRight,
-  Eye,
   GraduationCap,
   Home,
   Landmark,
@@ -112,7 +111,6 @@ function buildSections(m: Messages, role: Role): NavSection[] {
         { id: "settings", href: "/parametres", label: m.nav.settings, icon: Settings, roles: ["admin"] },
         { id: "team", href: "/equipe", label: m.nav.team, icon: UsersRound, roles: ["admin"] },
         { id: "student-space", href: "/eleves/espace", label: m.roles.kiosk, icon: Camera, roles: ["admin", "secretary"] },
-        { id: "viewer", href: "/chouf", label: m.roles.viewer, icon: Eye, roles: ["admin"] },
       ],
     },
   ];
