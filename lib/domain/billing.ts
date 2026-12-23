@@ -80,6 +80,9 @@ export type ShareLine = {
   planName: string;
   calculated: number;
   payable: number;
+  /** Échéance du mois de la formule (pas seulement de cette matière). */
+  amountDue: number;
+  amountPaid: number;
   missingRule: boolean;
   unassigned: boolean;
 };
@@ -117,6 +120,8 @@ export function computeTeacherShares(
         payable: missingRule
           ? 0
           : payableShare(calculated, enrollment.amountDue, enrollment.amountPaid, policy),
+        amountDue: enrollment.amountDue,
+        amountPaid: enrollment.amountPaid,
         missingRule,
         unassigned: !assignment,
       });

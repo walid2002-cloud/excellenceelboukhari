@@ -8,7 +8,7 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
-import { computeSimpleOverview, type SimpleOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, type SimpleOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2099,8 +2099,8 @@ async function loadSalaryTeachers(db: Db): Promise<SalaryTeacher[]> {
   }));
 }
 
-/** Salaires réglés via les charges du mois, par prof (évite de payer deux fois). */
-export async function getSalaryChargesByTeacher(db: Db, month: string): Promise<Map<string, number>> {
+/** Charges « Salaires profs » du mois, reliées à leur prof quand le libellé le permet. */
+async function salaryChargesOfMonth(db: Db, month: string): Promise<TeacherSalaries> {
   const [teachers, rows] = await Promise.all([
     loadSalaryTeachers(db),
     must(
@@ -2112,7 +2112,13 @@ export async function getSalaryChargesByTeacher(db: Db, month: string): Promise<
     ).then(list),
   ]);
   const charges = rows.map((row) => ({ label: row.label as string, amount: paidAmount(row.payments) }));
-  return new Map(salariesByTeacher(teachers, [], charges).rows.map((row) => [row.id, row.amount]));
+  return salariesByTeacher(teachers, [], charges);
+}
+
+/** Salaires réglés via les charges du mois, par prof (évite de payer deux fois). */
+export async function getSalaryChargesByTeacher(db: Db, month: string): Promise<Map<string, number>> {
+  const { rows } = await salaryChargesOfMonth(db, month);
+  return new Map(rows.map((row) => [row.id, row.amount]));
 }
 
 /** Page Caisse : calculée depuis les encaissements, règlements de charges et versements déjà saisis. */
@@ -2345,40 +2351,96 @@ export type TeacherFollowUp = {
  * Ne renvoie aucun montant de salaire (accessible au secrétariat).
  */
 /** Page en darija : totaux seulement, aucun nom d'élève. `db` = client serveur, après contrôle du compte. */
-export async function getSimpleOverview(db: Db, day: string, month: string): Promise<SimpleOverview> {
+export async function getSimpleOverview(db: Db, day: string, today: string): Promise<SimpleOverview> {
+  const month = `${today.slice(0, 7)}-01`;
   const from = day < month ? day : month;
-  const end = monthEnd(month);
-  const to = day > end ? day : end;
-  const [entries, expenses, report, charges] = await Promise.all([
+  const [entries, expenses, report, salaryCharges, members, plans, levels] = await Promise.all([
     allRows((a, b) =>
-      db.from("payments").select("id, amount_dh, paid_on").is("voided_at", null)
-        .gte("paid_on", from).lte("paid_on", to).order("id").range(a, b),
+      db.from("payments")
+        .select("id, amount_dh, paid_on, student_id, installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
+        .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
       db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses(category:expense_categories(code))").is("voided_at", null)
-        .gte("paid_on", from).lte("paid_on", to).order("id").range(a, b),
+        .gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     getTeacherReport(db, month, undefined, "students"),
-    getSalaryChargesByTeacher(db, month),
+    salaryChargesOfMonth(db, month),
+    allRows((a, b) =>
+      db.from("group_members").select("id, student_id, joined_on, left_on, group:groups(teacher_id, subject:subjects(code))").order("id").range(a, b),
+    ),
+    getPlans(db),
+    getLevels(db),
   ]);
+
+  const levelCode = new Map(levels.map((level) => [level.id, level.code]));
+  const singlePrice = new Map<string, number>();
+  plans
+    .filter((plan) => plan.kind === "subject" && plan.subjects.length === 1)
+    .forEach((plan) => singlePrice.set(`${levelCode.get(plan.level_id)}:${plan.subjects[0].code}`, plan.price_dh));
+
+  const assignments = members.filter((row) => row.group?.teacher_id && row.group?.subject?.code);
+  const teacherFor = (studentId: string, subject: string, periodMonth: string) => {
+    const end = monthEnd(periodMonth);
+    const hit = assignments.find(
+      (row) => row.student_id === studentId && row.group.subject.code === subject
+        && row.joined_on <= end && (!row.left_on || row.left_on >= periodMonth),
+    );
+    return (hit?.group.teacher_id as string) ?? null;
+  };
+  const monthPayments = entries.filter((row) => row.paid_on >= month);
+  const revenue = attributeRevenue({
+    payments: monthPayments.map((row) => ({
+      amount: row.amount_dh as number,
+      studentId: row.student_id as string,
+      levelCode: (row.installment?.enrollment?.plan?.level?.code as string) ?? "",
+      subjects: list(row.installment?.enrollment?.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
+      periodMonth: (row.installment?.period_month as string) ?? month,
+    })),
+    singlePrice,
+    teacherFor,
+  });
+
+  const charges = new Map(salaryCharges.rows.map((row) => [row.id, row.amount]));
+  const names = new Map(list(await must(db.from("teachers").select("id, full_name"))).map((row) => [row.id as string, row.full_name as string]));
+  const ids = new Set<string>([...revenue.byTeacher.keys(), ...charges.keys()]);
+  report.lines.forEach((line) => line.teacherId && ids.add(line.teacherId));
+  report.payouts.forEach((payout) => !payout.voided && ids.add(payout.teacherId));
+
+  const teachers = [...ids].map((id) => {
+    const own = report.lines.filter((line) => line.teacherId === id);
+    const byStudent = new Map<string, boolean>();
+    own.forEach((line) => {
+      const paid = line.amountDue > 0 && line.amountPaid >= line.amountDue;
+      byStudent.set(line.studentId, (byStudent.get(line.studentId) ?? true) && paid);
+    });
+    const payouts = report.payouts.filter((payout) => payout.teacherId === id && !payout.voided).reduce((sum, payout) => sum + payout.amount, 0);
+    return {
+      id,
+      name: names.get(id) ?? own[0]?.teacherName ?? "أستاذ",
+      students: byStudent.size,
+      paidStudents: [...byStudent.values()].filter(Boolean).length,
+      revenue: revenue.byTeacher.get(id) ?? 0,
+      salary: own.reduce((sum, line) => sum + line.payable, 0),
+      paidOut: payouts + (charges.get(id) ?? 0),
+      rates: [...new Set(own.map((line) => line.calculated))].sort((a, b) => b - a),
+    };
+  });
+
   return computeSimpleOverview({
     day,
     month,
-    monthEnd: end,
+    monthTo: today,
     entries: entries.map((row) => ({ amount: row.amount_dh as number, paidOn: row.paid_on as string })),
     expenses: expenses.map((row) => ({
       amount: row.amount_dh as number,
       paidOn: row.paid_on as string,
       categoryCode: (row.expense?.category?.code as string) ?? null,
     })),
-    teachers: report.teachers.map((teacher) => ({
-      id: teacher.id,
-      name: teacher.name,
-      students: teacher.students,
-      salary: teacher.payable,
-      payouts: teacher.paid,
-      charges: charges.get(teacher.id) ?? 0,
-    })),
+    teachers,
+    unattributed: revenue.unattributed,
+    unassignedSalaries: salaryCharges.unassigned,
+    missingRules: report.missing.map((item) => `${item.levelCode} ${item.subjectName}`),
   });
 }
 

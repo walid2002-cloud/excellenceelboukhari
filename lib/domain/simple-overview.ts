@@ -1,40 +1,165 @@
 import { SALARY_CATEGORY_CODE } from "@/lib/domain/caisse";
 
-type Movement = { amount: number; paidOn: string };
-type TeacherInput = { id: string; name: string; students: number; salary: number; payouts: number; charges: number };
+/** Professeur El Boukhari, aussi propriétaire du centre. */
+export const OWNER_TEACHER_ID = "40000000-0000-4000-8000-000000000012";
 
-export type SimpleTeacher = { id: string; name: string; students: number; salary: number; received: number };
-export type SimpleOverview = {
-  day: { in: number; out: number };
-  month: { in: number; out: number };
-  teachers: SimpleTeacher[];
-  received: number;
-};
+type Movement = { amount: number; paidOn: string };
+type Figures = { in: number; out: number; left: number };
+
+export type RevenuePayment = { amount: number; studentId: string; levelCode: string; subjects: string[]; periodMonth: string };
+
+/** Partage un montant selon des poids, en dirhams entiers, sans perdre ni créer un dirham. */
+export function splitAmount(amount: number, weights: number[]): number[] {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const safe = total > 0 ? weights : weights.map(() => 1);
+  const sum = total > 0 ? total : weights.length;
+  const raw = safe.map((weight) => (amount * weight) / sum);
+  const parts = raw.map(Math.floor);
+  let left = amount - parts.reduce((a, b) => a + b, 0);
+  const order = raw.map((value, index) => ({ index, frac: value - Math.floor(value) })).sort((a, b) => b.frac - a.frac);
+  for (const { index } of order) {
+    if (left <= 0) break;
+    parts[index] += 1;
+    left -= 1;
+  }
+  return parts;
+}
 
 /**
- * Chiffres de la page en darija.
- * Une charge classée « salaires » est comptée chez le prof, jamais une deuxième fois dans les charges.
+ * Argent apporté par chaque prof : un paiement est partagé entre les matières de la formule,
+ * au prorata du prix de chaque matière seule (un pack n'est jamais compté deux fois).
  */
+export function attributeRevenue(input: {
+  payments: RevenuePayment[];
+  singlePrice: Map<string, number>;
+  teacherFor: (studentId: string, subject: string, periodMonth: string) => string | null;
+}): { byTeacher: Map<string, number>; unattributed: number } {
+  const byTeacher = new Map<string, number>();
+  let unattributed = 0;
+  for (const payment of input.payments) {
+    if (payment.subjects.length === 0) {
+      unattributed += payment.amount;
+      continue;
+    }
+    const weights = payment.subjects.map((subject) => input.singlePrice.get(`${payment.levelCode}:${subject}`) ?? 0);
+    const parts = weights.some((weight) => weight <= 0)
+      ? splitAmount(payment.amount, payment.subjects.map(() => 1))
+      : splitAmount(payment.amount, weights);
+    payment.subjects.forEach((subject, index) => {
+      const teacher = input.teacherFor(payment.studentId, subject, payment.periodMonth);
+      if (teacher) byTeacher.set(teacher, (byTeacher.get(teacher) ?? 0) + parts[index]);
+      else unattributed += parts[index];
+    });
+  }
+  return { byTeacher, unattributed };
+}
+
+export type TeacherInput = {
+  id: string;
+  name: string;
+  students: number;
+  paidStudents: number;
+  revenue: number;
+  /** Salaire dû selon les règles du centre. */
+  salary: number;
+  /** Versements + charges « Salaires profs » du mois. */
+  paidOut: number;
+  /** Montant par élève selon les règles (DH). */
+  rates: number[];
+};
+
+export type SimpleTeacher = TeacherInput & {
+  unpaidStudents: number;
+  remaining: number;
+  /** Ce que le prof coûte au centre ce mois : déjà versé + reste à verser. */
+  cost: number;
+  centerShare: number;
+  percent: number | null;
+  overpaid: number;
+  isOwner: boolean;
+};
+
+export type SimpleOverview = {
+  day: Figures;
+  month: Figures;
+  teachers: SimpleTeacher[];
+  totals: { revenue: number; salary: number; paid: number; remaining: number; overpaid: number; centerShare: number };
+  /** Encaissements du mois qu'aucun prof ne porte (élève sans groupe, autre mois…). */
+  unattributed: number;
+  /** Charges « Salaires profs » qu'on n'a pas pu relier à un prof. */
+  unassignedSalaries: number;
+  net: { income: number; salaries: number; charges: number; profit: number };
+  owner: { found: boolean; salary: number; center: number; total: number; salaryMissing: boolean };
+  missingRules: string[];
+};
+
+const figures = (inn: number, out: number): Figures => ({ in: inn, out, left: inn - out });
+
 export function computeSimpleOverview(input: {
   day: string;
   month: string;
-  monthEnd: string;
+  /** Dernier jour compté du mois : aujourd'hui, ou la fin du mois s'il est passé. */
+  monthTo: string;
   entries: Movement[];
   expenses: (Movement & { categoryCode: string | null })[];
   teachers: TeacherInput[];
+  unattributed: number;
+  unassignedSalaries: number;
+  missingRules?: string[];
+  ownerId?: string;
 }): SimpleOverview {
-  const { day, month, monthEnd } = input;
+  const { day, month, monthTo, ownerId = OWNER_TEACHER_ID } = input;
   const charges = input.expenses.filter((row) => row.categoryCode !== SALARY_CATEGORY_CODE);
   const sum = (rows: Movement[], from: string, to: string) =>
     rows.reduce((total, row) => (row.paidOn >= from && row.paidOn <= to ? total + row.amount : total), 0);
-  const teachers = input.teachers
-    .map(({ payouts, charges: inCharges, ...teacher }) => ({ ...teacher, received: payouts + inCharges }))
-    .sort((a, b) => b.students - a.students || a.name.localeCompare(b.name, "fr"));
+
+  const teachers: SimpleTeacher[] = input.teachers
+    .filter((teacher) => teacher.students > 0 || teacher.revenue > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
+    .map((teacher) => {
+      const remaining = Math.max(0, teacher.salary - teacher.paidOut);
+      const cost = teacher.paidOut + remaining;
+      return {
+        ...teacher,
+        unpaidStudents: teacher.students - teacher.paidStudents,
+        remaining,
+        cost,
+        centerShare: teacher.revenue - cost,
+        percent: teacher.revenue > 0 && teacher.salary > 0 ? Math.round((teacher.salary / teacher.revenue) * 100) : null,
+        overpaid: Math.max(0, teacher.paidOut - teacher.salary),
+        isOwner: teacher.id === ownerId,
+      };
+    })
+    .sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || b.students - a.students || a.name.localeCompare(b.name, "fr"));
+
+  const add = (pick: (teacher: SimpleTeacher) => number) => teachers.reduce((total, teacher) => total + pick(teacher), 0);
+  const month_ = figures(sum(input.entries, month, monthTo), sum(charges, month, monthTo));
+  const salaries = add((teacher) => teacher.cost) + input.unassignedSalaries;
+  const profit = month_.in - salaries - month_.out;
+  const owner = teachers.find((teacher) => teacher.isOwner);
+
   return {
-    day: { in: sum(input.entries, day, day), out: sum(charges, day, day) },
-    month: { in: sum(input.entries, month, monthEnd), out: sum(charges, month, monthEnd) },
+    day: figures(sum(input.entries, day, day), sum(charges, day, day)),
+    month: month_,
     teachers,
-    received: teachers.reduce((total, teacher) => total + teacher.received, 0),
+    totals: {
+      revenue: add((teacher) => teacher.revenue),
+      salary: add((teacher) => teacher.salary),
+      paid: add((teacher) => teacher.paidOut),
+      remaining: add((teacher) => teacher.remaining),
+      overpaid: add((teacher) => teacher.overpaid),
+      centerShare: add((teacher) => teacher.centerShare),
+    },
+    unattributed: input.unattributed,
+    unassignedSalaries: input.unassignedSalaries,
+    net: { income: month_.in, salaries, charges: month_.out, profit },
+    owner: {
+      found: Boolean(owner),
+      salary: owner?.cost ?? 0,
+      center: profit,
+      total: (owner?.cost ?? 0) + profit,
+      salaryMissing: !owner || owner.rates.every((rate) => rate <= 0),
+    },
+    missingRules: input.missingRules ?? [],
   };
 }
 

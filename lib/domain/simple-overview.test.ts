@@ -1,50 +1,123 @@
 import { describe, expect, it } from "vitest";
-import { computeSimpleOverview, studentsInDarija } from "./simple-overview";
+import { attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
-const base = { day: "2026-12-23", month: "2026-12-01", monthEnd: "2026-12-31", entries: [], expenses: [], teachers: [] };
+const base = {
+  day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
+  entries: [], expenses: [], teachers: [], unattributed: 0, unassignedSalaries: 0, ownerId: "owner",
+};
+const prof = (over: Partial<TeacherInput>): TeacherInput => ({
+  id: "p", name: "P", students: 0, paidStudents: 0, revenue: 0, salary: 0, paidOut: 0, rates: [100], ...over,
+});
 
-describe("page en darija", () => {
-  it("sépare le jour et le mois", () => {
+describe("page en darija : jour et mois", () => {
+  it.each([
+    [29002, 0, 29002],
+    [5000, 700, 4300],
+    [0, 250, -250],
+    [0, 0, 0],
+  ])("entrées %i, sorties %i → reste %i", (inn, out, left) => {
     const result = computeSimpleOverview({
       ...base,
+      entries: inn ? [{ amount: inn, paidOn: "2026-12-23" }] : [],
+      expenses: out ? [{ amount: out, paidOn: "2026-12-23", categoryCode: "other" }] : [],
+    });
+    expect(result.day).toEqual({ in: inn, out, left });
+  });
+
+  it("le mois va du 1er jusqu'à aujourd'hui, hors salaires", () => {
+    const result = computeSimpleOverview({
+      ...base,
+      day: "2026-12-22",
       entries: [
-        { amount: 300, paidOn: "2026-12-23" },
-        { amount: 200, paidOn: "2026-12-01" },
-        { amount: 999, paidOn: "2026-11-30" },
+        { amount: 98000, paidOn: "2026-12-01" },
+        { amount: 650, paidOn: "2026-12-22" },
+        { amount: 500, paidOn: "2026-11-30" },
+        { amount: 400, paidOn: "2026-12-24" },
       ],
       expenses: [
-        { amount: 50, paidOn: "2026-12-23", categoryCode: "other" },
-        { amount: 70, paidOn: "2026-12-31", categoryCode: null },
+        { amount: 14740, paidOn: "2026-12-10", categoryCode: "other" },
+        { amount: 9999, paidOn: "2026-12-10", categoryCode: "salaries" },
       ],
     });
-    expect(result.day).toEqual({ in: 300, out: 50 });
-    expect(result.month).toEqual({ in: 500, out: 120 });
+    expect(result.month).toEqual({ in: 98650, out: 14740, left: 83910 });
+    expect(result.day).toEqual({ in: 650, out: 0, left: 650 });
   });
+});
 
-  it("garde le jour choisi même s'il est hors du mois affiché", () => {
-    const result = computeSimpleOverview({ ...base, day: "2027-01-02", entries: [{ amount: 400, paidOn: "2027-01-02" }] });
-    expect(result.day.in).toBe(400);
-    expect(result.month.in).toBe(0);
-  });
-
-  it("ne compte un salaire saisi en charge que chez le prof", () => {
+describe("profs, bénéfice et propriétaire", () => {
+  it("reprend l'exemple : 100 000 − 40 000 − 15 000 − 10 000", () => {
     const result = computeSimpleOverview({
       ...base,
-      expenses: [
-        { amount: 1000, paidOn: "2026-12-23", categoryCode: "salaries" },
-        { amount: 250, paidOn: "2026-12-23", categoryCode: "other" },
+      entries: [{ amount: 100000, paidOn: "2026-12-05" }],
+      expenses: [{ amount: 10000, paidOn: "2026-12-06", categoryCode: "rent" }],
+      teachers: [
+        prof({ id: "owner", name: "Elboukhari", salary: 15000, revenue: 30000 }),
+        prof({ id: "a", salary: 25000, paidOut: 25000, revenue: 50000 }),
+        prof({ id: "b", salary: 15000, paidOut: 5000, revenue: 20000 }),
       ],
-      teachers: [{ id: "a", name: "A", students: 5, salary: 1500, payouts: 200, charges: 1000 }],
     });
-    expect(result.day.out).toBe(250);
-    expect(result.month.out).toBe(250);
-    expect(result.teachers).toEqual([{ id: "a", name: "A", students: 5, salary: 1500, received: 1200 }]);
-    expect(result.received).toBe(1200);
+    expect(result.net).toEqual({ income: 100000, salaries: 55000, charges: 10000, profit: 35000 });
+    expect(result.owner).toEqual({ found: true, salary: 15000, center: 35000, total: 50000, salaryMissing: false });
+    expect(result.totals).toEqual({ revenue: 100000, salary: 55000, paid: 30000, remaining: 25000, overpaid: 0, centerShare: 45000 });
+    expect(result.teachers[0].id).toBe("owner");
   });
 
-  it("écrit le nombre d'élèves correctement", () => {
-    expect([0, 1, 2, 10, 11, 78].map(studentsInDarija)).toEqual([
-      "حتى تلميذ", "تلميذ واحد", "جوج تلامذ", "10 تلامذ", "11 تلميذ", "78 تلميذ",
-    ]);
+  it("ne déduit jamais deux fois un salaire déjà versé, même trop versé", () => {
+    const result = computeSimpleOverview({
+      ...base,
+      entries: [{ amount: 20000, paidOn: "2026-12-05" }],
+      teachers: [prof({ id: "m", students: 60, paidStudents: 58, revenue: 18000, salary: 12000, paidOut: 21800 })],
+    });
+    const [teacher] = result.teachers;
+    expect(teacher).toMatchObject({ remaining: 0, cost: 21800, overpaid: 9800, centerShare: -3800, unpaidStudents: 2, percent: 67 });
+    expect(result.net.salaries).toBe(21800);
+    expect(result.totals.overpaid).toBe(9800);
+    expect(result.net.profit).toBe(-1800);
   });
+
+  it("signale un salaire de propriétaire non défini au lieu d'inventer un montant", () => {
+    const result = computeSimpleOverview({ ...base, teachers: [prof({ id: "owner", rates: [0], revenue: 5000 })] });
+    expect(result.owner).toMatchObject({ found: true, salary: 0, salaryMissing: true });
+    expect(result.teachers[0].percent).toBeNull();
+  });
+
+  it("cache un prof sans élèves, sans argent et sans versement", () => {
+    const result = computeSimpleOverview({ ...base, teachers: [prof({ id: "vide" }), prof({ id: "x", paidOut: 100 })] });
+    expect(result.teachers.map((teacher) => teacher.id)).toEqual(["x"]);
+  });
+
+  it("compte les salaires saisis en charge qu'on n'a pas su relier à un prof", () => {
+    const result = computeSimpleOverview({ ...base, entries: [{ amount: 1000, paidOn: "2026-12-02" }], unassignedSalaries: 300 });
+    expect(result.net).toEqual({ income: 1000, salaries: 300, charges: 0, profit: 700 });
+  });
+});
+
+describe("répartition des paiements entre profs", () => {
+  it("partage sans perdre de dirham", () => {
+    expect(splitAmount(1000, [300, 250, 200, 150, 150])).toEqual([286, 238, 190, 143, 143]);
+    expect(splitAmount(500, [250, 250])).toEqual([250, 250]);
+    expect(splitAmount(101, [0, 0])).toEqual([51, 50]);
+  });
+
+  it("un pack est partagé selon le prix de chaque matière, jamais compté deux fois", () => {
+    const singlePrice = new Map([["1BAC:MATH", 250], ["1BAC:FR", 300], ["2BAC:SVT", 250]]);
+    const teachers: Record<string, string> = { MATH: "lamine", FR: "mohcine", SVT: "owner" };
+    const { byTeacher, unattributed } = attributeRevenue({
+      payments: [
+        { amount: 550, studentId: "s1", levelCode: "1BAC", subjects: ["MATH", "FR"], periodMonth: "2026-12-01" },
+        { amount: 250, studentId: "s2", levelCode: "2BAC", subjects: ["SVT"], periodMonth: "2026-12-01" },
+        { amount: 100, studentId: "s3", levelCode: "2BAC", subjects: ["SVT"], periodMonth: "2026-12-01" },
+      ],
+      singlePrice,
+      teacherFor: (student, subject) => (student === "s3" ? null : teachers[subject]),
+    });
+    expect(Object.fromEntries(byTeacher)).toEqual({ lamine: 250, mohcine: 300, owner: 250 });
+    expect(unattributed).toBe(100);
+  });
+});
+
+it("écrit le nombre d'élèves correctement", () => {
+  expect([0, 1, 2, 10, 11, 78].map(studentsInDarija)).toEqual([
+    "حتى تلميذ", "تلميذ واحد", "جوج تلامذ", "10 تلامذ", "11 تلميذ", "78 تلميذ",
+  ]);
 });

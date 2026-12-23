@@ -42,7 +42,7 @@ export function ListenButton({ text, small = false }: { text: string; small?: bo
   );
 }
 
-/** Remet les chiffres à jour quand on rouvre la page sur le téléphone. */
+/** Remet les chiffres à jour chaque minute et quand on rouvre la page sur le téléphone. */
 export function RefreshOnReturn() {
   const router = useRouter();
   useEffect(() => {
@@ -50,7 +50,11 @@ export function RefreshOnReturn() {
       if (document.visibilityState === "visible") router.refresh();
     };
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    const timer = setInterval(refresh, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      clearInterval(timer);
+    };
   }, [router]);
   return null;
 }
