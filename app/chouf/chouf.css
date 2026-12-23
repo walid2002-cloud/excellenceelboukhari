@@ -80,19 +80,6 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .is-in > .ch-bar, .is-in .ch-bar { animation: ch-fill .8s cubic-bezier(.2, .8, .2, 1); }
 @keyframes ch-fill { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 
-/* Les charges, jour par jour */
-.ch-days { margin: 0; padding: 0; list-style: none; }
-.ch-days li + li { border-top: 1px solid var(--line); }
-.ch-days summary { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; font-size: 19px; cursor: pointer; list-style: none; }
-.ch-days summary::-webkit-details-marker { display: none; }
-.ch-days summary > svg { flex: none; color: var(--soft); transition: transform .2s ease; }
-.ch-days details[open] > summary > svg { transform: rotate(180deg); }
-.ch-days summary .ch-money { font-size: 24px; }
-.ch-day-name { flex: 1; min-width: 0; color: var(--soft); }
-.ch-day-name b { margin-inline-end: 4px; color: var(--ink); }
-.ch-days dl, .ch-days .ch-date { margin-bottom: 14px; }
-.ch-days dt { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
-
 /* Le total du propriétaire */
 .ch-win { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: center; }
 .ch-total { display: grid; gap: 4px; padding: 22px 24px; border-radius: var(--leaf); background: var(--gold); color: var(--night); }
@@ -178,4 +165,4 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
   /* Sur téléphone, le détail monte du bas de l'écran, près du pouce. */
   .ch-detail { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
 }
-@media (prefers-reduced-motion: reduce) { .is-in .ch-bar { animation: none; } .ch-move, .ch-days summary > svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .is-in .ch-bar { animation: none; } .ch-move { transition: none; } }
