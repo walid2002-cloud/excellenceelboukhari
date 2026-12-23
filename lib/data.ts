@@ -8,7 +8,7 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
-import { attributeRevenue, computeSimpleOverview, type SimpleOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, overviewCharges, type DailyOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2346,23 +2346,20 @@ export type TeacherFollowUp = {
   unpaid: TeacherFollowUpUnpaid[];
 };
 
-/**
- * Suivi par professeur : élèves payés / non payés pour le mois.
- * Ne renvoie aucun montant de salaire (accessible au secrétariat).
- */
-/** Page en darija : totaux seulement, aucun nom d'élève. `db` = client serveur, après contrôle du compte. */
-export async function getSimpleOverview(db: Db, day: string, today: string): Promise<SimpleOverview> {
+/** Lecture serveur réservée à requireViewer : détail limité au jour choisi. */
+export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview> {
   const month = `${today.slice(0, 7)}-01`;
   const from = day < month ? day : month;
-  const [entries, expenses, report, salaryCharges, members, plans, levels] = await Promise.all([
+  const [entries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
     allRows((a, b) =>
       db.from("payments")
         .select("id, amount_dh, paid_on, student_id, installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
         .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
-      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses!inner(voided_at, category:expense_categories(code))").is("voided_at", null).is("expense.voided_at", null)
-        .gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
+      db.from("center_expenses")
+        .select("id, label, due_date, category:expense_categories(code), payments:expense_payments(amount_dh, voided_at)")
+        .is("voided_at", null).gte("due_date", from).lte("due_date", today).order("id").range(a, b),
     ),
     getTeacherReport(db, month, undefined, "students"),
     salaryChargesOfMonth(db, month),
@@ -2371,6 +2368,10 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     ),
     getPlans(db),
     getLevels(db),
+    allRows((a, b) =>
+      db.from("students").select("id, first_name, last_name, level:levels(name)")
+        .eq("enrolled_on", day).order("last_name").order("id").range(a, b),
+    ),
   ]);
 
   const levelCode = new Map(levels.map((level) => [level.id, level.code]));
@@ -2427,21 +2428,26 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     };
   });
 
-  return computeSimpleOverview({
+  const movements = overviewCharges(expenses);
+  const overview = computeSimpleOverview({
     day,
     month,
     monthTo: today,
     entries: entries.map((row) => ({ amount: row.amount_dh as number, paidOn: row.paid_on as string })),
-    expenses: expenses.map((row) => ({
-      amount: row.amount_dh as number,
-      paidOn: row.paid_on as string,
-      categoryCode: (row.expense?.category?.code as string) ?? null,
-    })),
+    expenses: movements,
     teachers,
     unattributed: revenue.unattributed,
     unassignedSalaries: salaryCharges.unassigned,
     missingRules: report.missing.map((item) => `${item.levelCode} ${item.subjectName}`),
   });
+  return {
+    ...overview,
+    dailyCharges: movements.filter((row) => row.paidOn === day).map(({ label, amount }) => ({ label, amount })),
+    registrations: students.map((student) => ({
+      name: [student.first_name, student.last_name].filter(Boolean).join(" "),
+      level: student.level?.name ?? "",
+    })),
+  };
 }
 
 export async function getTeacherFollowUp(db: Db, month: string): Promise<TeacherFollowUp[]> {

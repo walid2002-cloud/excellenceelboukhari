@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { combinedGain, gainForOwner, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
@@ -151,4 +151,26 @@ it("écrit le nombre d'élèves correctement", () => {
   expect([0, 1, 2, 10, 11, 78].map(studentsInDarija)).toEqual([
     "حتى تلميذ", "تلميذ واحد", "جوج تلامذ", "10 تلامذ", "11 تلميذ", "78 تلميذ",
   ]);
+});
+
+it("garde 100 % des cours du propriétaire sans ajouter une deuxième fois sa rémunération", () => {
+  const view = computeSimpleOverview({
+    ...base, entries: [{ amount: 1500, paidOn: base.day }],
+    teachers: [prof({ id: "owner", revenue: 1000, salary: 400 }), prof({ revenue: 500, salary: 300 })],
+    expenses: [{ amount: 100, paidOn: base.day, categoryCode: "other" }],
+  });
+  expect(view.teachers.map(gainForOwner)).toEqual([1000, 200]);
+  expect(combinedGain(view.teachers)).toBe(1200);
+  expect(view.net.profit).toBe(700);
+  expect(view.owner.total).toBe(1100);
+});
+
+it("regroupe les règlements actifs à la date admin, sans salaire ni report au lendemain", () => {
+  const row = { label: "Eau", due_date: "2026-12-22", category: null,
+    payments: [{ amount_dh: 200, voided_at: null }, { amount_dh: 50, voided_at: null }, { amount_dh: 90, voided_at: "annulé" }] };
+  const expenses = overviewCharges([row, { ...row, category: { code: "salaries" } }]);
+  expect(expenses.length).toBe(1);
+  expect(computeSimpleOverview({ ...base, expenses }).day.out).toBe(0);
+  expect(computeSimpleOverview({ ...base, expenses, day: row.due_date }).day.out).toBe(250);
+  expect(computeSimpleOverview({ ...base, expenses }).month.out).toBe(250);
 });

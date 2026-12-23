@@ -4947,3 +4947,23 @@ html[dir="rtl"] .tsc-track span { transform-origin: right; background: linear-gr
   .ch-row dd { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .ch-block, .ch-head, .ch-tile, .ch-icon { animation: none; } .ch-bar i { transition: none; } }
+
+.ch-open { cursor: pointer; border: 0; width: 100%; font-family: inherit; }
+.ch-open:hover { box-shadow: inset 0 0 0 2px currentColor; }
+.ch-open:focus-visible, .ch-detail button:focus-visible { outline: 3px solid #5548eb; outline-offset: 2px; }
+.ch-action { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; margin-top: 6px; }
+.ch-detail { margin: auto; padding: 0; border: 0; width: min(460px, 92vw); max-height: 80dvh; border-radius: 22px; background: white; color: #19163d; text-align: right; }
+.ch-detail::backdrop { background: #17133975; }
+.ch-detail header, .ch-detail li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; }
+.ch-detail header, .ch-detail footer { background: #f0efff; position: sticky; }
+.ch-detail header { top: 0; }
+.ch-detail h3 { margin: 0; font-size: 20px; font-weight: 800; }
+.ch-detail button { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: white; cursor: pointer; }
+.ch-detail ul { list-style: none; margin: 0; padding: 0; }
+.ch-detail li { border-bottom: 1px solid #eeedf7; overflow-wrap: anywhere; }
+.ch-detail strong { color: #4c39bc; flex-shrink: 0; max-width: 46%; }
+.ch-detail footer { bottom: 0; padding: 14px 20px; font-weight: 800; }
+.ch-detail p { padding: 30px 16px; text-align: center; }
+.ch-calc { margin-top: 12px; }
+.ch-calc summary { cursor: pointer; color: #5040c5; font-weight: 700; padding-block: 7px; }
+.ch-calc[open] summary { margin-bottom: 8px; }

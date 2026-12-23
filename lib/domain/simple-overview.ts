@@ -170,3 +170,34 @@ export function studentsInDarija(count: number): string {
   if (count === 2) return "جوج تلامذ";
   return `${count} ${count <= 10 ? "تلامذ" : "تلميذ"}`;
 }
+
+type AdminCharge = {
+  label: string;
+  due_date: string;
+  category: { code: string | null } | null;
+  payments: { amount_dh: number; voided_at: string | null }[];
+};
+
+// La date de la fiche admin fait foi, même si le règlement a été saisi plus tard.
+export function overviewCharges(rows: AdminCharge[]) {
+  return rows.flatMap((row) => {
+    const categoryCode = row.category?.code ?? null;
+    if (categoryCode === SALARY_CATEGORY_CODE) return [];
+    const amount = row.payments.reduce((sum, p) => p.voided_at ? sum : sum + Number(p.amount_dh), 0);
+    return amount > 0 ? [{ label: row.label, amount, paidOn: row.due_date, categoryCode }] : [];
+  });
+}
+
+export type DailyOverview = SimpleOverview & {
+  registrations: { name: string; level: string }[];
+  dailyCharges: { label: string; amount: number }[];
+};
+
+// Le propriétaire conserve à la fois sa rémunération et la part du centre.
+export function gainForOwner(teacher: SimpleTeacher) {
+  return teacher.isOwner ? teacher.revenue : teacher.centerShare;
+}
+
+export function combinedGain(teachers: SimpleTeacher[]) {
+  return teachers.reduce((sum, teacher) => sum + gainForOwner(teacher), 0);
+}

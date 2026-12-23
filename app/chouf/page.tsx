@@ -13,7 +13,7 @@ export default async function ChoufPage({ searchParams }: { searchParams: Promis
   const today = todayInCasablanca();
   const yesterday = params.jour === "hier";
   const day = yesterday ? shiftDay(today, -1) : today;
-  // Ce compte n'a aucun droit de lecture dans la base : le serveur lit pour lui et ne donne que les totaux.
+  // Ce compte n'a aucun droit de lecture dans la base : le serveur lit pour lui et limite le détail aux noms, niveaux et dépenses du jour.
   const overview = await getSimpleOverview(createAdminClient(), day, today);
   return <DarijaOverview overview={overview} day={day} today={today} yesterday={yesterday} isAdmin={profile.role === "admin"} />;
 }

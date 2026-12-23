@@ -31,7 +31,7 @@ function matchesStatusFilter(status: ExpenseStatus, filter?: string): boolean {
 
 export function ChargesWorkspace({
   month,
-  today,
+  today: serverToday,
   locale,
   manage,
   categories,
@@ -52,6 +52,22 @@ export function ChargesWorkspace({
   initialSettleId?: string;
   pdfHref: string;
 }) {
+  // Un formulaire laissé ouvert suit la date du Maroc, sauf date choisie manuellement.
+  const [today, setToday] = useState(serverToday);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const sync = () => {
+      clearTimeout(timer);
+      setToday(todayInCasablanca());
+      timer = setTimeout(sync, 60_050 - Date.now() % 60_000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [serverToday]);
   const m = getMessages(locale);
   const tag = localeTag(locale);
 
@@ -447,8 +463,8 @@ export function ChargesWorkspace({
               <input
                 type="date"
                 name="due_date"
-                value={dateTouched ? expenseDate : todayInCasablanca()}
-                max={todayInCasablanca()}
+                value={dateTouched ? expenseDate : today}
+                max={today}
                 onChange={(e) => {
                   setExpenseDate(e.target.value);
                   setDateTouched(true);
@@ -639,7 +655,7 @@ export function ChargesWorkspace({
                     <input
                       type="date"
                       value={editDraft.date}
-                      max={todayInCasablanca()}
+                      max={today}
                       onChange={(e) => setEditDraft((d) => ({ ...d, date: e.target.value }))}
                       required
                       disabled={editBusy}

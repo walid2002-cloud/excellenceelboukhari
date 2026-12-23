@@ -1,6 +1,7 @@
+import { DayDetails } from "@/components/day-details";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Briefcase, CalendarDays, Crown, GraduationCap,
+  AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarDays, Crown, GraduationCap,
   HandCoins, LogOut, PiggyBank, Sun, Users, Wallet,
 } from "lucide-react";
 import { CountUp } from "@/components/count-up";
@@ -9,7 +10,7 @@ import { ListenButton, RefreshOnReturn } from "@/components/listen-button";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
 import { dirhamsInDarija as dh, numberToDarija } from "@/lib/domain/darija-numbers";
-import { studentsInDarija, type SimpleOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { combinedGain, gainForOwner, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
 type Tone = "in" | "out" | "left" | "pay" | "gold";
 
@@ -55,19 +56,10 @@ function Row({ label, value, tone }: { label: string; value: React.ReactNode; to
 }
 
 function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
-  const rates = teacher.rates.filter((rate) => rate > 0);
-  const n = numberToDarija;
+  const gain = gainForOwner(teacher);
   const say = teacher.isOwner
-    ? [
-        `نتا عندك ${n(teacher.students)} ديال التلامذ، خلصو ${n(teacher.paidStudents)} ومازال ${n(teacher.unpaidStudents)}.`,
-        `دخّلتي للسنتر ${dh(teacher.revenue)}. الخلصة ديالك ${dh(teacher.salary)}، تخلّصتي ${dh(teacher.paidOut)}، وباقي ليك ${dh(teacher.remaining)}.`,
-        `السنتر ربح معاك ${dh(teacher.centerShare)}.`,
-      ].join(" ")
-    : [
-        `${teacher.name} عندو ${n(teacher.students)} ديال التلامذ، خلصو ${n(teacher.paidStudents)} ومازال ${n(teacher.unpaidStudents)}.`,
-        `دخّل للسنتر ${dh(teacher.revenue)}. الخلصة ديالو ${dh(teacher.salary)}، تخلّص ${dh(teacher.paidOut)}، وباقي ليه ${dh(teacher.remaining)}.`,
-        `السنتر ربح معاه ${dh(teacher.centerShare)}.`,
-      ].join(" ");
+    ? `عندك ${numberToDarija(teacher.students)} ديال التلامذ. اللي خلصو التلامذ ديالك كامل ليك، ${dh(gain)}.`
+    : `${teacher.name}، عندو ${numberToDarija(teacher.students)} ديال التلامذ. ربحتي معاه ${dh(gain)}.`;
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
       <div className="ch-prof-head">
@@ -83,40 +75,34 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
         <span className="ch-chip-no">مازال ما خلصوش: <b>{teacher.unpaidStudents}</b></span>
       </div>
       <dl className="ch-rows">
-        <Row label="شحال دخّل للسنتر" value={<Money value={teacher.revenue} />} tone="t-in" />
-        <Row
-          label="النسبة ديال الأستاذ"
-          value={
-            <span className="ch-rate">
-              {teacher.percent != null ? <b>{teacher.percent}%</b> : <b>—</b>}
-              <small>{rates.length ? `${rates.join(" / ")} درهم على كل تلميذ خلّص` : "ما كاين حتى مبلغ محدد"}</small>
-            </span>
-          }
-        />
-        <Row label="خلصة الأستاذ" value={<Money value={teacher.salary} />} tone="t-pay" />
-        <Row label="شحال تخلّص" value={<Money value={teacher.paidOut} />} />
-        <Row label="شحال باقي ليه" value={<Money value={teacher.remaining} />} tone={teacher.remaining ? "t-out" : undefined} />
-        <Row label="شحال ربح السنتر معاه" value={<Money value={teacher.centerShare} />} tone={teacher.centerShare < 0 ? "t-out" : "t-gold"} />
+        <Row label={teacher.isOwner ? "فلوس تلامذك كاملة ليك (100٪)" : "شحال ربحتي معاه"}
+          value={<Money value={gain} />} tone={gain < 0 ? "t-out" : "t-in"} />
       </dl>
-      {teacher.overpaid > 0 ? (
-        <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> تخلّص كثر من الخلصة ديالو ب {teacher.overpaid.toLocaleString("fr-FR")} درهم. خاص يتشاف.</p>
-      ) : null}
-      <span className="ch-bar" aria-hidden="true">
-        <i style={{ inlineSize: `${teacher.salary > 0 ? Math.min(100, Math.round((teacher.paidOut / teacher.salary) * 100)) : teacher.paidOut > 0 ? 100 : 0}%` }} />
-      </span>
+      {!teacher.isOwner && (
+        <details className="ch-calc">
+          <summary>كيفاش تحسبات؟</summary>
+          <dl className="ch-rows">
+            <Row label="اللي خلّصو التلامذ" value={<Money value={teacher.revenue} />} />
+            <Row label="اللي تخلّص الأستاذ" value={<Money value={teacher.paidOut} />} />
+            <Row label="اللي باقي ليه" value={<Money value={teacher.remaining} />} />
+          </dl>
+          {teacher.overpaid > 0 && <p className="ch-note">تخلّص كثر من حقو بـ {teacher.overpaid} درهم.</p>}
+        </details>
+      )}
     </InView>
   );
 }
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens, bouton pour écouter. */
 export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
-  overview: SimpleOverview;
+  overview: DailyOverview;
   day: string;
   today: string;
   yesterday: boolean;
   isAdmin: boolean;
 }) {
-  const { teachers, totals, net, owner } = overview;
+  const { teachers, net, owner } = overview;
+  const gain = combinedGain(teachers);
   const dayName = yesterday ? "البارح" : "اليوم";
   const first = `${today.slice(0, 7)}-01`;
 
@@ -142,8 +128,24 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
           <Link href="/chouf?jour=hier" scroll={false} aria-current={yesterday ? "true" : undefined}>البارح</Link>
         </nav>
         <div className="ch-trio" key={day}>
-          <Card tone="in" icon={<ArrowDown size={30} strokeWidth={3} />} name="دخلو" value={overview.day.in} hint="اللي خلّصو التلامذ" />
-          <Card tone="out" icon={<ArrowUp size={30} strokeWidth={3} />} name="خرجو" value={overview.day.out} hint="مصاريف السنتر، بلا خلصة الأساتذة" />
+          <DayDetails tone="in" title={`التلامذ اللي تسجلو ${dayName}`} date={formatDay(day, "ar-MA")}
+            action="شوف شكون تسجّل" empty="ما تسجّل حتى تلميذ فهاد النهار"
+            rows={overview.registrations.map(({ name, level }) => ({ label: name, detail: level }))}
+            total={`عدد التلامذ اللي تسجلو: ${overview.registrations.length}`}>
+            <span className="ch-icon" aria-hidden="true"><ArrowDown size={30} strokeWidth={3} /></span>
+            <span className="ch-name">دخلو</span>
+            <Money value={overview.day.in} />
+            <span className="ch-hint">اللي خلّصو التلامذ</span>
+          </DayDetails>
+          <DayDetails tone="out" title={`مصاريف ${dayName}`} date={formatDay(day, "ar-MA")}
+            action="شوف المصاريف" empty="ما كاين حتى مصروف فهاد النهار"
+            rows={overview.dailyCharges.map(({ label, amount }) => ({ label, detail: `${amount.toLocaleString("fr-FR")} درهم` }))}
+            total={`المجموع: ${overview.day.out.toLocaleString("fr-FR")} درهم`}>
+            <span className="ch-icon" aria-hidden="true"><ArrowUp size={30} strokeWidth={3} /></span>
+            <span className="ch-name">خرجو</span>
+            <Money value={overview.day.out} />
+            <span className="ch-hint">مصاريف السنتر بلا خلصة الأساتذة</span>
+          </DayDetails>
           <Card tone="left" icon={<Wallet size={28} />} name="بقاو" value={overview.day.left} hint="دخلو ناقص خرجو" result />
         </div>
       </section>
@@ -160,59 +162,31 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
         </div>
       </section>
 
-      <section className="ch-block" aria-labelledby="ch-net">
-        <Title
-          id="ch-net"
-          icon={<PiggyBank size={28} aria-hidden="true" />}
-          say={`هاد الشهر دخلو للسنتر ${dh(net.income)}. خلصة الأساتذة ${dh(net.salaries)}، والمصاريف ${dh(net.charges)}. الربح الصافي ديال السنتر هو ${dh(net.profit)}.`}
-        >
-          شحال ربح السنتر هاد الشهر؟
-        </Title>
-        <div className="ch-quad">
-          <Card tone="in" icon={<ArrowDown size={28} strokeWidth={3} />} name="مجموع المداخيل ديال السنتر" value={net.income} />
-          <Card tone="pay" icon={<GraduationCap size={28} />} name="مجموع خلصة الأساتذة" value={net.salaries} hint="اللي تخلّص + اللي باقي" />
-          <Card tone="out" icon={<ArrowUp size={28} strokeWidth={3} />} name="مجموع مصاريف السنتر" value={net.charges} />
-          <Card tone="gold" icon={<PiggyBank size={28} />} name="الربح الصافي ديال السنتر" value={net.profit} result />
-        </div>
-      </section>
-
-      <section className="ch-block ch-owner" aria-labelledby="ch-owner">
-        <Title
-          id="ch-owner"
-          icon={<Crown size={28} aria-hidden="true" />}
-          say={`خلصتك كأستاذ هي ${dh(owner.salary)}، وربحك من السنتر ${dh(owner.center)}، يعني مجموع الربح ديالك هو ${dh(owner.total)}.`}
-        >
-          آ ميسي ديال SVT، شحال ربحتي هاد الشهر؟
+      <section className="ch-block" aria-labelledby="ch-all">
+        <Title id="ch-all" icon={<HandCoins size={28} aria-hidden="true" />}
+          say={`مع كاع الأساتذة ربحتي ${dh(gain)} قبل المصاريف. الربح الصافي ديال السنتر ${dh(net.profit)}. ومع خلصتك، المجموع ديالك ${dh(owner.total)}.`}>
+          شحال ربحتي هاد الشهر؟
         </Title>
         <div className="ch-trio">
-          <Card tone="pay" icon={<Briefcase size={28} />} name="خلصتك كأستاذ" value={owner.salary} />
-          <Card tone="gold" icon={<PiggyBank size={28} />} name="ربحك من السنتر" value={owner.center} result />
-          <Card tone="gold" icon={<Crown size={28} />} name="مجموع الربح ديالك" value={owner.total} result />
+          <Card tone="in" icon={<GraduationCap size={28} />} name="مع كاع الأساتذة" value={gain}
+            hint="فيها فلوس تلامذك كاملة، قبل المصاريف" result />
+          <Card tone="left" icon={<PiggyBank size={28} />} name="الصافي ديال السنتر" value={net.profit}
+            hint="من بعد مصاريف السنتر وخلصة كاع الأساتذة" result />
+          <Card tone="gold" icon={<Crown size={28} />} name="المجموع ديالك" value={owner.total}
+            hint="الصافي ديال السنتر مع خلصتك" result />
         </div>
-        {owner.salaryMissing ? (
-          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {owner.found ? "الخلصة ديالك كأستاذ ما مكتوباش فالسيستيم (0 درهم على كل تلميذ ديال 2BAC SVT)، داكشي علاش باينة 0 درهم. خاصها تتكتب باش يتحسب الربح مزيان." : "ما لقيناش الحساب ديالك كأستاذ فالسيستيم."}</p>
-        ) : null}
-      </section>
-
-      <section className="ch-block" aria-labelledby="ch-all">
-        <Title
-          id="ch-all"
-          icon={<HandCoins size={28} aria-hidden="true" />}
-          say={`الأساتذة دخّلو ${dh(totals.revenue)}. الخلصة ديالهم ${dh(totals.salary)}، تخلّصو ${dh(totals.paid)}، ومازال خاصهم ${dh(totals.remaining)}. السنتر ربح مع كاع الأساتذة ${dh(totals.centerShare)}.`}
-        >
-          الحساب ديال كاع الأساتذة
-        </Title>
-        <dl className="ch-rows ch-sum">
-          <Row label="مجموع الفلوس اللي دخّلو الأساتذة" value={<Money value={totals.revenue} />} tone="t-in" />
-          <Row label="مجموع خلصة الأساتذة" value={<Money value={totals.salary} />} tone="t-pay" />
-          <Row label="مجموع الفلوس اللي تخلّصو" value={<Money value={totals.paid} />} />
-          <Row label="مجموع الفلوس اللي مازال خاصهم يتخلّصو" value={<Money value={totals.remaining} />} tone={totals.remaining ? "t-out" : undefined} />
-          {totals.overpaid > 0 ? <Row label="تخلّصو كثر من الخلصة ديالهم" value={<Money value={totals.overpaid} />} tone="t-out" /> : null}
-          <Row label="مجموع ربح السنتر مع كاع الأساتذة" value={<Money value={totals.centerShare} />} tone="t-gold" />
-        </dl>
-        <p className="ch-date">هاد الربح قبل ما نحيدو مصاريف السنتر.</p>
+        {!owner.found && <p className="ch-note">ما لقيناش الحساب ديالك كأستاذ. خاص تراجع المجموع.</p>}
+        {overview.missingRules.length > 0 && <p className="ch-note">الحساب مؤقت، كاينين خلصات خاصها تتراجع.</p>}
+        <details className="ch-calc">
+          <summary>كيفاش تحسب الربح؟</summary>
+          <dl className="ch-rows">
+            <Row label="كلشي اللي دخل للسنتر" value={<Money value={net.income} />} />
+            <Row label="خلصات الأساتذة الآخرين" value={<Money value={net.salaries - owner.salary} />} />
+            <Row label="خلصتك كأستاذ" value={<Money value={owner.salary} />} />
+            <Row label="مصاريف السنتر" value={<Money value={net.charges} />} />
+          </dl>
         {overview.unattributed > 0 ? (
-          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unattributed.toLocaleString("fr-FR")} درهم دخلو هاد الشهر ولكن ما مربوطينش بحتى أستاذ (تلميذ بلا قسم).</p>
+          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unattributed.toLocaleString("fr-FR")} درهم دخلو هاد الشهر ولكن ما مربوطينش بحتى أستاذ. محسوبين غير فمداخيل السنتر.</p>
         ) : null}
         {overview.unassignedSalaries > 0 ? (
           <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unassignedSalaries.toLocaleString("fr-FR")} درهم ديال الخلصة مكتوبين فالمصاريف بلا سمية الأستاذ. محسوبين فالربح.</p>
@@ -220,11 +194,12 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
         {overview.missingRules.length ? (
           <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> ما كاينش مبلغ الخلصة ل: <bdi>{overview.missingRules.join("، ")}</bdi>.</p>
         ) : null}
+        </details>
       </section>
 
       <section className="ch-block" aria-labelledby="ch-profs">
         <Title id="ch-profs" icon={<GraduationCap size={28} aria-hidden="true" />} say={`عندك ${numberToDarija(teachers.length)} ديال الأساتذة هاد الشهر.`}>
-          حساب الأساتذة
+          شحال ربحتي مع كل أستاذ؟
         </Title>
         {teachers.length === 0 ? <p className="ch-date">ما كاين حتى أستاذ هاد الشهر.</p> : null}
         <ul className="ch-profs">
