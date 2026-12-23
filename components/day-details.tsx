@@ -11,12 +11,13 @@ export function DayDetails({ tone, title, date, action, children, rows, empty, t
   const heading = useId();
   return (
     <>
-      <button type="button" className={`ch-tile ch-${tone} ch-open`} aria-haspopup="dialog"
+      <button type="button" className={`ch-move ch-${tone}`} aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}>
         {children}
         <span className="ch-action">{action}<ChevronLeft size={16} aria-hidden="true" /></span>
       </button>
-      <dialog ref={dialog} className="ch-detail" aria-labelledby={heading} dir="rtl">
+      <dialog ref={dialog} className="ch-detail" aria-labelledby={heading} dir="rtl"
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
         <header>
           <div><h3 id={heading}>{title}</h3><small>{date}</small></div>
           <button type="button" aria-label="سدّ" onClick={() => dialog.current?.close()}><X /></button>

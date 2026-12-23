@@ -66,11 +66,18 @@ describe("computeCaisse", () => {
 });
 
 describe("journée marocaine", () => {
-  it("une charge saisie à 01:22 au Maroc le 23 est du 23, pas du 22", async () => {
+  // Le Maroc est passé définitivement à UTC+0 le 20 septembre 2026 (tzdata 2026c ou plus récent).
+  it("depuis le 20 septembre 2026, le jour change à minuit UTC", async () => {
     const { todayInCasablanca } = await import("@/lib/dates");
     expect(todayInCasablanca(new Date("2026-12-23T00:22:46Z"))).toBe("2026-12-23");
-    expect(todayInCasablanca(new Date("2026-12-22T22:59:59Z"))).toBe("2026-12-22");
-    expect(todayInCasablanca(new Date("2026-12-22T23:00:00Z"))).toBe("2026-12-23");
+    expect(todayInCasablanca(new Date("2026-12-22T23:59:59Z"))).toBe("2026-12-22");
+    expect(todayInCasablanca(new Date("2026-12-23T00:00:00Z"))).toBe("2026-12-23");
+  });
+
+  it("avant le 20 septembre 2026 (UTC+1), le jour changeait à 23:00 UTC", async () => {
+    const { todayInCasablanca } = await import("@/lib/dates");
+    expect(todayInCasablanca(new Date("2026-07-22T22:59:59Z"))).toBe("2026-07-22");
+    expect(todayInCasablanca(new Date("2026-07-22T23:00:00Z"))).toBe("2026-07-23");
   });
 
   it("une date choisie n'est jamais décalée ni dans le futur", async () => {

@@ -1,0 +1,168 @@
+/* Page en darija (lecture seule).
+   Une couleur par sens : vert = entré, rouge = sorti, or = ce qui revient au propriétaire.
+   --leaf reprend les coins du logo : deux grands arrondis opposés, deux petits. */
+.ch-page {
+  --night: #1b1764; --ink: #15133a; --soft: #56527f; --line: #e4e1f5; --mist: #f5f4fd;
+  --in: #087a5c; --in-fill: #12a67f; --out: #c42b12; --out-fill: #ec5b3f; --gold: #fdb944;
+  --leaf: 36px 10px 36px 10px;
+  max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px;
+  font-family: var(--font-tajawal), var(--font-poppins), sans-serif; color: var(--ink);
+}
+.ch-page small { font-weight: 400; }
+.ch-wait { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 60vh; font-size: 22px; text-align: center; }
+.ch-page a:focus-visible, .ch-page button:focus-visible, .ch-page summary:focus-visible { outline: 3px solid #524efd; outline-offset: 3px; }
+
+.ch-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.ch-logo { flex: none; width: 76px; height: auto; }
+.ch-head h1 { flex: 1; min-width: 0; margin: 0; font-size: clamp(21px, 4.4vw, 30px); line-height: 1.35; text-wrap: balance; }
+.ch-back { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px; border: 1px solid #d9d6f0; border-radius: 12px; background: #fff; font-weight: 700; }
+
+.ch-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 46px; margin-bottom: 16px; }
+.ch-title h2 { margin: 0; font-size: clamp(23px, 5vw, 30px); line-height: 1.3; text-wrap: balance; }
+.ch-date { margin: 2px 0 0; font-size: 17px; color: var(--soft); }
+.ch-listen { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: #524efd; color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.ch-listen.is-small { padding: 0; background: #efeeff; color: #3d39d8; }
+.ch-listen.is-on { background: #0c7a5f; color: #fff; }
+
+.ch-money { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ch-money small { font-size: .5em; font-weight: 700; }
+.ch-name { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.ch-hint { font-size: 16px; line-height: 1.4; }
+.t-in { color: var(--in); }
+.t-out { color: var(--out); }
+.is-pos .ch-money { color: var(--in); }
+.is-neg .ch-money { color: var(--out); }
+
+/* Aujourd'hui / hier : le bloc le plus fort de la page */
+.ch-hero { margin-bottom: 18px; padding: 24px; border-radius: var(--leaf); background: var(--night); color: #fff; }
+/* Le thème général force les titres en noir. */
+html[data-theme="dark"] .ch-hero h2 { color: #fff; }
+.ch-hero .ch-date { color: #cfccf5; }
+.ch-hero a:focus-visible, .ch-hero button:focus-visible { outline-color: var(--gold); }
+.ch-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #100d45; }
+.ch-switch a { display: grid; place-items: center; min-height: 50px; border-radius: 12px; color: #cfccf5; font-size: 19px; font-weight: 700; }
+.ch-switch a[aria-current] { background: #fff; color: var(--night); }
+.ch-day-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 24px; margin-top: 20px; }
+.ch-big { display: grid; gap: 4px; }
+.ch-big .ch-name { font-size: 24px; }
+.ch-big .ch-money { font-size: clamp(48px, 7.4vw, 78px); line-height: 1.1; color: #fff; }
+.ch-big .ch-money small { font-size: .34em; }
+.ch-big.is-pos .ch-money { color: #6fe3bf; }
+.ch-big.is-neg .ch-money { color: #ffa08c; }
+.ch-big .ch-hint { color: #cfccf5; }
+
+.ch-moves { display: grid; gap: 10px; }
+.ch-move { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 14px; width: 100%; padding: 14px 16px; border: 0; border-radius: 18px; font-family: inherit; text-align: start; cursor: pointer; transition: transform .15s ease; }
+.ch-move:active { transform: scale(.985); }
+.ch-move .ch-icon { grid-row: 1 / 3; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px 5px 16px 5px; color: #fff; }
+.ch-move .ch-money { grid-column: 3; font-size: clamp(25px, 4vw, 32px); line-height: 1.2; }
+.ch-move .ch-hint { grid-column: 2; }
+.ch-action { grid-column: 3; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.ch-in { background: #e2f7ef; color: #075e49; }
+.ch-in .ch-icon { background: #0f8f6f; }
+.ch-out { background: #ffeae6; color: #a12a14; }
+.ch-out .ch-icon { background: #d9472b; }
+
+.ch-block { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 24px; background: #fff; }
+
+/* Le mois */
+.ch-month { display: grid; grid-template-columns: 1fr 1fr 1.3fr; align-items: end; gap: 16px; margin: 0; }
+.ch-month dt { font-size: 20px; font-weight: 700; }
+.ch-month dt small { font-size: 16px; }
+.ch-month dd { margin: 0; font-size: clamp(25px, 4vw, 34px); line-height: 1.2; }
+.ch-month-left dd { font-size: clamp(36px, 5.6vw, 52px); }
+.ch-flow { margin-top: 16px; }
+.ch-bar { display: flex; gap: 3px; height: 10px; overflow: hidden; border-radius: 99px; background: #ffd9d1; }
+.ch-bar.is-tall { height: 18px; background: none; }
+.ch-bar i { display: block; height: 100%; background: var(--in-fill); }
+.ch-bar i.is-out { background: var(--out-fill); }
+/* La barre se remplit une fois, quand elle devient visible. */
+.is-in > .ch-bar, .is-in .ch-bar { animation: ch-fill .8s cubic-bezier(.2, .8, .2, 1); }
+@keyframes ch-fill { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+
+/* Le total du propriétaire */
+.ch-win { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: center; }
+.ch-total { display: grid; gap: 4px; padding: 22px 24px; border-radius: var(--leaf); background: var(--gold); color: var(--night); }
+.ch-total .ch-name { display: flex; align-items: center; gap: 8px; }
+.ch-total .ch-money { font-size: clamp(42px, 6.4vw, 62px); line-height: 1.15; }
+.ch-total .ch-money small { font-size: .38em; }
+.ch-parts { margin: 0; }
+.ch-parts > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; }
+.ch-parts > div + div { border-top: 1px solid var(--line); }
+.ch-parts dt { font-size: 19px; font-weight: 700; line-height: 1.35; }
+.ch-parts dt small { display: block; font-size: 16px; color: var(--soft); }
+.ch-parts dd { margin: 0; font-size: 27px; }
+.ch-rows.ch-before { margin-top: 18px; }
+
+.ch-rows { display: grid; gap: 6px; margin: 0; }
+.ch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--mist); }
+.ch-row dt { font-size: 17px; line-height: 1.4; color: var(--soft); }
+.ch-row dd { margin: 0; font-size: 22px; }
+.ch-note { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: #fff5dd; color: #7a4d00; font-size: 16px; line-height: 1.5; }
+.ch-note svg { flex: none; margin-top: 3px; }
+.ch-calc { margin-top: 10px; }
+.ch-calc summary { width: fit-content; padding-block: 10px; color: #4338ca; font-size: 17px; font-weight: 700; cursor: pointer; }
+.ch-calc[open] summary { margin-bottom: 6px; }
+
+/* Les profs : une ligne chacun, pour comparer d'un coup d'œil */
+.ch-profs { margin: 0; padding: 0; list-style: none; }
+.ch-profs li + li { border-top: 1px solid var(--line); }
+.ch-prof { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr) 48px; align-items: center; column-gap: 22px; padding: 16px 0 8px; }
+.ch-prof > .ch-listen { grid-column: 4; grid-row: 1; }
+.ch-prof.is-owner { margin: 0 -14px 10px; padding: 16px 14px; border-radius: 18px; background: #fff6e2; }
+.ch-prof-name strong { display: block; text-align: right; font-size: 21px; line-height: 1.3; overflow-wrap: anywhere; }
+.ch-prof-name strong svg { display: inline; margin-inline-end: 6px; vertical-align: -3px; color: #a36a00; }
+.ch-prof-name em { display: inline-block; margin-inline-start: 6px; padding: 2px 10px; border-radius: 999px; background: var(--gold); color: var(--night); font-size: 15px; font-style: normal; }
+.ch-prof-name > span { display: block; font-size: 17px; color: var(--soft); }
+.ch-paid p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 6px 0 0; font-size: 16px; }
+.ch-gain { display: grid; justify-items: end; }
+.ch-gain > span:first-child { font-size: 16px; color: var(--soft); text-align: end; }
+.ch-gain .ch-money { font-size: 28px; line-height: 1.2; }
+.ch-prof .ch-calc { grid-column: 1 / -1; margin-top: 0; }
+
+.ch-exit { display: grid; place-items: center; }
+.ch-exit button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 17px; cursor: pointer; }
+
+/* Détail du jour */
+.ch-detail { margin: auto; padding: 0; border: 0; width: min(460px, 92vw); max-height: 80dvh; border-radius: 24px; background: #fff; color: #15133a; text-align: right; }
+.ch-detail::backdrop { background: rgb(16 13 69 / 60%); }
+.ch-detail header, .ch-detail li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; }
+.ch-detail header, .ch-detail footer { position: sticky; background: #efeeff; }
+.ch-detail header { top: 0; }
+.ch-detail h3 { margin: 0; font-size: 21px; font-weight: 700; }
+.ch-detail header small { font-size: 16px; }
+.ch-detail button { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #fff; cursor: pointer; }
+.ch-detail ul { margin: 0; padding: 0; list-style: none; }
+.ch-detail li { border-bottom: 1px solid #eeedf7; font-size: 18px; overflow-wrap: anywhere; }
+.ch-detail strong { flex-shrink: 0; max-width: 46%; color: #4338ca; }
+.ch-detail footer { bottom: 0; padding: 14px 20px; font-size: 18px; font-weight: 700; }
+.ch-detail p { margin: 0; padding: 32px 16px; font-size: 18px; text-align: center; }
+
+@media (max-width: 760px) {
+  .ch-hero, .ch-block { padding: 18px 16px; }
+  .ch-day-grid, .ch-win { grid-template-columns: minmax(0, 1fr); }
+  .ch-day-grid { gap: 18px; }
+  .ch-big { justify-items: center; text-align: center; }
+  .ch-big .ch-money { font-size: clamp(46px, 16vw, 72px); }
+  .ch-win { gap: 8px; }
+  .ch-total .ch-money { font-size: clamp(38px, 12.5vw, 60px); }
+  .ch-month { grid-template-columns: 1fr 1fr; align-items: start; }
+  .ch-month dt small { display: block; }
+  .ch-month-left { grid-column: 1 / -1; grid-row: 1; }
+  .ch-month-left dd { font-size: clamp(38px, 12vw, 56px); }
+  .ch-prof { grid-template-columns: minmax(0, 1fr) 48px; row-gap: 12px; }
+  .ch-prof > .ch-listen { grid-column: 2; }
+  .ch-prof-name { grid-column: 1; }
+  .ch-paid, .ch-gain { grid-column: 1 / -1; }
+  .ch-gain { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ch-gain > span:first-child { text-align: start; }
+}
+@media (max-width: 480px) {
+  .ch-logo { width: 60px; }
+  .ch-move { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }
+  .ch-move .ch-icon { grid-row: 1 / 5; align-self: center; }
+  .ch-move > :not(.ch-icon) { grid-column: 2; justify-content: flex-start; }
+  /* Sur téléphone, le détail monte du bas de l'écran, près du pouce. */
+  .ch-detail { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .is-in .ch-bar { animation: none; } .ch-move { transition: none; } }
