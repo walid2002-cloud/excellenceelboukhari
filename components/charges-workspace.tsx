@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createCenterExpense,
   recordExpensePayment,
+  updateCenterExpense,
   voidCenterExpense,
   voidExpensePayment,
 } from "@/lib/actions";
@@ -248,6 +249,79 @@ export function ChargesWorkspace({
     }
   }
 
+  // --- Edit (Modifier) state ---
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ label: "", amount: "", categoryId: "", date: "" });
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  function openEdit(row: ExpenseItem) {
+    setSettlingId(null);
+    setEditingId(row.id);
+    setEditDraft({ label: row.label, amount: String(row.amountDue), categoryId: row.categoryId, date: row.dueDate });
+    setEditError(null);
+  }
+
+  async function handleEditSubmit(event: React.FormEvent<HTMLFormElement>, row: ExpenseItem) {
+    event.preventDefault();
+    if (editBusy) return;
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      const fd = new FormData();
+      fd.set("expense_id", row.id);
+      fd.set("label", editDraft.label.trim());
+      fd.set("amount_due_dh", editDraft.amount);
+      fd.set("category_id", editDraft.categoryId);
+      fd.set("due_date", editDraft.date);
+      const res = await updateCenterExpense({}, fd);
+      if (res.error) {
+        setEditError(res.error);
+        return;
+      }
+      const exp = res.expense;
+      const pay = res.payment;
+      if (exp) {
+        setRows((prev) =>
+          prev
+            .map((item) => {
+              if (item.id !== row.id) return item;
+              const payments = pay
+                ? [
+                    ...item.payments.map((p) => ({ ...p, voided: true })),
+                    { id: pay.id, amount: pay.amount, paidOn: pay.paidOn, method: pay.method, notes: pay.notes, voided: false },
+                  ]
+                : item.payments;
+              const paid = payments.filter((p) => !p.voided).reduce((sum, p) => sum + p.amount, 0);
+              return {
+                ...item,
+                label: exp.label,
+                categoryId: exp.categoryId,
+                categoryName: categoryMap.get(exp.categoryId) ?? item.categoryName,
+                amountDue: exp.amountDue,
+                periodMonth: exp.periodMonth,
+                dueDate: exp.dueDate,
+                payments,
+                paid,
+                remaining: Math.max(0, exp.amountDue - paid),
+                status: computeExpenseStatus(exp.amountDue, paid, exp.dueDate, today),
+              };
+            })
+            .filter(
+              (item) =>
+                item.periodMonth.slice(0, 7) === month.slice(0, 7) &&
+                (!selectedCategory || item.categoryId === selectedCategory) &&
+                matchesStatusFilter(item.status, selectedStatus),
+            ),
+        );
+      }
+      setEditingId(null);
+      setSettleFeedback({ ok: res.ok ?? "Charge modifiée." });
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
   // --- Void expense / void payment ---
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
 
@@ -477,11 +551,22 @@ export function ChargesWorkspace({
                     <button
                       type="button"
                       className="btn-ghost"
-                      onClick={() => (isSettlingThis ? setSettlingId(null) : openSettle(row))}
+                      onClick={() => {
+                        setEditingId(null);
+                        if (isSettlingThis) setSettlingId(null);
+                        else openSettle(row);
+                      }}
                     >
                       {isSettlingThis ? m.common.cancel : m.charges.settle}
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => (editingId === row.id ? setEditingId(null) : openEdit(row))}
+                  >
+                    {editingId === row.id ? m.common.cancel : m.charges.edit}
+                  </button>
                   <button
                     type="button"
                     className="btn-ghost"
@@ -504,6 +589,73 @@ export function ChargesWorkspace({
                     </button>
                   ))}
                 </div>
+              ) : null}
+
+              {manage && editingId === row.id ? (
+                <form
+                  onSubmit={(e) => handleEditSubmit(e, row)}
+                  className="form-grid two"
+                  data-testid="charge-edit-form"
+                  style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line, #e3e6f0)" }}
+                >
+                  <label className="field">
+                    {m.charges.type}
+                    <input
+                      value={editDraft.label}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, label: e.target.value }))}
+                      required
+                      disabled={editBusy}
+                    />
+                  </label>
+                  <label className="field">
+                    {m.charges.price}
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={editDraft.amount}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, amount: e.target.value }))}
+                      required
+                      disabled={editBusy}
+                    />
+                  </label>
+                  <label className="field">
+                    {m.common.category}
+                    <select
+                      value={editDraft.categoryId}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, categoryId: e.target.value }))}
+                      required
+                      disabled={editBusy}
+                    >
+                      {categories.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    {m.common.date}
+                    <input
+                      type="date"
+                      value={editDraft.date}
+                      max={todayInCasablanca()}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, date: e.target.value }))}
+                      required
+                      disabled={editBusy}
+                    />
+                  </label>
+                  <div className="row" style={{ alignItems: "flex-end" }}>
+                    <button type="submit" className="btn-rose" disabled={editBusy}>
+                      {editBusy ? "Enregistrement…" : m.common.save}
+                    </button>
+                  </div>
+                  {editError ? (
+                    <p className="form-err" style={{ gridColumn: "1 / -1" }}>
+                      {editError}
+                    </p>
+                  ) : null}
+                </form>
               ) : null}
 
               {isSettlingThis ? (

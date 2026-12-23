@@ -9,6 +9,37 @@ const prof = (over: Partial<TeacherInput>): TeacherInput => ({
   id: "p", name: "P", students: 0, paidStudents: 0, revenue: 0, salary: 0, paidOut: 0, rates: [100], ...over,
 });
 
+describe("charges du centre → carte « خرجو »", () => {
+  type Ledger = { amount: number; paidOn: string; voided: boolean }[];
+  const view = (ledger: Ledger, today: string, yesterday: string) => {
+    const expenses = ledger.filter((p) => !p.voided).map((p) => ({ amount: p.amount, paidOn: p.paidOn, categoryCode: "other" }));
+    const at = (day: string) =>
+      computeSimpleOverview({ ...base, day, monthTo: today, entries: [{ amount: 1000, paidOn: "2026-12-05" }], expenses });
+    const now = at(today);
+    return { today: now.day.out, yesterday: at(yesterday).day.out, month: now.month.out, left: now.month.left, profit: now.net.profit };
+  };
+
+  it("suit l'exemple : ajout le 22, rien le 23, puis ajout, modification et suppression le 23", () => {
+    const ledger: Ledger = [{ amount: 250, paidOn: "2026-12-22", voided: false }];
+    expect(view(ledger, "2026-12-22", "2026-12-21")).toMatchObject({ today: 250, month: 250 });
+    expect(view(ledger, "2026-12-23", "2026-12-22")).toEqual({ today: 0, yesterday: 250, month: 250, left: 750, profit: 750 });
+
+    ledger.push({ amount: 150, paidOn: "2026-12-23", voided: false });
+    expect(view(ledger, "2026-12-23", "2026-12-22")).toEqual({ today: 150, yesterday: 250, month: 400, left: 600, profit: 600 });
+
+    ledger[1].voided = true;
+    ledger.push({ amount: 200, paidOn: "2026-12-23", voided: false });
+    expect(view(ledger, "2026-12-23", "2026-12-22")).toEqual({ today: 200, yesterday: 250, month: 450, left: 550, profit: 550 });
+
+    ledger[2].voided = true;
+    ledger.push({ amount: 200, paidOn: "2026-12-22", voided: false });
+    expect(view(ledger, "2026-12-23", "2026-12-22")).toEqual({ today: 0, yesterday: 450, month: 450, left: 550, profit: 550 });
+
+    ledger[3].voided = true;
+    expect(view(ledger, "2026-12-23", "2026-12-22")).toEqual({ today: 0, yesterday: 250, month: 250, left: 750, profit: 750 });
+  });
+});
+
 describe("page en darija : jour et mois", () => {
   it.each([
     [29002, 0, 29002],

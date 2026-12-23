@@ -18,6 +18,7 @@ import { one } from "@/lib/result";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { serviceKey } from "@/lib/supabase/env";
+import { notifyDashboard } from "@/lib/live";
 
 function sameSecret(input: string, expected: string) {
   const left = Buffer.from(input);
@@ -205,6 +206,7 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
   const photoError = await savePhoto(studentId, formData, null);
   revalidatePath("/eleves");
   revalidatePath("/");
+  notifyDashboard();
   if (photoError) redirect(`/eleves/${studentId}?photo=erreur`);
   redirect(`/eleves/${studentId}`);
 }
@@ -305,6 +307,7 @@ export async function applyStudentReduction(_state: ActionState, formData: FormD
   revalidatePath("/paiements");
   revalidatePath("/retards");
   revalidatePath("/");
+  notifyDashboard();
   return {
     ok: reduction > 0
       ? `Réduction de ${reduction} DH enregistrée.`
@@ -1064,6 +1067,7 @@ export async function applyStudentSubjectChange(
   revalidatePath("/paiements");
   revalidatePath("/retards");
   revalidatePath("/");
+  notifyDashboard();
 
   const monthLabel = formatMonth(effectiveMonth);
   const capitalizedMonth = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
@@ -1219,6 +1223,7 @@ export async function recordPayment(_state: ActionState, formData: FormData): Pr
   const row = one(data) as { id?: string } | null;
   revalidatePath("/paiements");
   revalidatePath("/");
+  notifyDashboard();
   revalidatePath("/retards");
   revalidatePath("/eleves");
   revalidatePath("/profs");
@@ -1277,6 +1282,7 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
 
   revalidatePath("/paiements");
   revalidatePath("/");
+  notifyDashboard();
   revalidatePath("/retards");
   revalidatePath("/eleves", "layout");
   revalidatePath("/profs");
@@ -1294,6 +1300,7 @@ export async function voidPayment(formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath("/paiements");
   revalidatePath("/");
+  notifyDashboard();
   revalidatePath("/eleves", "layout");
   revalidatePath("/retards");
   revalidatePath("/profs");
@@ -1503,6 +1510,7 @@ export async function recordPayout(_state: ActionState, formData: FormData): Pro
   if (error) return { error: dbMessage(error) };
   revalidatePath("/professeurs");
   revalidatePath("/");
+  notifyDashboard();
   revalidatePath("/bilans");
   revalidatePath("/enseignants");
   revalidatePath("/caisse");
@@ -1817,6 +1825,8 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
     }
   } catch (attachmentError) {
     revalidatePath("/charges");
+    revalidatePath("/");
+    notifyDashboard();
     return {
       error:
         attachmentError instanceof Error
@@ -1848,36 +1858,124 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
   revalidatePath("/charges");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return result;
 }
 
-export async function updateCenterExpense(_state: ActionState, formData: FormData): Promise<ActionState> {
+/**
+ * Modifie une charge. Si elle était entièrement payée et que le montant ou la date change,
+ * l'ancien règlement est annulé (gardé dans l'historique) et un nouveau est saisi au nouveau montant
+ * et à la nouvelle date, pour que « خرجو » suive la charge.
+ */
+export async function updateCenterExpense(_state: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
   const { supabase } = await requireRoles(["admin"]);
   const id = String(formData.get("expense_id") ?? "");
-  const { error } = await supabase.rpc("update_center_expense", {
+  const label = String(formData.get("label") ?? "").trim();
+  const categoryId = String(formData.get("category_id") ?? "");
+  const amount = Math.round(Number(formData.get("amount_due_dh")));
+  const dueDate = pastOrToday(formData.get("due_date"));
+
+  if (label.length < 2) return { error: "Indiquez le libellé de la charge." };
+  if (!categoryId) return { error: "Choisissez une catégorie." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant invalide." };
+
+  const { data: current, error: readError } = await supabase
+    .from("center_expenses")
+    .select("amount_due_dh, due_date, period_month, notes")
+    .eq("id", id)
+    .is("voided_at", null)
+    .maybeSingle();
+  if (readError) return { error: dbMessage(readError) };
+  if (!current) return { error: "Charge introuvable." };
+
+  const { data: payRows, error: payReadError } = await supabase
+    .from("expense_payments")
+    .select("id, amount_dh, paid_on, method, notes")
+    .eq("expense_id", id)
+    .is("voided_at", null);
+  if (payReadError) return { error: dbMessage(payReadError) };
+  const payments = (payRows ?? []) as { id: string; amount_dh: number; paid_on: string; method: string; notes: string | null }[];
+  const paid = payments.reduce((sum, p) => sum + p.amount_dh, 0);
+  const fullyPaid = paid > 0 && paid >= current.amount_due_dh;
+  const dateChanged = dueDate !== current.due_date;
+  const movePayment = fullyPaid && (amount !== current.amount_due_dh || dateChanged);
+  const newPaidOn = !dateChanged && payments.length === 1 ? payments[0].paid_on : dueDate;
+  const periodMonth = dateChanged ? `${dueDate.slice(0, 7)}-01` : current.period_month;
+  const method = payments[0]?.method ?? "cash";
+  const reason = "Modification de la charge";
+
+  if (movePayment) {
+    for (const p of payments) {
+      const { error } = await supabase.rpc("void_expense_payment", { p_payment_id: p.id, p_reason: reason });
+      if (error) return { error: dbMessage(error) };
+    }
+  }
+
+  const { data: updated, error } = await supabase.rpc("update_center_expense", {
     p_id: id,
-    p_label: String(formData.get("label") ?? "").trim(),
-    p_category_id: String(formData.get("category_id") ?? ""),
-    p_amount_due: Math.round(Number(formData.get("amount_due_dh"))),
-    p_period_month: String(formData.get("period_month") ?? ""),
-    p_due_date: String(formData.get("due_date") ?? ""),
-    p_notes: String(formData.get("notes") ?? ""),
+    p_label: label,
+    p_category_id: categoryId,
+    p_amount_due: amount,
+    p_period_month: periodMonth,
+    p_due_date: dueDate,
+    p_notes: current.notes ?? "",
   });
-  if (error) return { error: dbMessage(error) };
-  try {
-    await saveExpenseAttachment(supabase, id, formData.get("attachment") as File | null);
-  } catch (attachmentError) {
-    revalidatePath("/charges");
-    return {
-      error:
-        attachmentError instanceof Error
-          ? `Charge mise à jour, mais justificatif refusé : ${attachmentError.message}`
-          : "Charge mise à jour, mais le justificatif n'a pas été enregistré.",
+  if (error) {
+    if (movePayment) {
+      for (const p of payments) {
+        await supabase.rpc("record_expense_payment", {
+          p_expense_id: id,
+          p_amount: p.amount_dh,
+          p_paid_on: p.paid_on,
+          p_method: p.method,
+          p_notes: p.notes ?? "",
+          p_idempotency_key: crypto.randomUUID(),
+        });
+      }
+    }
+    return { error: dbMessage(error) };
+  }
+
+  let payment: ExpenseActionState["payment"];
+  if (movePayment) {
+    const { data: payData, error: payError } = await supabase.rpc("record_expense_payment", {
+      p_expense_id: id,
+      p_amount: amount,
+      p_paid_on: newPaidOn,
+      p_method: method,
+      p_notes: reason,
+      p_idempotency_key: crypto.randomUUID(),
+    });
+    if (payError) return { error: `Charge modifiée, mais règlement non enregistré : ${dbMessage(payError)}` };
+    const payRow = (Array.isArray(payData) ? payData[0] : payData) as Record<string, unknown> | null;
+    payment = {
+      id: String(payRow?.id ?? crypto.randomUUID()),
+      expenseId: id,
+      amount: Number(payRow?.amount_dh ?? amount),
+      paidOn: String(payRow?.paid_on ?? newPaidOn),
+      method: String(payRow?.method ?? method),
+      notes: (payRow?.notes as string | null) ?? reason,
     };
   }
+
+  const row = (Array.isArray(updated) ? updated[0] : updated) as Record<string, unknown> | null;
   revalidatePath("/charges");
   revalidatePath("/bilans");
-  return { ok: "Charge mise à jour." };
+  revalidatePath("/");
+  notifyDashboard();
+  return {
+    ok: "Charge modifiée.",
+    expense: {
+      id,
+      label: String(row?.label ?? label),
+      categoryId: String(row?.category_id ?? categoryId),
+      amountDue: Number(row?.amount_due_dh ?? amount),
+      periodMonth: String(row?.period_month ?? periodMonth),
+      dueDate: String(row?.due_date ?? dueDate),
+      notes: (row?.notes as string | null) ?? current.notes,
+    },
+    payment,
+  };
 }
 
 export async function voidCenterExpense(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -1908,6 +2006,7 @@ export async function voidCenterExpense(_state: ActionState, formData: FormData)
   revalidatePath("/charges");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: "Charge annulée." };
 }
 
@@ -1933,6 +2032,7 @@ export async function recordExpensePayment(_state: ExpenseActionState, formData:
   revalidatePath("/charges");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return {
     ok: "Règlement enregistré.",
     payment: {
@@ -1956,6 +2056,7 @@ export async function voidExpensePayment(_state: ActionState, formData: FormData
   revalidatePath("/charges");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: "Règlement annulé." };
 }
 
@@ -2062,6 +2163,7 @@ export async function deleteStudentAction(_state: ActionState, formData: FormDat
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
   revalidatePath("/");
+  notifyDashboard();
   // Depuis une liste, on reste sur place ; depuis la fiche, on revient à la liste des groupes.
   if (formData.get("stay")) return { ok: m.deleted };
   redirect("/eleves?supprime=1");
@@ -2080,6 +2182,7 @@ export async function archiveStudentAction(_state: ActionState, formData: FormDa
   revalidatePath("/profs");
   revalidatePath("/prof");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: m.archivedOk };
 }
 
@@ -2097,6 +2200,7 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: "Mois retiré. L'inscription commence désormais au mois suivant." };
 }
 
@@ -2120,6 +2224,7 @@ export async function removeStudentMonthAction(_state: ActionState, formData: Fo
   revalidatePath("/professeurs");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: "Mois supprimé." };
 }
 
@@ -2144,5 +2249,6 @@ export async function addStudentMonthAction(_state: ActionState, formData: FormD
   revalidatePath("/professeurs");
   revalidatePath("/bilans");
   revalidatePath("/");
+  notifyDashboard();
   return { ok: "Mois ajouté." };
 }

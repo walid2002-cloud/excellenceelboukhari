@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Volume2 } from "lucide-react";
+import { todayInCasablanca } from "@/lib/dates";
+import { LIVE_TOPIC } from "@/lib/live-topic";
+import { createClient } from "@/lib/supabase/client";
 
 const arabicVoice = () => window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ar"));
 
@@ -42,19 +45,34 @@ export function ListenButton({ text, small = false }: { text: string; small?: bo
   );
 }
 
-/** Remet les chiffres à jour chaque minute et quand on rouvre la page sur le téléphone. */
-export function RefreshOnReturn() {
+/**
+ * Remet les chiffres à jour dès qu'une charge ou un encaissement change (Supabase Realtime),
+ * quand on rouvre la page, et au passage de minuit (heure du Maroc).
+ */
+export function RefreshOnReturn({ today }: { today: string }) {
   const router = useRouter();
   useEffect(() => {
+    let pending: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      clearTimeout(pending);
+      pending = setTimeout(() => router.refresh(), 400);
     };
-    document.addEventListener("visibilitychange", refresh);
-    const timer = setInterval(refresh, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const supabase = createClient();
+    const channel = supabase.channel(LIVE_TOPIC).on("broadcast", { event: "changed" }, refresh).subscribe();
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(() => {
+      if (todayInCasablanca() !== today) refresh();
+      else onVisible();
+    }, 30_000);
     return () => {
-      document.removeEventListener("visibilitychange", refresh);
+      clearTimeout(pending);
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [router, today]);
   return null;
 }

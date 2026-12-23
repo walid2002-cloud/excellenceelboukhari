@@ -122,7 +122,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
 
   return (
     <main className="ch-page" dir="rtl" lang="ar-MA">
-      <RefreshOnReturn />
+      <RefreshOnReturn today={today} />
       <header className="ch-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-dark.png" alt="Excellence Elboukhari" className="ch-logo" width={150} height={150} />
