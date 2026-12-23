@@ -2130,7 +2130,7 @@ export async function getCaisse(db: Db): Promise<CaisseSummary & { salaries: Tea
         .gte("paid_on", CAISSE_START).lte("paid_on", today).order("id").range(from, to),
     ),
     allRows((from, to) =>
-      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses(label, category:expense_categories(code))").is("voided_at", null)
+      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses!inner(label, voided_at, category:expense_categories(code))").is("voided_at", null).is("expense.voided_at", null)
         .gte("paid_on", CAISSE_START).lte("paid_on", today).order("id").range(from, to),
     ),
     allRows((from, to) =>
@@ -2361,7 +2361,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
         .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
-      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses(category:expense_categories(code))").is("voided_at", null)
+      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses!inner(voided_at, category:expense_categories(code))").is("voided_at", null).is("expense.voided_at", null)
         .gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     getTeacherReport(db, month, undefined, "students"),

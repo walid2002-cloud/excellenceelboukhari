@@ -776,7 +776,7 @@ td { padding: 9px 8px; border-top: 1px solid #e4e1f5; vertical-align: middle; }
 }
 .charge-quick-form {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 140px minmax(120px, 180px) auto;
+  grid-template-columns: minmax(0, 1.6fr) 140px minmax(120px, 180px) 160px auto;
   gap: 12px;
   align-items: end;
 }
@@ -793,6 +793,7 @@ td { padding: 9px 8px; border-top: 1px solid #e4e1f5; vertical-align: middle; }
     grid-template-columns: 1fr 1fr;
   }
   .charge-type { grid-column: 1 / -1; }
+  .charge-quick-form .btn-rose { grid-column: 1 / -1; }
   .charge-quick-form .btn-rose,
   .charge-quick-form button { width: 100%; }
 }

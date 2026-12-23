@@ -64,3 +64,31 @@ describe("computeCaisse", () => {
     expect(shiftDay("2026-12-23", -29)).toBe("2026-11-24");
   });
 });
+
+describe("journée marocaine", () => {
+  it("une charge saisie à 01:22 au Maroc le 23 est du 23, pas du 22", async () => {
+    const { todayInCasablanca } = await import("@/lib/dates");
+    expect(todayInCasablanca(new Date("2026-12-23T00:22:46Z"))).toBe("2026-12-23");
+    expect(todayInCasablanca(new Date("2026-12-22T22:59:59Z"))).toBe("2026-12-22");
+    expect(todayInCasablanca(new Date("2026-12-22T23:00:00Z"))).toBe("2026-12-23");
+  });
+
+  it("une date choisie n'est jamais décalée ni dans le futur", async () => {
+    const { pastOrToday } = await import("@/lib/dates");
+    expect(pastOrToday("2026-12-22", "2026-12-23")).toBe("2026-12-22");
+    expect(pastOrToday("2026-12-23", "2026-12-23")).toBe("2026-12-23");
+    expect(pastOrToday("2026-12-24", "2026-12-23")).toBe("2026-12-23");
+    expect(pastOrToday("", "2026-12-23")).toBe("2026-12-23");
+    expect(pastOrToday("22/12/2026", "2026-12-23")).toBe("2026-12-23");
+    expect(pastOrToday(null, "2026-12-23")).toBe("2026-12-23");
+  });
+
+  it("une charge d'hier ne compte qu'hier ; aujourd'hui repart de zéro", () => {
+    const expenses = [{ amount: 250, paidOn: "2026-12-22", voided: false, categoryCode: "other" }];
+    const today = computeCaisse({ today: "2026-12-23", entries: [], expenses, payouts: [] });
+    const yesterday = computeCaisse({ today: "2026-12-22", entries: [], expenses, payouts: [] });
+    expect(today.today).toEqual({ entrees: 0, sorties: 0, reste: 0 });
+    expect(yesterday.today).toEqual({ entrees: 0, sorties: 250, reste: -250 });
+    expect(today.period.sorties).toBe(250);
+  });
+});

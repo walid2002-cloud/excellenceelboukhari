@@ -7,6 +7,13 @@ export function todayInCasablanca(now = new Date()): string {
   }).format(now);
 }
 
+/** Date saisie (AAAA-MM-JJ) ramenée à aujourd'hui au Maroc si elle est vide, invalide ou dans le futur. */
+export function pastOrToday(raw: unknown, today = todayInCasablanca()): string {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)) return today;
+  return value > today ? today : value;
+}
+
 export function currentMonth(now = new Date()): string {
   return `${todayInCasablanca(now).slice(0, 7)}-01`;
 }

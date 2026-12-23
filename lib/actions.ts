@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { requireRoles, requireUser } from "@/lib/auth";
-import { currentMonth, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { currentMonth, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { homeFor } from "@/lib/roles";
 import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
@@ -1201,11 +1201,7 @@ export async function leaveGroup(formData: FormData) {
   return { ok: "Élève retiré du groupe." };
 }
 
-function safePaidOn(raw: string): string {
-  const utcToday = new Date().toISOString().slice(0, 10);
-  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : utcToday;
-  return candidate > utcToday ? utcToday : candidate;
-}
+const safePaidOn = (raw: string) => pastOrToday(raw);
 
 export async function recordPayment(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin", "secretary"]);
@@ -1762,7 +1758,7 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
   const categoryId = String(formData.get("category_id") ?? "");
   const amount = Number(formData.get("amount_due_dh"));
   const periodMonth = normalizeMonthDate(String(formData.get("period_month") ?? ""));
-  const dueDate = String(formData.get("due_date") ?? "").trim() || todayInCasablanca();
+  const dueDate = pastOrToday(formData.get("due_date"));
   const notes = String(formData.get("notes") ?? "");
   const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
 
@@ -1919,7 +1915,7 @@ export async function recordExpensePayment(_state: ExpenseActionState, formData:
   const { supabase } = await requireRoles(["admin"]);
   const amount = Number(formData.get("amount"));
   const expenseId = String(formData.get("expense_id") ?? "");
-  const paidOn = String(formData.get("paid_on") ?? todayInCasablanca());
+  const paidOn = pastOrToday(formData.get("paid_on"));
   const method = String(formData.get("method") ?? "cash");
   const notes = String(formData.get("notes") ?? "");
   if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant invalide." };

@@ -7,7 +7,7 @@ import {
   voidCenterExpense,
   voidExpensePayment,
 } from "@/lib/actions";
-import { formatDay, formatMonth } from "@/lib/dates";
+import { formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
 import { formatDh, methodLabel } from "@/lib/format";
 import { getMessages, localeTag, type Locale } from "@/lib/i18n/core";
 import type { ExpenseCategory, ExpenseItem, ExpenseStatus } from "@/lib/data";
@@ -92,6 +92,10 @@ export function ChargesWorkspace({
     if (selectedCategory) setCategoryId(selectedCategory);
   }, [selectedCategory]);
 
+  // Date réelle de la dépense : aujourd'hui par défaut, mais on peut choisir hier (dépense saisie après minuit).
+  const [expenseDate, setExpenseDate] = useState(today);
+  const [dateTouched, setDateTouched] = useState(false);
+
   async function handleAddSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (addingLockRef.current) return;
@@ -105,7 +109,7 @@ export function ChargesWorkspace({
       fd.set("amount_due_dh", amountInput);
       fd.set("category_id", categoryId);
       fd.set("period_month", month);
-      fd.set("due_date", today);
+      fd.set("due_date", dateTouched ? expenseDate : todayInCasablanca());
       fd.set("idempotency_key", crypto.randomUUID());
 
       const res = await createCenterExpense({}, fd);
@@ -156,6 +160,7 @@ export function ChargesWorkspace({
 
       setLabel("");
       setAmountInput("");
+      setDateTouched(false);
       setAddFeedback({ ok: res.ok ?? "Charge ajoutée." });
     } finally {
       setAdding(false);
@@ -175,7 +180,7 @@ export function ChargesWorkspace({
   function openSettle(row: ExpenseItem) {
     setSettlingId(row.id);
     setSettleAmount(String(row.remaining));
-    setSettleDate(today);
+    setSettleDate(todayInCasablanca());
     setSettleMethod("cash");
     setSettleFeedback({});
   }
@@ -362,6 +367,21 @@ export function ChargesWorkspace({
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="field charge-date">
+              {m.common.date}
+              <input
+                type="date"
+                name="due_date"
+                value={dateTouched ? expenseDate : todayInCasablanca()}
+                max={todayInCasablanca()}
+                onChange={(e) => {
+                  setExpenseDate(e.target.value);
+                  setDateTouched(true);
+                }}
+                required
+                disabled={adding}
+              />
             </label>
             <button type="submit" className="btn-rose" disabled={adding}>
               {adding ? "Ajout…" : m.common.add}
