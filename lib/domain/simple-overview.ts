@@ -192,7 +192,23 @@ export function overviewCharges(rows: AdminCharge[]) {
   });
 }
 
+export type ChargeDay = { date: string; total: number; charges: { label: string; amount: number }[] };
+
+/** Charges regroupées par jour, du plus récent au plus ancien. Aujourd'hui est toujours présent, même sans charge. */
+export function chargesByDay(rows: { label: string; amount: number; paidOn: string }[], from: string, today: string): ChargeDay[] {
+  const days = new Map<string, ChargeDay>([[today, { date: today, total: 0, charges: [] }]]);
+  for (const { label, amount, paidOn } of rows) {
+    if (paidOn < from || paidOn > today) continue;
+    const day = days.get(paidOn) ?? { date: paidOn, total: 0, charges: [] };
+    day.total += amount;
+    day.charges.push({ label, amount });
+    days.set(paidOn, day);
+  }
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export type DailyOverview = SimpleOverview & {
+  chargeDays: ChargeDay[];
   registrations: { name: string; level: string }[];
   dailyCharges: { label: string; amount: number; date: string }[];
 };

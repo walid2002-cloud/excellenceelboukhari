@@ -9,7 +9,7 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
-import { attributeRevenue, computeSimpleOverview, overviewCharges, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, chargesByDay, overviewCharges, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2453,6 +2453,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
   });
   return {
     ...overview,
+    chargeDays: chargesByDay(movements, month, today),
     dailyCharges: movements.filter((row) => row.paidOn === day).map(({ label, amount, paidOn }) => ({ label, amount, date: paidOn })),
     registrations: students.map((student) => ({
       name: [student.first_name, student.last_name].filter(Boolean).join(" "),

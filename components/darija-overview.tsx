@@ -1,11 +1,12 @@
 import { DayDetails } from "@/components/day-details";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, LogOut } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, ChevronDown, Crown, LogOut } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
 import { ListenButton, RefreshOnReturn } from "@/components/listen-button";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
+import { shiftDay } from "@/lib/domain/caisse";
 import { dirhamsInDarija as dh, numberToDarija } from "@/lib/domain/darija-numbers";
 import { combinedGain, gainForOwner, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
@@ -33,7 +34,7 @@ function Title({ id, children, date, say }: { id: string; children: React.ReactN
 const movedSentence = (inn: number, out: number, left: number) =>
   `دخلو للسنتر ${inn ? dh(inn) : "والو"}، ${out ? `وخرجو ${dh(out)}` : "ما خرج والو"}، وبقاو ${left ? dh(left) : "والو"}.`;
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+function Row({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
   return (
     <div className="ch-row">
       <dt>{label}</dt>
@@ -173,6 +174,36 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
             </span>
           </InView>
         ) : null}
+      </section>
+
+      <section className="ch-block" aria-labelledby="ch-days">
+        <Title id="ch-days" date="كل مصروف فالنهار ديالو، بلا خلصة الأساتذة"
+          say={`هاد الشهر خرجو ${overview.month.out ? dh(overview.month.out) : "والو"} فالمصاريف.`}>
+          المصاريف نهار بنهار
+        </Title>
+        <ul className="ch-days">
+          {overview.chargeDays.map(({ date, total, charges }) => {
+            const recent = date === today ? "اليوم" : date === shiftDay(today, -1) ? "البارح" : null;
+            return (
+              <li key={date}>
+                <details open={recent !== null}>
+                  <summary>
+                    <span className="ch-day-name">{recent ? <b>{recent}</b> : null} {formatDay(date, "ar-MA")}</span>
+                    <span className={total > 0 ? "t-out" : undefined}><Money value={total} /></span>
+                    <ChevronDown size={22} aria-hidden="true" />
+                  </summary>
+                  {charges.length ? (
+                    <dl className="ch-rows">
+                      {charges.map((charge, index) => (
+                        <Row key={index} label={<bdi>{charge.label}</bdi>} value={<Money value={charge.amount} />} />
+                      ))}
+                    </dl>
+                  ) : <p className="ch-date">ما كاين حتى مصروف فهاد النهار</p>}
+                </details>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="ch-block" aria-labelledby="ch-all">

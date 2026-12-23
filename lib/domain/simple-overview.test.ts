@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedGain, gainForOwner, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { chargesByDay, combinedGain, gainForOwner, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
@@ -173,4 +173,32 @@ it("regroupe les règlements actifs à la date admin, sans salaire ni report au 
   expect(computeSimpleOverview({ ...base, expenses }).day.out).toBe(0);
   expect(computeSimpleOverview({ ...base, expenses, day: row.due_date }).day.out).toBe(250);
   expect(computeSimpleOverview({ ...base, expenses }).month.out).toBe(250);
+});
+
+describe("charges jour par jour", () => {
+  const row = (label: string, amount: number, due_date: string, voided_at: string | null = null, code = "other") =>
+    ({ label, due_date, category: { code }, payments: [{ amount_dh: amount, voided_at }] });
+  const days = (rows: ReturnType<typeof row>[], today = "2026-12-23") => chargesByDay(overviewCharges(rows), "2026-12-01", today);
+
+  it("range chaque charge de l'admin dans son jour, le plus récent d'abord", () => {
+    expect(days([row("Eau", 100, "2026-12-22"), row("Ménage", 250, "2026-12-23"), row("Papier", 50, "2026-12-22")])).toEqual([
+      { date: "2026-12-23", total: 250, charges: [{ label: "Ménage", amount: 250 }] },
+      { date: "2026-12-22", total: 150, charges: [{ label: "Eau", amount: 100 }, { label: "Papier", amount: 50 }] },
+    ]);
+  });
+
+  it("après minuit, la charge du 23 passe à hier et aujourd'hui repart à zéro", () => {
+    expect(days([row("Ménage", 250, "2026-12-23")], "2026-12-24")).toEqual([
+      { date: "2026-12-24", total: 0, charges: [] },
+      { date: "2026-12-23", total: 250, charges: [{ label: "Ménage", amount: 250 }] },
+    ]);
+  });
+
+  it("le total des jours égale la carte du mois, sans salaires, annulations ni autre mois", () => {
+    const rows = [row("Eau", 100, "2026-12-02"), row("Net", 40, "2026-12-23"), row("Prof", 900, "2026-12-05", null, "salaries"),
+      row("Erreur", 70, "2026-12-06", "2026-12-07"), row("Novembre", 60, "2026-11-30")];
+    const month = computeSimpleOverview({ ...base, expenses: overviewCharges(rows) }).month.out;
+    expect(days(rows).reduce((sum, day) => sum + day.total, 0)).toBe(month);
+    expect(month).toBe(140);
+  });
 });
