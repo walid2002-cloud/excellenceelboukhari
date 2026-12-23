@@ -128,7 +128,6 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
         <img src="/brand/logo-dark.png" alt="Excellence Elboukhari" className="ch-logo" width={150} height={150} />
         <div className="ch-hello">
           <h1>السلام خويا، ميسي ديال SVT 👋</h1>
-          <p>هنا تقدر تشوف شحال دخل للسنتر، شحال خرج، خلصة الأساتذة وشحال ربحتي، بلا ما تبدّل حتى حاجة.</p>
         </div>
         {isAdmin ? <Link href="/" className="ch-back"><ArrowRight size={20} aria-hidden="true" /> رجع</Link> : null}
       </header>
