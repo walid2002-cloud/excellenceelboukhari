@@ -82,7 +82,8 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
         <details className="ch-calc">
           <summary>كيفاش تحسبات؟</summary>
           <dl className="ch-rows">
-            <Row label="اللي خلّصو التلامذ" value={<Money value={teacher.revenue} />} />
+            <Row label="نصيب المواد ديالو من المداخيل" value={<Money value={teacher.revenue} />} />
+            <Row label="الخلصة المستحقة اللي نقصنا" value={<Money value={teacher.salary} />} />
             <Row label="اللي تخلّص الأستاذ" value={<Money value={teacher.paidOut} />} />
             <Row label="اللي باقي ليه" value={<Money value={teacher.remaining} />} />
           </dl>
@@ -192,7 +193,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
           <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unassignedSalaries.toLocaleString("fr-FR")} درهم ديال الخلصة مكتوبين فالمصاريف بلا سمية الأستاذ. محسوبين فالربح.</p>
         ) : null}
         {overview.missingRules.length ? (
-          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> ما كاينش مبلغ الخلصة ل: <bdi>{overview.missingRules.join("، ")}</bdi>.</p>
+          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> خاص تراجع التوزيع ولا الخلصة ديال: <bdi>{overview.missingRules.join("، ")}</bdi>.</p>
         ) : null}
         </details>
       </section>

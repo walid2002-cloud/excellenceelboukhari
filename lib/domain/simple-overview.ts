@@ -32,7 +32,7 @@ export function splitAmount(amount: number, weights: number[]): number[] {
 export function attributeRevenue(input: {
   payments: RevenuePayment[];
   singlePrice: Map<string, number>;
-  teacherFor: (studentId: string, subject: string, periodMonth: string) => string | null;
+  teacherFor: (studentId: string, subject: string, periodMonth: string, levelCode: string) => string | null;
 }): { byTeacher: Map<string, number>; unattributed: number } {
   const byTeacher = new Map<string, number>();
   let unattributed = 0;
@@ -46,7 +46,7 @@ export function attributeRevenue(input: {
       ? splitAmount(payment.amount, payment.subjects.map(() => 1))
       : splitAmount(payment.amount, weights);
     payment.subjects.forEach((subject, index) => {
-      const teacher = input.teacherFor(payment.studentId, subject, payment.periodMonth);
+      const teacher = input.teacherFor(payment.studentId, subject, payment.periodMonth, payment.levelCode);
       if (teacher) byTeacher.set(teacher, (byTeacher.get(teacher) ?? 0) + parts[index]);
       else unattributed += parts[index];
     });
@@ -71,7 +71,7 @@ export type TeacherInput = {
 export type SimpleTeacher = TeacherInput & {
   unpaidStudents: number;
   remaining: number;
-  /** Ce que le prof coûte au centre ce mois : déjà versé + reste à verser. */
+  /** Ce que le prof coûte au centre ce mois : rémunération due, hors avances. */
   cost: number;
   centerShare: number;
   percent: number | null;
@@ -117,7 +117,7 @@ export function computeSimpleOverview(input: {
     .filter((teacher) => teacher.students > 0 || teacher.revenue > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
     .map((teacher) => {
       const remaining = Math.max(0, teacher.salary - teacher.paidOut);
-      const cost = teacher.paidOut + remaining;
+      const cost = teacher.salary;
       return {
         ...teacher,
         unpaidStudents: teacher.students - teacher.paidStudents,

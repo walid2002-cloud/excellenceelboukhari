@@ -203,25 +203,16 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
     if (teacherId && vue !== "salaire") {
       const groupId = url.searchParams.get("groupe") ?? undefined;
       const levelId = url.searchParams.get("niveau") ?? undefined;
-      const [roster, pay] = await Promise.all([
-        getTeacherRoster(supabase, teacherId, periodMonth, { groupId, levelId }),
-        getTeacherReport(supabase, periodMonth, teacherId),
-      ]);
+      const pay = await getTeacherReport(supabase, periodMonth, teacherId);
+      const roster = await getTeacherRoster(supabase, teacherId, periodMonth, { groupId, levelId, lines: pay.lines });
       if (!roster) return new Response("Professeur introuvable", { status: 404 });
-      const sectionCodes = new Set(roster.sections.map((section) => `${section.levelCode}:${section.subjectName}`));
-      const scopedLines = pay.lines.filter((line) =>
-        sectionCodes.has(`${line.levelCode}:${line.subjectName}`),
-      );
-      const toPay = scopedLines.reduce((sum, line) => sum + line.payable, 0);
       const subjectsLabel = roster.subjects.length ? roster.subjects.join(" · ") : "Aucune matière";
       const bytes = await teacherRosterPdf({
         teacherName: roster.teacherName,
         subtitle: `${formatMonth(periodMonth)} · ${subjectsLabel} · ${roster.studentCount} élève${roster.studentCount > 1 ? "s" : ""}`,
         whatsapp: settings.whatsapp,
         sections: roster.sections.map((section) => {
-          const sectionLines = scopedLines.filter(
-            (line) => line.levelCode === section.levelCode && line.subjectName === section.subjectName,
-          );
+          const sectionLines = pay.lines.filter((line) => line.groupId === section.groupId);
           return {
             heading: `${section.groupName} · ${levelLabel(section.levelCode)}`,
             rows: section.rows.map((row) => {

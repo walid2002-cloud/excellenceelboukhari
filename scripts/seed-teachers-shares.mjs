@@ -42,7 +42,12 @@ const S = {
   EI: "20000000-0000-4000-8000-000000000006",
 };
 
+// Ne pas confondre le professeur de français 3AC avec le professeur de maths.
+const { data: french3ac, error: lookupError } = await db.from("teachers")
+  .select("id").ilike("full_name", "AMINE BALZIOUI").maybeSingle();
+if (lookupError) throw lookupError;
 const T = {
+  balzioui: french3ac?.id ?? crypto.randomUUID(),
   amine: "40000000-0000-4000-8000-000000000010",
   ayoub: "40000000-0000-4000-8000-000000000011",
   elboukhari: "40000000-0000-4000-8000-000000000012",
@@ -57,6 +62,7 @@ const T = {
 };
 
 const teachers = [
+  ...(!french3ac ? [{ id: T.balzioui, full_name: "AMINE BALZIOUI", phone: null, active: true }] : []),
   { id: T.amine, full_name: "Amine", phone: null, active: true },
   { id: T.ayoub, full_name: "Ayoub", phone: null, active: true },
   { id: T.elboukhari, full_name: "Elboukhari", phone: null, active: true },
@@ -109,7 +115,7 @@ const groups = [
   // 3AC
   { id: "41000000-0000-4000-8000-000000000011", name: "3AC Maths", level_id: L["3AC"], subject_id: S.MATH, teacher_id: T.hicham, weekday: 1, start_time: "16:00", end_time: "18:00", active: true },
   { id: "41000000-0000-4000-8000-000000000012", name: "3AC PC", level_id: L["3AC"], subject_id: S.PC, teacher_id: T.raziki, weekday: 2, start_time: "16:00", end_time: "18:00", active: true },
-  { id: "41000000-0000-4000-8000-000000000013", name: "3AC Français", level_id: L["3AC"], subject_id: S.FR, teacher_id: T.mohcine, weekday: 3, start_time: "16:00", end_time: "18:00", active: true },
+  { id: "41000000-0000-4000-8000-000000000013", name: "3AC Français", level_id: L["3AC"], subject_id: S.FR, teacher_id: T.balzioui, weekday: 3, start_time: "16:00", end_time: "18:00", active: true },
   { id: "41000000-0000-4000-8000-000000000014", name: "3AC SVT", level_id: L["3AC"], subject_id: S.SVT, teacher_id: T.meryam, weekday: 4, start_time: "16:00", end_time: "18:00", active: true },
 ];
 

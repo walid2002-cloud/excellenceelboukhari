@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   computeTeacherShares,
+  resolveAssignments,
   installmentBalance,
   type InstallmentStatus,
   type ShareLine,
@@ -945,7 +946,7 @@ export async function getTeacherRoster(
   db: Db,
   teacherId: string,
   month: string,
-  filter?: { groupId?: string; levelId?: string },
+  filter: { groupId?: string; levelId?: string; lines: ShareLine[] },
 ): Promise<TeacherRoster | null> {
   const today = todayInCasablanca();
   const [teacherRow, groups] = await Promise.all([
@@ -1042,6 +1043,7 @@ export async function getTeacherRoster(
     enrollmentsByLevel.set(levelId, current);
   });
 
+  const rosterKeys = new Set(filter.lines.map(row => JSON.stringify([row.groupId, row.studentId])));
   const sections: TeacherRosterSection[] = activeGroups.map((group) => {
     const subjectId = group.subject.id as string;
     const levelId = group.level.id as string;
@@ -1052,7 +1054,7 @@ export async function getTeacherRoster(
       const teaches = planSubjects.some((item) => (item.subject_id as string) === subjectId || item.subject?.id === subjectId);
       if (!teaches) continue;
       const studentId = enrollment.student_id as string;
-      if (seen.has(studentId)) continue;
+      if (!rosterKeys.has(JSON.stringify([group.id, studentId])) || seen.has(studentId)) continue;
       seen.add(studentId);
       const student = enrollment.student;
       const openForStudent = enrollments.filter(
@@ -1131,33 +1133,26 @@ export async function getTeacherReport(
   namesFrom: "student_names" | "students" = "student_names",
 ): Promise<TeacherReport> {
   const end = monthEnd(month);
-  const [settings, levels, subjects, rules, enrollments, installments, members, names, payouts, teachers] =
+  const [settings, levels, subjects, rules, enrollments, installments, members, names, payouts, teachers, groups] =
     await Promise.all([
       getSettings(db),
       getLevels(db),
       getSubjects(db),
       must(db.from("share_rules").select("level_id, subject_id, amount_dh, configured")),
-      must(
-        db
-          .from("enrollments")
+      allRows((a, b) => db.from("enrollments")
           .select("id, student_id, monthly_amount_dh, plan:plans(name, level_id, plan_subjects(subject:subjects(code, name)))")
           .lte("start_month", month)
-          .or(`end_month.is.null,end_month.gte.${month}`),
+          .or(`end_month.is.null,end_month.gte.${month}`).order("id").range(a, b),
       ),
-      must(
-        db
-          .from("installments")
-          .select("enrollment_id, amount_due_dh, due_date, payments(amount_dh, voided_at)")
-          .eq("period_month", month),
+      allRows((a, b) => db.from("installments")
+          .select("id, student_id, enrollment_id, amount_due_dh, due_date, payments(amount_dh, voided_at)")
+          .eq("period_month", month).order("id").range(a, b),
       ),
-      must(
-        db
-          .from("group_members")
-          .select("student_id, joined_on, left_on, group:groups(id, name, subject:subjects(code), teacher:teachers(id, full_name))")
-          .lte("joined_on", end)
-          .or(`left_on.is.null,left_on.gte.${month}`),
-      ),
-      must(db.from(namesFrom).select("id, first_name, last_name, status")),
+      allRows((a, b) => db.from("group_members")
+        .select("id, student_id, group_id")
+        .lte("joined_on", end)
+        .or(`left_on.is.null,left_on.gte.${month}`).order("id").range(a, b)),
+      allRows((a, b) => db.from(namesFrom).select("id, first_name, last_name, status").order("id").range(a, b)),
       must(
         db
           .from("teacher_payouts")
@@ -1165,12 +1160,18 @@ export async function getTeacherReport(
           .eq("period_month", month),
       ),
       must(db.from("teachers").select("id, full_name, phone, active").order("full_name")),
+      allRows((a, b) => db.from("groups")
+        .select("id, name, level_id, subject:subjects(code), teacher:teachers(id, full_name, active)")
+        .eq("active", true).order("id").range(a, b)),
     ]);
   const levelById = new Map(levels.map((level) => [level.id, level]));
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
   const nameById = new Map(list(names).map((student) => [student.id as string, student]));
   const moneyByEnrollment = new Map<string, { due: number; paid: number }>();
+  const paidByStudent = new Map<string, boolean>();
   list(installments).forEach((installment) => {
+    const settled = paidAmount(installment.payments) >= installment.amount_due_dh;
+    paidByStudent.set(installment.student_id, (paidByStudent.get(installment.student_id) ?? true) && settled);
     const current = moneyByEnrollment.get(installment.enrollment_id) ?? { due: 0, paid: 0 };
     current.due += installment.amount_due_dh;
     current.paid += paidAmount(installment.payments);
@@ -1201,16 +1202,18 @@ export async function getTeacherReport(
     })
     .filter((enrollment): enrollment is NonNullable<typeof enrollment> => enrollment != null);
 
-  const assignments = list(members)
-    .filter((member) => member.group?.teacher?.id && member.group?.subject?.code)
-    .map((member) => ({
-      studentId: member.student_id as string,
-      subjectCode: member.group.subject.code as string,
-      teacherId: member.group.teacher.id as string,
-      teacherName: member.group.teacher.full_name as string,
-      groupId: member.group.id as string,
-      groupName: member.group.name as string,
+  const candidates = groups.filter(g => g.teacher?.id && g.teacher.active && g.subject?.code)
+    .map(g => ({
+      groupId: g.id as string, groupName: g.name as string,
+      teacherId: g.teacher.id as string, teacherName: g.teacher.full_name as string,
+      subjectCode: g.subject.code as string, levelCode: levelById.get(g.level_id)?.code ?? "",
     }));
+  const byGroup = new Map(candidates.map(g => [g.groupId, g]));
+  const explicit = members.flatMap(member => {
+    const group = byGroup.get(member.group_id);
+    return group ? [{ ...group, studentId: member.student_id as string }] : [];
+  });
+  const assignments = resolveAssignments(shareEnrollments, explicit, candidates);
 
   const shareRules = list(rules).map((rule) => ({
     levelCode: levelById.get(rule.level_id)?.code ?? "",
@@ -1220,6 +1223,7 @@ export async function getTeacherReport(
   }));
 
   let lines = computeTeacherShares(shareEnrollments, assignments, shareRules, settings.share_policy);
+  for (const line of lines) line.studentPaid = paidByStudent.get(line.studentId) ?? false;
   if (teacherId) lines = lines.filter((line) => line.teacherId === teacherId);
 
   const payoutRows = list(payouts).map((payout) => ({
@@ -2364,7 +2368,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     getTeacherReport(db, month, undefined, "students"),
     salaryChargesOfMonth(db, month),
     allRows((a, b) =>
-      db.from("group_members").select("id, student_id, joined_on, left_on, group:groups(teacher_id, subject:subjects(code))").order("id").range(a, b),
+      db.from("group_members").select("id, student_id, joined_on, left_on, group:groups(teacher_id, level:levels(code), subject:subjects(code))").order("id").range(a, b),
     ),
     getPlans(db),
     getLevels(db),
@@ -2381,10 +2385,14 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     .forEach((plan) => singlePrice.set(`${levelCode.get(plan.level_id)}:${plan.subjects[0].code}`, plan.price_dh));
 
   const assignments = members.filter((row) => row.group?.teacher_id && row.group?.subject?.code);
-  const teacherFor = (studentId: string, subject: string, periodMonth: string) => {
+  const assigned = new Map(report.lines.map(line => [
+    JSON.stringify([line.studentId, line.levelCode, line.subjectCode]), line.teacherId,
+  ]));
+  const teacherFor = (studentId: string, subject: string, periodMonth: string, level: string) => {
+    if (periodMonth === month) return assigned.get(JSON.stringify([studentId, level, subject])) ?? null;
     const end = monthEnd(periodMonth);
     const hit = assignments.find(
-      (row) => row.student_id === studentId && row.group.subject.code === subject
+      (row) => row.student_id === studentId && row.group.level?.code === level && row.group.subject.code === subject
         && row.joined_on <= end && (!row.left_on || row.left_on >= periodMonth),
     );
     return (hit?.group.teacher_id as string) ?? null;
@@ -2412,7 +2420,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     const own = report.lines.filter((line) => line.teacherId === id);
     const byStudent = new Map<string, boolean>();
     own.forEach((line) => {
-      const paid = line.amountDue > 0 && line.amountPaid >= line.amountDue;
+      const paid = line.studentPaid ?? (line.amountDue > 0 && line.amountPaid >= line.amountDue);
       byStudent.set(line.studentId, (byStudent.get(line.studentId) ?? true) && paid);
     });
     const payouts = report.payouts.filter((payout) => payout.teacherId === id && !payout.voided).reduce((sum, payout) => sum + payout.amount, 0);
@@ -2438,7 +2446,10 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     teachers,
     unattributed: revenue.unattributed,
     unassignedSalaries: salaryCharges.unassigned,
-    missingRules: report.missing.map((item) => `${item.levelCode} ${item.subjectName}`),
+    missingRules: [...new Set([
+      ...report.missing.map(item => `${item.levelCode} ${item.subjectName}`),
+      ...report.lines.filter(line => line.unassigned).map(line => `${line.levelCode} ${line.subjectName} (الأستاذ ما تحددش)`),
+    ])],
   });
   return {
     ...overview,

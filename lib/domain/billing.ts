@@ -52,6 +52,7 @@ export type ShareEnrollment = {
 };
 
 export type ShareAssignment = {
+  levelCode?: string;
   studentId: string;
   subjectCode: string;
   teacherId: string;
@@ -68,6 +69,7 @@ export type ShareRule = {
 };
 
 export type ShareLine = {
+  studentPaid?: boolean;
   teacherId: string | null;
   teacherName: string;
   studentId: string;
@@ -87,6 +89,28 @@ export type ShareLine = {
   unassigned: boolean;
 };
 
+/** Affectation explicite prioritaire. Sans groupe, seul un groupe unique est déductible. */
+export function resolveAssignments(
+  enrollments: ShareEnrollment[],
+  explicit: ShareAssignment[],
+  groups: Omit<ShareAssignment, "studentId">[],
+): ShareAssignment[] {
+  const resolved = new Map<string, ShareAssignment>();
+  for (const { studentId, levelCode, subjects } of enrollments) {
+    for (const { code } of subjects) {
+      const key = JSON.stringify([studentId, levelCode, code]);
+      if (resolved.has(key)) continue;
+      const matches = (g: Omit<ShareAssignment, "studentId">) =>
+        g.levelCode === levelCode && g.subjectCode === code;
+      const assigned = explicit.filter(g => g.studentId === studentId && matches(g));
+      const candidates = assigned.length ? assigned : groups.filter(matches);
+      const unique = new Map(candidates.map(g => [g.groupId, g]));
+      if (unique.size === 1) resolved.set(key, { ...candidates[0], studentId });
+    }
+  }
+  return [...resolved.values()];
+}
+
 export function computeTeacherShares(
   enrollments: ShareEnrollment[],
   assignments: ShareAssignment[],
@@ -100,7 +124,8 @@ export function computeTeacherShares(
         (item) => item.levelCode === enrollment.levelCode && item.subjectCode === subject.code,
       );
       const matches = assignments.filter(
-        (item) => item.studentId === enrollment.studentId && item.subjectCode === subject.code,
+        (item) => item.studentId === enrollment.studentId && item.subjectCode === subject.code
+          && (!item.levelCode || item.levelCode === enrollment.levelCode),
       );
       const assignment = matches[0];
       const missingRule = !rule || !rule.configured || rule.amount == null;
@@ -127,7 +152,20 @@ export function computeTeacherShares(
       });
     }
   }
-  return lines;
+  // Une seule part par élève, niveau et matière pour le mois, même après un changement de pack.
+  const unique = new Map<string, ShareLine>();
+  for (const line of lines) {
+    const key = JSON.stringify([line.studentId, line.levelCode, line.subjectCode]);
+    const previous = unique.get(key);
+    if (!previous) unique.set(key, line);
+    else {
+      previous.amountDue += line.amountDue;
+      previous.amountPaid += line.amountPaid;
+      previous.planName += " · " + line.planName;
+      previous.payable = payableShare(previous.calculated, previous.amountDue, previous.amountPaid, policy);
+    }
+  }
+  return [...unique.values()];
 }
 
 export function amountForNewInstallment(input: {

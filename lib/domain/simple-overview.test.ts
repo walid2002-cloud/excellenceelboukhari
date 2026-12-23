@@ -100,10 +100,10 @@ describe("profs, bénéfice et propriétaire", () => {
       teachers: [prof({ id: "m", students: 60, paidStudents: 58, revenue: 18000, salary: 12000, paidOut: 21800 })],
     });
     const [teacher] = result.teachers;
-    expect(teacher).toMatchObject({ remaining: 0, cost: 21800, overpaid: 9800, centerShare: -3800, unpaidStudents: 2, percent: 67 });
-    expect(result.net.salaries).toBe(21800);
+    expect(teacher).toMatchObject({ remaining: 0, cost: 12000, overpaid: 9800, centerShare: 6000, unpaidStudents: 2, percent: 67 });
+    expect(result.net.salaries).toBe(12000);
     expect(result.totals.overpaid).toBe(9800);
-    expect(result.net.profit).toBe(-1800);
+    expect(result.net.profit).toBe(8000);
   });
 
   it("signale un salaire de propriétaire non défini au lieu d'inventer un montant", () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   amountForNewInstallment,
   computeTeacherShares,
+  resolveAssignments,
   formatReceiptNumber,
   installmentBalance,
   payableShare,
@@ -180,5 +181,30 @@ describe("reçus", () => {
     const payment = { idempotencyKey: "abc", receipt: "REC-2026-00015" };
     expect(resolvePaymentAttempt(payment, "abc")).toEqual({ kind: "replay", payment });
     expect(resolvePaymentAttempt(null, "new")).toEqual({ kind: "create" });
+  });
+});
+
+describe("cohérence des affectations et des parts mensuelles", () => {
+  const fr = { ...pack2bac, levelCode: "1BAC", subjects: [{ code: "FR", name: "Français" }],
+    amountDue: 300, amountPaid: 300 };
+  const group = { groupId: "fr1", groupName: "Français", teacherId: "m", teacherName: "Mohcine", levelCode: "1BAC", subjectCode: "FR" };
+  const other = { ...group, groupId: "fr3", levelCode: "3AC", teacherId: "a" };
+  const rules = [{ levelCode: "1BAC", subjectCode: "FR", amount: 200, configured: true }];
+  it("ne mélange pas les niveaux et ne choisit pas arbitrairement un groupe", () => {
+    const second = { ...group, teacherId: "x", groupId: "fr2" };
+    expect(resolveAssignments([fr], [], [group, second])).toHaveLength(0);
+    expect(resolveAssignments([fr], [{ ...second, studentId: fr.studentId }], [group, second])[0].teacherId).toBe("x");
+    expect(resolveAssignments([{ ...fr, levelCode: "3AC" }], [], [group, other])[0].teacherId).toBe("a");
+  });
+  it("65 inscrits, cinq sans groupe, un doublon de matière, un retard", () => {
+    const rows = Array.from({ length: 65 }, (_, i) => ({
+      ...fr, studentId: String(i), enrollmentId: String(i), amountPaid: i === 64 ? 0 : 300,
+    }));
+    rows.push({ ...rows[0], enrollmentId: "pack" });
+    const links = resolveAssignments(rows, rows.slice(0, 60).map(r => ({ ...group, studentId: r.studentId })), [other, group]);
+    const lines = computeTeacherShares(rows, links, rules, "on_full_payment");
+    expect(lines).toHaveLength(65);
+    expect(lines.filter(line => line.teacherId === "m" && line.payable === 200)).toHaveLength(64);
+    expect(lines.reduce((sum, line) => sum + line.payable, 0)).toBe(12800);
   });
 });
