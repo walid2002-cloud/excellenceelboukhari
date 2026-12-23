@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedGain, gainForOwner, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { combinedGain, gainForOwner, monthAfterSalaries, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
@@ -173,4 +173,28 @@ it("regroupe les règlements actifs à la date admin, sans salaire ni report au 
   expect(computeSimpleOverview({ ...base, expenses }).day.out).toBe(0);
   expect(computeSimpleOverview({ ...base, expenses, day: row.due_date }).day.out).toBe(250);
   expect(computeSimpleOverview({ ...base, expenses }).month.out).toBe(250);
+});
+
+describe("bloc du mois : charges et salaires des profs, sauf El Boukhari", () => {
+  const overview = computeSimpleOverview({
+    ...base,
+    entries: [{ amount: 10000, paidOn: "2026-12-05" }],
+    expenses: [
+      { amount: 1500, paidOn: "2026-12-06", categoryCode: "other" },
+      { amount: 700, paidOn: "2026-12-07", categoryCode: "salaries" },
+    ],
+    teachers: [
+      prof({ id: "owner", students: 5, salary: 2000 }),
+      prof({ id: "a", students: 4, salary: 1200, paidOut: 700 }),
+      prof({ id: "b", students: 3, salary: 800 }),
+    ],
+  });
+
+  it("compte chaque salaire une seule fois et laisse de côté celui du propriétaire", () => {
+    expect(monthAfterSalaries(overview)).toEqual({ in: 10000, charges: 1500, salaries: 2000, left: 6500 });
+  });
+
+  it("le reste du mois est égal au total du propriétaire", () => {
+    expect(monthAfterSalaries(overview).left).toBe(overview.owner.total);
+  });
 });

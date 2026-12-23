@@ -163,6 +163,12 @@ export function computeSimpleOverview(input: {
   };
 }
 
+/** Mois après les charges et la rémunération due aux autres profs : celle du propriétaire n'est pas une sortie. */
+export function monthAfterSalaries({ month, net, owner }: Pick<SimpleOverview, "month" | "net" | "owner">) {
+  const salaries = net.salaries - owner.salary;
+  return { in: month.in, charges: month.out, salaries, left: month.in - month.out - salaries };
+}
+
 /** Nombre d'élèves en darija : « 10 تلامذ » mais « 11 تلميذ ». */
 export function studentsInDarija(count: number): string {
   if (count === 0) return "حتى تلميذ";

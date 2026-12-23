@@ -3,11 +3,10 @@ import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, LogOut } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
-import { ListenButton, RefreshOnReturn } from "@/components/listen-button";
+import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
-import { dirhamsInDarija as dh, numberToDarija } from "@/lib/domain/darija-numbers";
-import { combinedGain, gainForOwner, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -18,20 +17,14 @@ const resultTone = (value: number): string => (value < 0 ? " is-neg" : value > 0
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
 
-function Title({ id, children, date, say }: { id: string; children: React.ReactNode; date?: string; say: string }) {
+function Title({ id, children, date }: { id: string; children: React.ReactNode; date?: string }) {
   return (
     <div className="ch-title">
-      <div>
-        <h2 id={id}>{children}</h2>
-        {date ? <p className="ch-date">{date}</p> : null}
-      </div>
-      <ListenButton text={say} />
+      <h2 id={id}>{children}</h2>
+      {date ? <p className="ch-date">{date}</p> : null}
     </div>
   );
 }
-
-const movedSentence = (inn: number, out: number, left: number) =>
-  `دخلو للسنتر ${inn ? dh(inn) : "والو"}، ${out ? `وخرجو ${dh(out)}` : "ما خرج والو"}، وبقاو ${left ? dh(left) : "والو"}.`;
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -44,9 +37,6 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
   const gain = gainForOwner(teacher);
-  const say = teacher.isOwner
-    ? `عندك ${numberToDarija(teacher.students)} ديال التلامذ. اللي خلصو التلامذ ديالك كامل ليك، ${dh(gain)}.`
-    : `${teacher.name}، عندو ${numberToDarija(teacher.students)} ديال التلامذ. ربحتي معاه ${dh(gain)}.`;
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
       <div className="ch-prof-name">
@@ -68,7 +58,6 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
         <span>{teacher.isOwner ? "فلوس تلامذك كاملة ليك (100٪)" : "شحال ربحتي معاه"}</span>
         <Money value={gain} />
       </div>
-      <ListenButton small text={say} />
       {!teacher.isOwner && (
         <details className="ch-calc">
           <summary>كيفاش تحسبات؟</summary>
@@ -95,6 +84,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
 }) {
   const { teachers, net, owner } = overview;
   const gain = combinedGain(teachers);
+  const month = monthAfterSalaries(overview);
   const dayName = yesterday ? "البارح" : "اليوم";
   const first = `${today.slice(0, 7)}-01`;
 
@@ -109,7 +99,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
       </header>
 
       <section className="ch-hero" aria-labelledby="ch-day">
-        <Title id="ch-day" date={formatDay(day, "ar-MA")} say={`السلام آ ميسي ديال SVT، ${dayName} ${movedSentence(overview.day.in, overview.day.out, overview.day.left)}`}>
+        <Title id="ch-day" date={formatDay(day, "ar-MA")}>
           {dayName}
         </Title>
         <nav className="ch-switch" aria-label="النهار">
@@ -146,38 +136,41 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
       </section>
 
       <section className="ch-block" aria-labelledby="ch-month">
-        <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}
-          say={`هاد الشهر ${movedSentence(overview.month.in, overview.month.out, overview.month.left)}`}>
+        <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}>
           هاد الشهر
         </Title>
         <dl className="ch-month">
           <div className="t-in">
             <dt>دخلو</dt>
-            <dd><Money value={overview.month.in} /></dd>
+            <dd><Money value={month.in} /></dd>
           </div>
           <div className="t-out">
-            <dt>خرجو <small>بلا خلصة الأساتذة</small></dt>
-            <dd><Money value={overview.month.out} /></dd>
+            <dt>مصاريف السنتر</dt>
+            <dd><Money value={month.charges} /></dd>
           </div>
-          <div className={`ch-month-left${resultTone(overview.month.left)}`}>
-            <dt>بقاو</dt>
-            <dd><Money value={overview.month.left} /></dd>
+          <div className="t-pay">
+            <dt>خلصة الأساتذة <small>من غير البوخاري</small></dt>
+            <dd><Money value={month.salaries} /></dd>
+          </div>
+          <div className={`ch-month-left${resultTone(month.left)}`}>
+            <dt>بقاو <small>من بعد المصاريف والخلصة</small></dt>
+            <dd><Money value={month.left} /></dd>
           </div>
         </dl>
-        {/* Toute la barre = l'argent entré ; la partie rouge = ce qui est sorti. */}
-        {overview.month.in > 0 ? (
+        {/* Toute la barre = l'argent entré : charges, puis salaires, puis ce qui reste. */}
+        {month.in > 0 ? (
           <InView className="ch-flow">
             <span className="ch-bar is-tall" aria-hidden="true">
-              <i className="is-out" style={{ width: `${share(overview.month.out, overview.month.in)}%` }} />
-              <i style={{ width: `${100 - share(overview.month.out, overview.month.in)}%` }} />
+              <i className="is-out" style={{ flexGrow: month.charges }} />
+              <i className="is-pay" style={{ flexGrow: month.salaries }} />
+              <i style={{ flexGrow: Math.max(0, month.left) }} />
             </span>
           </InView>
         ) : null}
       </section>
 
       <section className="ch-block" aria-labelledby="ch-all">
-        <Title id="ch-all"
-          say={`مع كاع الأساتذة ربحتي ${dh(gain)} قبل المصاريف. الربح الصافي ديال السنتر ${dh(net.profit)}. ومع خلصتك، المجموع ديالك ${dh(owner.total)}.`}>
+        <Title id="ch-all">
           شحال ربحتي هاد الشهر؟
         </Title>
         <div className="ch-win">
@@ -223,7 +216,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
       </section>
 
       <section className="ch-block" aria-labelledby="ch-profs">
-        <Title id="ch-profs" say={`عندك ${numberToDarija(teachers.length)} ديال الأساتذة هاد الشهر.`}>
+        <Title id="ch-profs">
           شحال ربحتي مع كل أستاذ؟
         </Title>
         {teachers.length === 0 ? <p className="ch-date">ما كاين حتى أستاذ هاد الشهر.</p> : null}
