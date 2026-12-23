@@ -20,6 +20,7 @@ const ROLES = [
   { value: "associate", label: "Associé", hint: "Voit les chiffres et les bilans" },
   { value: "absences", label: "Absences", hint: "Saisit seulement les présences" },
   { value: "kiosk", label: "Espace élèves", hint: "Compte partagé : l'élève corrige son nom et met sa photo" },
+  { value: "viewer", label: "Voir seulement (darija)", hint: "Une seule page en darija : salaires, élèves par prof, argent du jour et du mois. Ne peut rien modifier" },
   { value: "admin", label: "Administrateur", hint: "Accès complet, gère l'équipe" },
 ];
 

@@ -3,7 +3,7 @@ import { roleLabel } from "@/lib/format";
 import type { Role } from "@/lib/roles";
 import { TeamPanel, type TeamMember } from "@/components/team-panel";
 
-const ROLE_ORDER: Record<string, number> = { admin: 0, associate: 1, secretary: 2, absences: 3, kiosk: 4 };
+const ROLE_ORDER: Record<string, number> = { admin: 0, associate: 1, secretary: 2, absences: 3, viewer: 4, kiosk: 5 };
 
 export default async function TeamPage() {
   const { supabase, profile } = await requireRoles(["admin"]);

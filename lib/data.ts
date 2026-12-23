@@ -6,7 +6,10 @@ import {
   type ShareLine,
   type SharePolicy,
 } from "@/lib/domain/billing";
+import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
+import { computeSimpleOverview, type SimpleOverview } from "@/lib/domain/simple-overview";
+import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
   daysBetween,
@@ -1120,7 +1123,13 @@ export type TeacherReport = {
   payouts: { id: string; teacherId: string; teacherName: string; amount: number; paidOn: string; notes: string | null; voided: boolean }[];
 };
 
-export async function getTeacherReport(db: Db, month: string, teacherId?: string): Promise<TeacherReport> {
+export async function getTeacherReport(
+  db: Db,
+  month: string,
+  teacherId?: string,
+  /** La vue « student_names » filtre selon le compte connecté ; la clé serveur doit lire « students ». */
+  namesFrom: "student_names" | "students" = "student_names",
+): Promise<TeacherReport> {
   const end = monthEnd(month);
   const [settings, levels, subjects, rules, enrollments, installments, members, names, payouts, teachers] =
     await Promise.all([
@@ -1148,7 +1157,7 @@ export async function getTeacherReport(db: Db, month: string, teacherId?: string
           .lte("joined_on", end)
           .or(`left_on.is.null,left_on.gte.${month}`),
       ),
-      must(db.from("student_names").select("id, first_name, last_name, status")),
+      must(db.from(namesFrom).select("id, first_name, last_name, status")),
       must(
         db
           .from("teacher_payouts")
@@ -2067,6 +2076,81 @@ export async function getCashMovement(db: Db, month: string, role: Role) {
   };
 }
 
+/** Lit toutes les lignes, au-delà de la limite de 1000 par requête de Supabase. */
+async function allRows(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const size = 1000;
+  const rows: any[] = [];
+  for (let from = 0; ; from += size) {
+    const chunk = list(await must(page(from, from + size - 1)));
+    rows.push(...chunk);
+    if (chunk.length < size) return rows;
+  }
+}
+
+/** Profs avec niveaux et matières, pour relier une charge « Salaires profs » au bon prof. */
+async function loadSalaryTeachers(db: Db): Promise<SalaryTeacher[]> {
+  return list(
+    await must(db.from("teachers").select("id, full_name, active, groups(level:levels(code), subject:subjects(name))")),
+  ).map((teacher) => ({
+    id: teacher.id as string,
+    name: teacher.full_name as string,
+    active: Boolean(teacher.active),
+    groups: list(teacher.groups).map((group) => ({ level: group.level?.code ?? "", subject: group.subject?.name ?? "" })),
+  }));
+}
+
+/** Salaires réglés via les charges du mois, par prof (évite de payer deux fois). */
+export async function getSalaryChargesByTeacher(db: Db, month: string): Promise<Map<string, number>> {
+  const [teachers, rows] = await Promise.all([
+    loadSalaryTeachers(db),
+    must(
+      db.from("center_expenses")
+        .select("label, category:expense_categories!inner(code), payments:expense_payments(amount_dh, voided_at)")
+        .eq("category.code", SALARY_CATEGORY_CODE)
+        .eq("period_month", month)
+        .is("voided_at", null),
+    ).then(list),
+  ]);
+  const charges = rows.map((row) => ({ label: row.label as string, amount: paidAmount(row.payments) }));
+  return new Map(salariesByTeacher(teachers, [], charges).rows.map((row) => [row.id, row.amount]));
+}
+
+/** Page Caisse : calculée depuis les encaissements, règlements de charges et versements déjà saisis. */
+export async function getCaisse(db: Db): Promise<CaisseSummary & { salaries: TeacherSalaries }> {
+  const today = todayInCasablanca();
+  const [entries, expenses, payouts, teachers] = await Promise.all([
+    allRows((from, to) =>
+      db.from("payments").select("id, amount_dh, paid_on, student_id").is("voided_at", null)
+        .gte("paid_on", CAISSE_START).lte("paid_on", today).order("id").range(from, to),
+    ),
+    allRows((from, to) =>
+      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses(label, category:expense_categories(code))").is("voided_at", null)
+        .gte("paid_on", CAISSE_START).lte("paid_on", today).order("id").range(from, to),
+    ),
+    allRows((from, to) =>
+      db.from("teacher_payouts").select("id, teacher_id, amount_dh, paid_on").is("voided_at", null)
+        .gte("paid_on", CAISSE_START).lte("paid_on", today).order("id").range(from, to),
+    ),
+    loadSalaryTeachers(db),
+  ]);
+  const movement = (row: any) => ({ amount: row.amount_dh as number, paidOn: row.paid_on as string, voided: false });
+  const summary = computeCaisse({
+    today,
+    entries: entries.map((row) => ({ ...movement(row), studentId: row.student_id as string })),
+    expenses: expenses.map((row) => ({ ...movement(row), categoryCode: (row.expense?.category?.code as string) ?? null })),
+    payouts: payouts.map(movement),
+  });
+  const inPeriod = (row: any) => row.paid_on >= summary.period.from;
+  const salaries = salariesByTeacher(
+    teachers,
+    payouts.filter(inPeriod).map((row) => ({ teacherId: row.teacher_id as string, amount: row.amount_dh as number })),
+    expenses
+      .filter((row) => inPeriod(row) && row.expense?.category?.code === SALARY_CATEGORY_CODE)
+      .map((row) => ({ label: row.expense.label as string, amount: row.amount_dh as number })),
+  );
+  return { ...summary, salaries };
+}
+
 export type MonthBillingRow = {
   studentId: string;
   studentName: string;
@@ -2249,6 +2333,8 @@ export type TeacherFollowUp = {
   phone: string | null;
   groups: number;
   students: number;
+  /** Pour compter une seule fois un élève suivi par plusieurs profs. */
+  studentIds: string[];
   paid: number;
   levels: TeacherFollowUpLevel[];
   unpaid: TeacherFollowUpUnpaid[];
@@ -2258,6 +2344,44 @@ export type TeacherFollowUp = {
  * Suivi par professeur : élèves payés / non payés pour le mois.
  * Ne renvoie aucun montant de salaire (accessible au secrétariat).
  */
+/** Page en darija : totaux seulement, aucun nom d'élève. `db` = client serveur, après contrôle du compte. */
+export async function getSimpleOverview(db: Db, day: string, month: string): Promise<SimpleOverview> {
+  const from = day < month ? day : month;
+  const end = monthEnd(month);
+  const to = day > end ? day : end;
+  const [entries, expenses, report, charges] = await Promise.all([
+    allRows((a, b) =>
+      db.from("payments").select("id, amount_dh, paid_on").is("voided_at", null)
+        .gte("paid_on", from).lte("paid_on", to).order("id").range(a, b),
+    ),
+    allRows((a, b) =>
+      db.from("expense_payments").select("id, amount_dh, paid_on, expense:center_expenses(category:expense_categories(code))").is("voided_at", null)
+        .gte("paid_on", from).lte("paid_on", to).order("id").range(a, b),
+    ),
+    getTeacherReport(db, month, undefined, "students"),
+    getSalaryChargesByTeacher(db, month),
+  ]);
+  return computeSimpleOverview({
+    day,
+    month,
+    monthEnd: end,
+    entries: entries.map((row) => ({ amount: row.amount_dh as number, paidOn: row.paid_on as string })),
+    expenses: expenses.map((row) => ({
+      amount: row.amount_dh as number,
+      paidOn: row.paid_on as string,
+      categoryCode: (row.expense?.category?.code as string) ?? null,
+    })),
+    teachers: report.teachers.map((teacher) => ({
+      id: teacher.id,
+      name: teacher.name,
+      students: teacher.students,
+      salary: teacher.payable,
+      payouts: teacher.paid,
+      charges: charges.get(teacher.id) ?? 0,
+    })),
+  });
+}
+
 export async function getTeacherFollowUp(db: Db, month: string): Promise<TeacherFollowUp[]> {
   const [teachers, groups, members] = await Promise.all([
     must(db.from("teachers").select("id, full_name, phone, active").order("full_name")),
@@ -2364,6 +2488,7 @@ export async function getTeacherFollowUp(db: Db, month: string): Promise<Teacher
       phone: (teacher.phone as string | null) ?? null,
       groups: teacherGroups.length,
       students: studentSubjects.size,
+      studentIds: [...studentSubjects.keys()],
       paid: paidCount,
       levels,
       unpaid,

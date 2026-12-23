@@ -11,8 +11,10 @@ import {
   Banknote,
   CalendarX,
   ChevronRight,
+  Eye,
   GraduationCap,
   Home,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -95,6 +97,7 @@ function buildSections(m: Messages, role: Role): NavSection[] {
       id: "finances",
       label: m.sections.finances,
       items: [
+        { id: "cash", href: "/caisse", label: m.nav.cash, icon: Landmark, roles: ["admin", "associate"] },
         { id: "payments", href: "/paiements", label: m.nav.payments, icon: Receipt, roles: ["admin", "secretary"] },
         { id: "overdue", href: "/retards", label: m.nav.overdue, icon: AlertCircle, roles: ["admin", "secretary", "associate"] },
         { id: "charges", href: "/charges", label: m.nav.charges, icon: Wallet, roles: ["admin", "associate"] },
@@ -109,6 +112,7 @@ function buildSections(m: Messages, role: Role): NavSection[] {
         { id: "settings", href: "/parametres", label: m.nav.settings, icon: Settings, roles: ["admin"] },
         { id: "team", href: "/equipe", label: m.nav.team, icon: UsersRound, roles: ["admin"] },
         { id: "student-space", href: "/eleves/espace", label: m.roles.kiosk, icon: Camera, roles: ["admin", "secretary"] },
+        { id: "viewer", href: "/chouf", label: m.roles.viewer, icon: Eye, roles: ["admin"] },
       ],
     },
   ];

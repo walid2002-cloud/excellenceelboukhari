@@ -9,6 +9,8 @@ const RIPPLE_SELECTOR = ".btn-blue, .btn-rose, .btn-gold, .btn-ghost, .btn-quiet
 const REVEAL_SELECTOR =
   ".page .card, .page .level-card, .page .today-card, .page .tariff-card, .page .board-card, .page .sal-card, .page .kpi-card, .page .kpi";
 const MAX_TILT = 6; // degrés
+/** Laisse React finir l'hydratation avant de modifier les cartes (sinon : erreur « hydration mismatch »). */
+const HYDRATION_DELAY_MS = 800;
 
 /**
  * Effets visuels : cartes qui s'inclinent en 3D, projecteur qui suit la souris, onde au clic,
@@ -69,6 +71,7 @@ export function MotionEffects() {
           )
         : null;
 
+    const seen = new WeakSet<HTMLElement>();
     let scheduled = 0;
     const scan = () => {
       scheduled = 0;
@@ -76,8 +79,8 @@ export function MotionEffects() {
       const fold = window.innerHeight;
       let index = 0;
       document.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((el) => {
-        if (el.dataset.eeSeen) return;
-        el.dataset.eeSeen = "1";
+        if (seen.has(el)) return;
+        seen.add(el);
         const top = el.getBoundingClientRect().top;
         if (top < fold) return; // déjà visible : on ne cache rien
         el.style.setProperty("--ee-delay", `${Math.min(index++ % 6, 5) * 0.06}s`);
@@ -88,13 +91,14 @@ export function MotionEffects() {
     const schedule = () => {
       if (!scheduled) scheduled = window.requestAnimationFrame(scan);
     };
-    schedule();
+    const firstScan = window.setTimeout(schedule, HYDRATION_DELAY_MS);
     // Recherche seulement quand des éléments sont ajoutés (pas à chaque frappe ou changement de texte).
     let idle = 0;
+    const mountedAt = performance.now();
     const mutations = new MutationObserver((records) => {
       if (!records.some((record) => record.addedNodes.length > 0)) return;
       window.clearTimeout(idle);
-      idle = window.setTimeout(schedule, 120);
+      idle = window.setTimeout(schedule, Math.max(120, HYDRATION_DELAY_MS - (performance.now() - mountedAt)));
     });
     const root = document.querySelector(".main") ?? document.body;
     mutations.observe(root, { childList: true, subtree: true });
@@ -103,6 +107,7 @@ export function MotionEffects() {
       document.removeEventListener("pointerdown", onDown);
       mutations.disconnect();
       window.clearTimeout(idle);
+      window.clearTimeout(firstScan);
       observer?.disconnect();
       if (scheduled) cancelAnimationFrame(scheduled);
       document.querySelectorAll<HTMLElement>(".ee-hide").forEach((el) => el.classList.remove("ee-hide"));
@@ -117,6 +122,7 @@ export function MotionEffects() {
 
     let current: HTMLElement | null = null;
     let frame = 0;
+    const readyAt = performance.now() + HYDRATION_DELAY_MS;
 
     const reset = (el: HTMLElement) => {
       el.style.removeProperty("--tilt-x");
@@ -127,6 +133,7 @@ export function MotionEffects() {
     };
 
     const onMove = (event: PointerEvent) => {
+      if (performance.now() < readyAt) return;
       const element = event.target as Element | null;
       const target = element?.closest<HTMLElement>(TILT_SELECTOR) ?? null;
       if (current && current !== target) reset(current);

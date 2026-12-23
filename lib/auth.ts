@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Role } from "@/lib/roles";
+import { homeFor, type Role } from "@/lib/roles";
 
 export type Profile = {
   id: string;
@@ -43,7 +43,7 @@ const loadUser = cache(async () => {
 /** Compte connecté de l'équipe. Le compte partagé « Espace élèves » n'a accès qu'à son espace. */
 export const requireUser = cache(async () => {
   const context = await loadUser();
-  if (context.profile.role === "kiosk") redirect("/espace-eleves");
+  if (context.profile.role === "kiosk" || context.profile.role === "viewer") redirect(homeFor(context.profile.role));
   return context;
 });
 
@@ -51,6 +51,13 @@ export const requireUser = cache(async () => {
 export async function requireKiosk() {
   const context = await loadUser();
   if (context.profile.role !== "kiosk" && context.profile.role !== "admin") redirect("/");
+  return context;
+}
+
+/** Compte « voir seulement » en darija (l'admin peut aussi ouvrir la page pour vérifier). */
+export async function requireViewer() {
+  const context = await loadUser();
+  if (context.profile.role !== "viewer" && context.profile.role !== "admin") redirect("/");
   return context;
 }
 

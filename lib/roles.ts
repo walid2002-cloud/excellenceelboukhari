@@ -1,8 +1,16 @@
-export type Role = "admin" | "secretary" | "associate" | "absences" | "kiosk";
+export type Role = "admin" | "secretary" | "associate" | "absences" | "kiosk" | "viewer";
 
 /** Compte partagé « Espace élèves » : recherche, nom et photo seulement. */
 export function isKiosk(role: Role): boolean {
   return role === "kiosk";
+}
+
+/** Page d'accueil selon le compte : certains rôles n'ont qu'une seule page. */
+export function homeFor(role: Role): string {
+  if (role === "kiosk") return "/espace-eleves";
+  if (role === "viewer") return "/chouf";
+  if (role === "absences") return "/absences";
+  return "/";
 }
 
 export function isStaff(role: Role): boolean {

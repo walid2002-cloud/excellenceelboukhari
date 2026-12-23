@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/supabase/env";
-import type { Role } from "@/lib/roles";
+import { homeFor, type Role } from "@/lib/roles";
 
 const OPEN = ["/login", "/setup"];
 
@@ -26,6 +26,13 @@ function allowed(role: Role, pathname: string): boolean {
   if (pathname.startsWith("/espace-eleves")) {
     return role === "admin";
   }
+  // Compte « voir seulement » en darija : une seule page, rien d'autre.
+  if (role === "viewer") {
+    return pathname === "/chouf";
+  }
+  if (pathname.startsWith("/chouf")) {
+    return role === "admin";
+  }
   if (role === "absences") {
     return pathname.startsWith("/absences");
   }
@@ -43,6 +50,7 @@ function allowed(role: Role, pathname: string): boolean {
   if (
     pathname.startsWith("/professeurs") ||
     pathname.startsWith("/bilans") ||
+    pathname.startsWith("/caisse") ||
     pathname.startsWith("/charges")
   ) {
     return role === "admin" || role === "associate";
@@ -129,7 +137,7 @@ export async function updateSession(request: NextRequest) {
       return copySession(supabaseResponse, NextResponse.redirect(url));
     } else if (!allowed(profile.role as Role, pathname)) {
       const url = request.nextUrl.clone();
-      url.pathname = profile.role === "absences" ? "/absences" : profile.role === "kiosk" ? "/espace-eleves" : "/";
+      url.pathname = homeFor(profile.role);
       url.search = "";
       return copySession(supabaseResponse, NextResponse.redirect(url));
     }

@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { requireRoles, requireUser } from "@/lib/auth";
 import { currentMonth, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
+import { homeFor } from "@/lib/roles";
 import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
 import { dbMessage, formatDh } from "@/lib/format";
 import { isLocale, LOCALE_COOKIE, type Locale } from "@/lib/i18n/messages";
@@ -55,7 +56,7 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
     await supabase.auth.signOut();
     return { error: "Ce compte n'est pas autorisé. L'administrateur invite les membres de l'équipe." };
   }
-  redirect(profile.role === "kiosk" ? "/espace-eleves" : "/");
+  redirect(profile.role === "kiosk" || profile.role === "viewer" ? homeFor(profile.role) : "/");
 }
 
 export async function logout() {
@@ -1508,6 +1509,7 @@ export async function recordPayout(_state: ActionState, formData: FormData): Pro
   revalidatePath("/");
   revalidatePath("/bilans");
   revalidatePath("/enseignants");
+  revalidatePath("/caisse");
   return { ok: "Salaire marqué payé." };
 }
 
@@ -1590,7 +1592,7 @@ const inviteSchema = z.object({
   email: z.string().trim().email("Indiquez un e-mail valide."),
   password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
   full_name: z.string().trim().min(3, "Indiquez le nom."),
-  role: z.enum(["admin", "secretary", "associate", "absences", "kiosk"]),
+  role: z.enum(["admin", "secretary", "associate", "absences", "kiosk", "viewer"]),
 });
 
 export async function inviteMember(_state: ActionState, formData: FormData): Promise<ActionState> {
