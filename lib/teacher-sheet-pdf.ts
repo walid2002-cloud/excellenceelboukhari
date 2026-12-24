@@ -117,8 +117,8 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: She
   });
   write(page, `${studentsInDarija(teacher.students)} · خلصو ${teacher.paidStudents} · مازال ما خلصوش ${teacher.unpaidStudents}`, R, H - 206, { size: 11, strong: true });
   if (!owner && teacher.salaryParts?.length) {
-    const sum = teacher.salaryParts.map((part) => `(${part.count} تلميذ × ${part.rate} درهم)`).join(" + ");
-    write(page, `الخلصة: ${sum} = ${amount(teacher.salary)} درهم. نفس الخلصة على كل تلميذ خلّص، واخد باك ولا لا.`, R, H - 224, { size: 9.5, color: BLUE }, R - M);
+    const sum = teacher.salaryParts.map((part) => `${levelLabel(part.levelCode)} (${part.count} تلميذ × ${part.rate} درهم)`).join(" + ");
+    write(page, `الخلصة: ${sum} = ${amount(teacher.salary)} درهم`, R, H - 224, { size: 9.5, color: BLUE }, R - M);
   }
   write(page, "حصة المادة: إلا التلميذ واخد باك، الفلوس ديالو كتتقسم على المواد على حساب الثمن ديال كل وحدة.", R, H - 240, { size: 9.5, color: SOFT }, R - M);
   y = H - 268;

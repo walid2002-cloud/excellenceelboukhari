@@ -6,6 +6,7 @@ import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
+import { levelLabel } from "@/lib/format";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
 const Money = ({ value }: { value: number }) => (
@@ -73,7 +74,7 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
               <dt>
                 الخلصة ديالو
                 {teacher.salaryParts?.map((part) => (
-                  <small key={part.rate}><bdi dir="ltr">{part.rate}</bdi> درهم × <bdi dir="ltr">{part.count}</bdi> {part.count > 10 ? "تلميذ" : "تلامذ"}</small>
+                  <small key={`${part.levelCode}-${part.rate}`}>{levelLabel(part.levelCode)}: <bdi dir="ltr">{part.rate}</bdi> درهم × <bdi dir="ltr">{part.count}</bdi> {part.count > 10 ? "تلميذ" : "تلامذ"}</small>
                 ))}
               </dt>
               <dd><Money value={teacher.salary} /></dd>

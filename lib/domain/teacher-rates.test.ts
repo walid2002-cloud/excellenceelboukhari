@@ -29,9 +29,13 @@ it("paie la même part au prof pour toutes les combinaisons de matières", () =>
   expect(checked).toBeGreaterThan(100);
 });
 
-it("explique le salaire par élève, même avec deux niveaux ou deux matières", () => {
-  const lines = (prefix: string, count: number, payable: number) => Array.from({ length: count }, (_, index) => ({ studentId: prefix + index, payable }));
-  expect(salaryBreakdown([...lines("a", 10, 75), ...lines("b", 18, 100), ...lines("c", 3, 0)])).toEqual([{ rate: 100, count: 18 }, { rate: 75, count: 10 }]);
+it("explique le salaire avec le niveau : un tarif fixe par niveau", () => {
+  const lines = (levelCode: string, count: number, payable: number, from = 0) =>
+    Array.from({ length: count }, (_, index) => ({ studentId: `${levelCode}${from + index}`, levelCode, payable }));
+  // Raziki : 100 DH en 1BAC, 75 DH en 3AC.
+  expect(salaryBreakdown([...lines("3AC", 10, 75), ...lines("1BAC", 18, 100), ...lines("1BAC", 1, 0, 18)]))
+    .toEqual([{ levelCode: "3AC", rate: 75, count: 10 }, { levelCode: "1BAC", rate: 100, count: 18 }]);
   // Anouar : maths + physique pour 4 élèves, maths seules pour 2 autres.
-  expect(salaryBreakdown([...lines("t", 6, 100), ...lines("t", 4, 100)])).toEqual([{ rate: 200, count: 4 }, { rate: 100, count: 2 }]);
+  expect(salaryBreakdown([...lines("TCS", 6, 100), ...lines("TCS", 4, 100)]))
+    .toEqual([{ levelCode: "TCS", rate: 200, count: 4 }, { levelCode: "TCS", rate: 100, count: 2 }]);
 });

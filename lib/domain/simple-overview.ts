@@ -75,16 +75,23 @@ export type TeacherInput = {
   salaryParts?: SalaryPart[];
 };
 
-export type SalaryPart = { rate: number; count: number };
+export type SalaryPart = { levelCode: string; rate: number; count: number };
 
-/** Regroupe les parts dues par montant : « 200 × 64 », ou « 100 × 18 + 75 × 10 » pour un prof à deux niveaux. */
-export function salaryBreakdown(lines: { studentId: string; payable: number }[]): SalaryPart[] {
+/** Une ligne par niveau et par tarif : un prof à deux niveaux a deux tarifs fixes, ce n'est pas une réduction. */
+export function salaryBreakdown(lines: { studentId: string; levelCode: string; payable: number }[]): SalaryPart[] {
   // Un prof qui donne deux matières au même élève : une seule ligne pour cet élève.
-  const students = new Map<string, number>();
-  lines.forEach((line) => students.set(line.studentId, (students.get(line.studentId) ?? 0) + line.payable));
-  const counts = new Map<number, number>();
-  [...students.values()].filter((value) => value > 0).forEach((value) => counts.set(value, (counts.get(value) ?? 0) + 1));
-  return [...counts].map(([rate, count]) => ({ rate, count })).sort((a, b) => b.rate - a.rate);
+  const students = new Map<string, { levelCode: string; rate: number }>();
+  for (const { studentId, levelCode, payable } of lines) {
+    const key = JSON.stringify([studentId, levelCode]);
+    students.set(key, { levelCode, rate: (students.get(key)?.rate ?? 0) + payable });
+  }
+  const parts = new Map<string, SalaryPart>();
+  for (const { levelCode, rate } of students.values()) {
+    if (rate <= 0) continue;
+    const key = JSON.stringify([levelCode, rate]);
+    parts.set(key, { levelCode, rate, count: (parts.get(key)?.count ?? 0) + 1 });
+  }
+  return [...parts.values()].sort((a, b) => b.levelCode.localeCompare(a.levelCode) || b.rate - a.rate);
 }
 
 export type SimpleTeacher = TeacherInput & {
