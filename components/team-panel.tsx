@@ -54,7 +54,7 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
           {member.active ? "كيقرا" : "واقف"}
         </span>
       </div>
-      {member.phone ? <p className="team-phone muted">{member.phone}</p> : null}
+      {member.phone ? <p className="team-phone muted"><bdi dir="ltr">{member.phone}</bdi></p> : null}
 
       {showReset ? (
         <StateForm action={resetMemberPassword} className="team-reset">

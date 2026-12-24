@@ -361,6 +361,9 @@ export function ChargesWorkspace({
   // --- Void expense / void payment ---
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
 
+  // Une annulation demande toujours une confirmation : on enregistre ce qui attend un « oui ».
+  const [confirming, setConfirming] = useState<string | null>(null);
+
   async function handleVoidExpense(row: ExpenseItem) {
     if (busyRowId) return;
     setBusyRowId(row.id);
@@ -607,25 +610,28 @@ export function ChargesWorkspace({
                   >
                     {editingId === row.id ? m.common.cancel : m.charges.edit}
                   </button>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    disabled={busyRowId === row.id}
-                    onClick={() => handleVoidExpense(row)}
-                  >
-                    {busyRowId === row.id ? "…" : m.common.cancel}
-                  </button>
-                  {activePayments.map((payment) => (
-                    <button
-                      key={payment.id}
-                      type="button"
-                      className="btn-ghost"
-                      disabled={busyRowId === payment.id}
-                      onClick={() => handleVoidPayment(row, payment.id)}
-                    >
-                      {busyRowId === payment.id
-                        ? "…"
-                        : `${m.common.cancel} ${formatDh(payment.amount, locale)}`}
+                  {confirming === row.id ? (
+                    <span className="charge-sure">
+                      <strong>متأكد بغيتي تمسح هاد المصروف؟</strong>
+                      <button type="button" className="btn-rose" disabled={busyRowId === row.id} onClick={async () => { await handleVoidExpense(row); setConfirming(null); }}>
+                        {busyRowId === row.id ? "…" : "آه، مسحو"}
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setConfirming(null)}>لا</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="btn-ghost" onClick={() => setConfirming(row.id)}>مسح</button>
+                  )}
+                  {activePayments.map((payment) => confirming === payment.id ? (
+                    <span key={payment.id} className="charge-sure">
+                      <strong>متأكد ما خلصتيش {formatDh(payment.amount, locale)}؟</strong>
+                      <button type="button" className="btn-rose" disabled={busyRowId === payment.id} onClick={async () => { await handleVoidPayment(row, payment.id); setConfirming(null); }}>
+                        {busyRowId === payment.id ? "…" : "آه، لغي الخلاص"}
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setConfirming(null)}>لا</button>
+                    </span>
+                  ) : (
+                    <button key={payment.id} type="button" className="btn-ghost" onClick={() => setConfirming(payment.id)}>
+                      لغي الخلاص ({formatDh(payment.amount, locale)})
                     </button>
                   ))}
                 </div>

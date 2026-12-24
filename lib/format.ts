@@ -67,6 +67,16 @@ export function methodLabel(method: string, locale: Locale = "ar"): string {
   }
 }
 
+const EXPENSE_LABELS: Record<string, string> = {
+  rent: "الكرا", utilities: "الما والضو", internet: "الأنترنيت", supplies: "الأدوات", cleaning: "التنظيف",
+  ads: "الإشهار", maintenance: "الإصلاح", other: "حوايج آخرين", salaries: "خلصة الأساتذة",
+};
+
+/** Types de charges livrés avec l'application ; ceux ajoutés à la main gardent leur nom. */
+export function expenseLabel(code: string, name: string): string {
+  return EXPENSE_LABELS[code] ?? name;
+}
+
 export function dbMessage(error: { message?: string } | null | undefined): string {
   const raw = error?.message?.trim() ?? "";
   if (!raw) return "ما نجحاتش العملية. عاود.";

@@ -283,8 +283,8 @@ function AbsenceLine({
           </div>
         ) : hasPhone ? (
           <button type="button" className="absence-phone-summary" onClick={() => setEditingPhones(true)} title="بدّل النمر">
-            {row.parentPhone ? <span><em>الوالدين</em> {row.parentPhone}</span> : null}
-            {row.studentPhone ? <span><em>التلميذ</em> {row.studentPhone}</span> : null}
+            {row.parentPhone ? <span><em>الوالدين</em> <bdi dir="ltr">{row.parentPhone}</bdi></span> : null}
+            {row.studentPhone ? <span><em>التلميذ</em> <bdi dir="ltr">{row.studentPhone}</bdi></span> : null}
           </button>
         ) : (
           <button type="button" className="absence-add-phone" onClick={() => setEditingPhones(true)}>

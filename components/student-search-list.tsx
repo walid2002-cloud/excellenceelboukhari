@@ -200,7 +200,7 @@ export function StudentSearchList({
                       <span className="student-id-pill">{studentCode(student.id, levelCode)}</span>
                       <strong>{student.lastName} {student.firstName}</strong>
                       {student.parentPhone ? (
-                        <span className="student-row-phone">{student.parentPhone}</span>
+                        <span className="student-row-phone"><bdi dir="ltr">{student.parentPhone}</bdi></span>
                       ) : null}
                     </div>
                     <p className="muted student-row-sub">

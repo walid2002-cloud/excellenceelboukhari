@@ -70,8 +70,8 @@ export default async function StudentSpaceChangesPage() {
                   {row.action === "student_self_phone" ? (
                     <span>
                       {d.field === "parent" ? "نمرة الوالدين" : "نمرة التلميذ"} :{" "}
-                      <a href={`tel:${d.new_phone ?? ""}`}><b>{d.new_phone}</b></a>
-                      {d.old_phone ? <> (قبل: <s>{d.old_phone}</s>)</> : null}
+                      <a href={`tel:${d.new_phone ?? ""}`}><b><bdi dir="ltr">{d.new_phone}</bdi></b></a>
+                      {d.old_phone ? <> (قبل: <s><bdi dir="ltr">{d.old_phone}</bdi></s>)</> : null}
                     </span>
                   ) : row.action === "student_self_name" ? (
                     <span>

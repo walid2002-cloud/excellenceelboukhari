@@ -380,10 +380,10 @@ export function TeachersDirectory({
                       {teacher.phone ? (
                         telHref ? (
                           <a href={telHref} className="teacher-phone-link">
-                            {teacher.phone}
+                            <bdi dir="ltr">{teacher.phone}</bdi>
                           </a>
                         ) : (
-                          <span className="teacher-phone-link">{teacher.phone}</span>
+                          <span className="teacher-phone-link"><bdi dir="ltr">{teacher.phone}</bdi></span>
                         )
                       ) : isAdmin ? (
                         <button type="button" className="teacher-add-phone" onClick={() => openEditModal(teacher, true)}>

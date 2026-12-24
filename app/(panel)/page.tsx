@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { getDashboard, getLevels, getLevelsMonthMoney, getMonthKpis } from "@/lib/data";
+import { getDashboard, getLevels, getLevelsMonthMoney, getMoneyTrend, getMonthKpis } from "@/lib/data";
 import { currentMonth, parseMonth } from "@/lib/dates";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 import { DashboardOverview } from "@/components/dashboard-overview";
@@ -10,11 +10,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const month = parseMonth((await searchParams).mois);
   const showKpis = canSeePayroll(profile.role) && canSeeCharges(profile.role);
   const showLevels = profile.role !== "absences";
-  const [data, kpis, levels, levelMoney] = await Promise.all([
+  const [data, kpis, levels, levelMoney, trend] = await Promise.all([
     getDashboard(supabase, month, profile.role),
     showKpis ? getMonthKpis(supabase, month, profile.role) : Promise.resolve(null),
     showLevels ? getLevels(supabase).catch(() => []) : Promise.resolve([]),
     showLevels ? getLevelsMonthMoney(supabase, month).catch(() => null) : Promise.resolve(null),
+    showLevels ? getMoneyTrend(supabase, month).catch(() => null) : Promise.resolve(null),
   ]);
 
   return (
@@ -31,8 +32,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       kpis={kpis}
       levels={levelMoney ? levels.map((level) => {
         const money = levelMoney.get(level.id);
-        return { id: level.id, code: level.code, students: money?.students ?? 0, collected: money?.collected ?? 0, remaining: money?.remaining ?? 0 };
+        return { id: level.id, code: level.code, students: money?.students ?? 0, collected: money?.collected ?? 0, remaining: money?.remaining ?? 0, paidStudents: money?.paidStudents ?? 0, unpaidStudents: money?.unpaidStudents ?? 0 };
       }) : []}
+      trend={trend}
       recent={data.recent.slice(0, 6)}
     />
   );

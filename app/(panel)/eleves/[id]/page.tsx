@@ -197,7 +197,7 @@ export default async function StudentFilePage({
                   {student.parentPhone ? (
                     <a className="sf-phone-link" href={phoneHref(student.parentPhone)}>
                       <Phone size={14} aria-hidden="true" />
-                      <span>{student.parentPhone}</span>
+                      <span><bdi dir="ltr">{student.parentPhone}</bdi></span>
                     </a>
                   ) : canEdit ? (
                     <Link
@@ -218,7 +218,7 @@ export default async function StudentFilePage({
                   {student.studentPhone ? (
                     <a className="sf-phone-link" href={phoneHref(student.studentPhone)}>
                       <Phone size={14} aria-hidden="true" />
-                      <span>{student.studentPhone}</span>
+                      <span><bdi dir="ltr">{student.studentPhone}</bdi></span>
                     </a>
                   ) : (
                     <span className="sf-meta-muted">— (التلميذ يقدر يزيدها من فضاء التلاميذ)</span>

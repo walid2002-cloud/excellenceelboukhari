@@ -38,7 +38,7 @@ export default async function GroupPage({
               <Avatar first={row.firstName} last={row.lastName} id={row.studentId} hasPhoto={row.hasPhoto} />
               <div style={{ flex: 1 }}>
                 <p><strong>{fullName(row.firstName, row.lastName)}</strong></p>
-                <p className="muted">{row.parentPhone ?? "بلا نمرة"}</p>
+                <p className="muted">{row.parentPhone ? <bdi dir="ltr">{row.parentPhone}</bdi> : "بلا نمرة"}</p>
               </div>
             </Link>
           ))}

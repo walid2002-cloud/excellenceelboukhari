@@ -1,3 +1,4 @@
+import { moneyTrend, type MoneyTrend } from "@/lib/domain/insights";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   computeTeacherShares,
@@ -2031,6 +2032,19 @@ function formatMonthShort(month: string) {
     year: "2-digit",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, monthIndex - 1, 1)));
+}
+
+/** Argent reçu sur six mois jusqu'au mois choisi. Une requête par mois, sans limite de lignes. */
+export async function getMoneyTrend(db: Db, month: string): Promise<MoneyTrend> {
+  const months = [5, 4, 3, 2, 1, 0].map((back) => shiftMonth(month, -back));
+  const byMonth = await Promise.all(months.map(async (start) => ({
+    month: start,
+    rows: (await allRows((from, to) =>
+      db.from("payments").select("amount_dh, paid_on").is("voided_at", null)
+        .gte("paid_on", start).lt("paid_on", shiftMonth(start, 1)).order("id").range(from, to),
+    )).map((row) => ({ amount: Number(row.amount_dh), paidOn: String(row.paid_on) })),
+  })));
+  return moneyTrend(byMonth, todayInCasablanca());
 }
 
 export async function getCashMovement(db: Db, month: string, role: Role) {

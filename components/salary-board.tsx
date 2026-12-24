@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { CountUp } from "@/components/count-up";
-import { MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
-import { monthInputValue } from "@/lib/dates";
+import { CancelPayoutButton, MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
+import { formatDay, monthInputValue } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
 
 export type SalaryPlace = { label: string; group: string | null; students: number; amount: number };
@@ -18,6 +18,8 @@ export type SalaryCard = {
   given: number;
   /** Partie de `given` saisie dans les charges. */
   inCharges: number;
+  /** Versements du mois, annulables en cas d'erreur. */
+  payouts: { id: string; amount: number; paidOn: string }[];
   places: SalaryPlace[];
 };
 
@@ -62,6 +64,12 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
                 <p key={`${place.label}|${place.group ?? ""}`}><span>{place.label} · {place.students} تلميذ</span><b>{formatDh(place.amount)}</b></p>
               ))}
               {teacher.inCharges > 0 ? <p><span>مسجلة فالمصاريف</span><b>{formatDh(teacher.inCharges)}</b></p> : null}
+              {teacher.payouts.map((payout) => (
+                <div key={payout.id} className="sp-paid">
+                  <p><span>خدا نهار {formatDay(payout.paidOn)}</span><b>{formatDh(payout.amount)}</b></p>
+                  {canPay ? <CancelPayoutButton payoutId={payout.id} amount={payout.amount} /> : null}
+                </div>
+              ))}
               <div>
                 <Link className="btn-quiet" href={`/professeurs/${teacher.id}?mois=${mois}`}>لائحة التلامذ</Link>
                 <a className="btn-quiet" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}&vue=salaire`}>PDF</a>

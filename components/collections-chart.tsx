@@ -10,10 +10,10 @@ export type CollectionsPoint = {
 };
 
 const RANGES = [
-  { value: 1, label: "1 mois" },
-  { value: 3, label: "3 mois" },
-  { value: 6, label: "6 mois" },
-  { value: 12, label: "12 mois" },
+  { value: 1, label: "شهر" },
+  { value: 3, label: "كل 3 شهور" },
+  { value: 6, label: "كل 6 شهور" },
+  { value: 12, label: "كل شهر" },
 ] as const;
 
 type Range = (typeof RANGES)[number]["value"];

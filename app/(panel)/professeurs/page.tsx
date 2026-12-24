@@ -39,10 +39,14 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
     getSalaryChargesByTeacher(supabase, month),
   ]);
   // Un salaire saisi dans les charges du mois est déjà payé : on ne le propose pas une deuxième fois.
+  const { data: payouts } = await supabase.from("teacher_payouts").select("id, teacher_id, amount_dh, paid_on")
+    .eq("period_month", month).is("voided_at", null).order("paid_on");
   const teachers = report.teachers.map((teacher) => {
     const inCharges = charges.get(teacher.id) ?? 0;
     return {
       id: teacher.id, name: teacher.name, students: teacher.students, payable: teacher.payable, inCharges, given: teacher.paid + inCharges,
+      payouts: (payouts ?? []).filter((payout) => payout.teacher_id === teacher.id)
+        .map((payout) => ({ id: payout.id as string, amount: payout.amount_dh as number, paidOn: payout.paid_on as string })),
       places: salaryPlaces(report.lines.filter((line) => line.teacherId === teacher.id), locale),
     };
   });

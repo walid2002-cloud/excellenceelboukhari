@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CountUp } from "@/components/count-up";
+import { DashboardInsights } from "@/components/dashboard-insights";
+import type { MoneyTrend } from "@/lib/domain/insights";
 import type { MonthKpis } from "@/lib/data";
 import { formatDay, formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
@@ -21,11 +23,11 @@ function Box({ tone, title, hint, href, children }: { tone: string; title: strin
   return href ? <Link href={href} className={tone}>{content}</Link> : <div className={tone}>{content}</div>;
 }
 
-export type DashboardLevel = { id: string; code: string; students: number; collected: number; remaining: number };
+export type DashboardLevel = { id: string; code: string; students: number; collected: number; remaining: number; paidStudents: number; unpaidStudents: number };
 export type DashboardPayment = { id: string; student: string; amount: number; paidOn: string; voided: boolean };
 
 /** Tableau de bord en darija : aujourd'hui, le mois, les niveaux, les derniers paiements. */
-export function DashboardOverview({ name, month, isCurrentMonth, staff, showOverdue, today, overdue, collected, activeStudents, kpis, levels, recent }: {
+export function DashboardOverview({ name, month, isCurrentMonth, staff, showOverdue, today, overdue, collected, activeStudents, kpis, levels, trend, recent }: {
   name: string;
   month: string;
   isCurrentMonth: boolean;
@@ -38,6 +40,7 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
   /** Absent pour les comptes qui ne voient ni salaires ni charges. */
   kpis: MonthKpis | null;
   levels: DashboardLevel[];
+  trend: MoneyTrend | null;
   recent: DashboardPayment[];
 }) {
   const mois = monthInputValue(month);
@@ -87,6 +90,8 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
         )}
       </section>
 
+      {trend ? <DashboardInsights month={month} trend={trend} levels={levels} staff={staff} /> : null}
+
       {levels.length > 0 ? (
         <section className="ch-block" aria-labelledby="d-levels">
           <div className="ch-title"><h2 id="d-levels">كل مستوى شحال خلّص</h2></div>
@@ -101,9 +106,12 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
                       {level.remaining > 0 ? `باقي ${level.remaining.toLocaleString("fr-FR")} درهم` : "ما باقي والو"}
                     </small>
                   </span>
+                  {level.collected + level.remaining > 0 ? (
+                    <span className="sc-meter" aria-hidden="true"><i style={{ width: `${(level.collected / (level.collected + level.remaining)) * 100}%` }} /></span>
+                  ) : null}
                 </>
               );
-              return <li key={level.id}>{staff ? <Link href={`/eleves/niveaux/${level.id}`}>{line}</Link> : <div>{line}</div>}</li>;
+              return <li key={level.id}>{staff ? <Link href={`/eleves/niveaux/${level.id}?mois=${mois}`}>{line}</Link> : <div>{line}</div>}</li>;
             })}
           </ul>
         </section>

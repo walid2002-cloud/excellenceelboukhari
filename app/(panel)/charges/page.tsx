@@ -5,6 +5,8 @@ import { formatDay, monthInputValue, parseMonth, todayInCasablanca } from "@/lib
 import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { canManageCharges } from "@/lib/roles";
+import { expenseLabel } from "@/lib/format";
+import { Rows } from "@/components/simple-charts";
 import { ChargesWorkspace } from "@/components/charges-workspace";
 import { StateForm, Submit } from "@/components/ui";
 
@@ -24,11 +26,18 @@ export default async function ChargesPage({
   const mois = monthInputValue(month);
   const manage = canManageCharges(profile.role);
 
-  const [report, categories, audit] = await Promise.all([
+  const [report, storedCategories, audit] = await Promise.all([
     listCenterExpenses(supabase, { month, category: params.categorie, status: params.statut }),
     listExpenseCategories(supabase),
     manage ? listExpenseAudit(supabase) : Promise.resolve([]),
   ]);
+
+  const categories = storedCategories.map((category) => ({ ...category, name: expenseLabel(category.code, category.name) }));
+  const names = new Map(categories.map((category) => [category.id, category.name]));
+  const rows = report.rows.map((row) => ({ ...row, categoryName: names.get(row.categoryId) ?? row.categoryName }));
+  const totals = new Map<string, number>();
+  for (const row of rows) if (!row.voided) totals.set(row.categoryName, (totals.get(row.categoryName) ?? 0) + row.amountDue);
+  const bars = [...totals].map(([label, value]) => ({ key: label, label, value })).filter((bar) => bar.value > 0).sort((a, b) => b.value - a.value);
 
   const pdfHref = `/api/reports/charges?mois=${mois}${params.categorie ? `&categorie=${params.categorie}` : ""}${params.statut ? `&statut=${params.statut}` : ""}`;
 
@@ -40,12 +49,20 @@ export default async function ChargesPage({
         locale={locale}
         manage={manage}
         categories={categories}
-        initialRows={report.rows}
+        initialRows={rows}
         selectedCategory={params.categorie}
         selectedStatus={params.statut}
         initialSettleId={params.regler}
         pdfHref={pdfHref}
       />
+
+      {bars.length > 1 ? (
+        <section className="card sc-card" aria-labelledby="c-where">
+          <h2 id="c-where">فين مشاو الفلوس</h2>
+          <p>كثر حاجة صرفنا عليها: <strong><bdi>{bars[0].label}</bdi></strong></p>
+          <Rows bars={bars} />
+        </section>
+      ) : null}
 
       {manage ? (
         <details className="card" style={{ marginTop: 16 }}>

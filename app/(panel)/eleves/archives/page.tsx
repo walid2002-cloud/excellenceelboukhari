@@ -68,7 +68,7 @@ export default async function ArchivedStudentsPage({
                 <div className="student-row-info">
                   <div className="student-row-name">
                     <strong>{student.lastName} {student.firstName}</strong>
-                    {student.parentPhone ? <span className="student-row-phone">{student.parentPhone}</span> : null}
+                    {student.parentPhone ? <span className="student-row-phone"><bdi dir="ltr">{student.parentPhone}</bdi></span> : null}
                   </div>
                   <p className="muted student-row-sub">{levelLabel(student.level.code, locale)}</p>
                 </div>

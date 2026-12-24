@@ -95,7 +95,7 @@ export function GlobalStudentSearch() {
                       <strong>
                         {student.firstName} {student.lastName}
                       </strong>
-                      {student.parentPhone ? <span className="muted"> · {student.parentPhone}</span> : null}
+                      {student.parentPhone ? <span className="muted"> · <bdi dir="ltr">{student.parentPhone}</bdi></span> : null}
                     </span>
                   </Link>
                   <Link href={`/eleves/${student.id}`} className="btn-quiet">
