@@ -24,12 +24,12 @@ export function validateTeacherName(lastName: string, firstName: string): {
   const first = firstName.trim().replace(/\s+/g, " ");
   const fullName = [last, first].filter(Boolean).join(" ");
   if (fullName.length < 2) {
-    return { ok: false, error: "Indiquez au moins le nom du professeur (2 caractères minimum)." };
+    return { ok: false, error: "كتب سمية الأستاذ (حرفين على الأقل)." };
   }
   if (!VALID_NAME_RE.test(fullName)) {
     return {
       ok: false,
-      error: "Le nom ne peut contenir que des lettres (français ou arabe), espaces, accents, apostrophes et tirets.",
+      error: "السمية خاصها تكون غير بالحروف.",
     };
   }
   return { ok: true, fullName };
@@ -70,7 +70,7 @@ export function validateMoroccanPhone(raw: string): {
       ok: false,
       formatted: null,
       telHref: null,
-      error: "Numéro marocain invalide. Utilisez le format 06…, 07… ou +212…",
+      error: "النمرة غالطة. كتبها بحال 06… ولا 07… ولا +212…",
     };
   }
 

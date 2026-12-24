@@ -15,9 +15,9 @@ export function StudentTabs({
   return (
     <>
       <div className="tabs">
-        <button type="button" className={tab === "profil" ? "tab active" : "tab"} onClick={() => setTab("profil")}>Profil</button>
-        <button type="button" className={tab === "cours" ? "tab active" : "tab"} onClick={() => setTab("cours")}>Cours</button>
-        <button type="button" className={tab === "paiements" ? "tab active" : "tab"} onClick={() => setTab("paiements")}>Paiements</button>
+        <button type="button" className={tab === "profil" ? "tab active" : "tab"} onClick={() => setTab("profil")}>المعلومات</button>
+        <button type="button" className={tab === "cours" ? "tab active" : "tab"} onClick={() => setTab("cours")}>المواد</button>
+        <button type="button" className={tab === "paiements" ? "tab active" : "tab"} onClick={() => setTab("paiements")}>الخلاص</button>
       </div>
       <div className={tab === "profil" ? "panel active" : "panel"}>{profil}</div>
       <div className={tab === "cours" ? "panel active" : "panel"}>{cours}</div>

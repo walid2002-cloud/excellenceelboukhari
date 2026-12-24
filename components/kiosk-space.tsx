@@ -51,7 +51,7 @@ function CameraCapture({ onCapture, onClose }: { onCapture: (blob: Blob) => void
           void videoRef.current.play();
         }
       })
-      .catch(() => setError("La caméra n'est pas accessible. Autorisez la caméra ou téléchargez une photo."));
+      .catch(() => setError("الكاميرا ما خداماش. خليها تخدم ولا هبّط تصويرة."));
     return () => {
       cancelled = true;
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -75,15 +75,15 @@ function CameraCapture({ onCapture, onClose }: { onCapture: (blob: Blob) => void
   };
 
   return (
-    <div className="ks-camera" role="dialog" aria-modal="true" aria-label="Prendre une photo">
+    <div className="ks-camera" role="dialog" aria-modal="true" aria-label="تصوّر">
       <div className="ks-camera-frame">
         {error ? <p className="ks-camera-error">{error}</p> : <video ref={videoRef} playsInline muted />}
         <span className="ks-camera-guide" aria-hidden="true" />
       </div>
       <div className="ks-camera-actions">
-        <button type="button" className="btn-ghost" onClick={onClose}><X size={18} /> Annuler</button>
+        <button type="button" className="btn-ghost" onClick={onClose}><X size={18} /> لغي</button>
         {error ? null : (
-          <button type="button" className="ks-shutter" onClick={shoot} aria-label="Prendre la photo">
+          <button type="button" className="ks-shutter" onClick={shoot} aria-label="تصوّر">
             <span />
           </button>
         )}
@@ -93,10 +93,10 @@ function CameraCapture({ onCapture, onClose }: { onCapture: (blob: Blob) => void
 }
 
 const LEVEL_LABEL: Record<string, string> = {
-  "3AC": "3ème collège",
-  TCS: "Tronc commun",
-  "1BAC": "1er bac",
-  "2BAC": "2ème bac",
+  "3AC": "الثالثة إعدادي",
+  TCS: "الجذع المشترك",
+  "1BAC": "الأولى باك",
+  "2BAC": "الثانية باك",
 };
 
 function normalize(value: string) {
@@ -193,9 +193,9 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         <span className="ks-avatar"><UserRound size={20} /></span>
         <span className="ks-result-text">
           <strong>{s.lastName} {s.firstName}</strong>
-          <span>{s.code} · {s.levelName}</span>
+          <span>{s.code}</span>
         </span>
-        {s.hasPhoto ? <span className="ks-badge"><Check size={14} /> Photo</span> : <span className="ks-badge is-missing">Sans photo</span>}
+        {s.hasPhoto ? <span className="ks-badge"><Check size={14} /> التصويرة</span> : <span className="ks-badge is-missing">بلا تصويرة</span>}
       </button>
     </li>
   );
@@ -240,7 +240,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       // Enregistrée tout de suite : rien ne se perd si l'élève clique « J'ai terminé ».
       savePhoto(jpeg);
     } catch {
-      setPhotoMsg({ error: "Cette image ne peut pas être lue. Essayez une autre photo." });
+      setPhotoMsg({ error: "هاد التصويرة ما تحلاتش. جرب وحدة أخرى." });
     }
   };
 
@@ -297,7 +297,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         const res = await kioskSaveName(student.id, firstName, lastName);
         setNameMsg(res);
         if (res.error) {
-          setFinishMsg("Ton nom n'a pas été enregistré : corrige-le puis réessaie.");
+          setFinishMsg("السمية ما تسجلاتش: صححها وعاود.");
           return;
         }
       }
@@ -305,7 +305,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         const res = await kioskSavePhones(student.id, myPhone, parentPhone);
         setPhoneMsg(res);
         if (res.error) {
-          setFinishMsg("Ton numéro n'a pas été enregistré : vérifie-le puis réessaie.");
+          setFinishMsg("النمرة ما تسجلاتش: تأكد منها وعاود.");
           return;
         }
       }
@@ -316,7 +316,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         const res = await kioskSavePhoto(data);
         setPhotoMsg(res);
         if (res.error) {
-          setFinishMsg("Ta photo n'a pas été enregistrée : réessaie.");
+          setFinishMsg("التصويرة ما تسجلاتش: عاود.");
           return;
         }
       }
@@ -330,42 +330,42 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       <header className="ks-top">
         <div>
           <p className="ks-kicker">Excellence Elboukhari</p>
-          <h1>Espace élèves</h1>
+          <h1>فضاء التلاميذ</h1>
         </div>
         <form action={logoutAction}>
-          <button type="submit" className="btn-ghost ks-logout"><LogOut size={16} /> Fermer la session</button>
+          <button type="submit" className="btn-ghost ks-logout"><LogOut size={16} /> خرج</button>
         </form>
       </header>
 
       {!student && !level ? (
         <>
           <section className="ks-card">
-            <h2>1. Choisis ton groupe</h2>
+            <h2>1. ختار المستوى ديالك</h2>
             <div className="ks-levels">
               {levels.map((l) => (
                 <button key={l.id} type="button" className="ks-level" style={{ "--lc": l.color } as React.CSSProperties} onClick={() => openLevel(l)}>
                   <span className="ks-level-code">{l.code}</span>
                   <strong>{LEVEL_LABEL[l.code] ?? l.name}</strong>
-                  <span className="ks-level-count"><Users size={14} /> {l.students} élève{l.students > 1 ? "s" : ""}</span>
+                  <span className="ks-level-count"><Users size={14} /> {l.students} تلميذ</span>
                 </button>
               ))}
             </div>
           </section>
           <section className="ks-card ks-search">
-            <h3>Ou cherche directement ton nom</h3>
+            <h3>ولا قلّب على سميتك</h3>
             <label className="ks-search-box">
               <Search size={20} aria-hidden="true" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nom, prénom ou identifiant (ex. 1BAC-0014)"
+                placeholder="السمية ولا الكود (مثلا 1BAC-0014)"
                 autoComplete="off"
-                aria-label="Rechercher ma fiche"
+                aria-label="قلّب عليا"
               />
             </label>
-            {searching ? <p className="ks-hint">Recherche…</p> : null}
+            {searching ? <p className="ks-hint">كنقلبو…</p> : null}
             {!searching && query.trim().length >= 2 && results.length === 0 ? (
-              <p className="ks-hint">Aucun élève trouvé. Vérifie l&apos;orthographe ou demande à l&apos;accueil.</p>
+              <p className="ks-hint">ما لقيناكش. شوف الكتابة ولا سول الاستقبال.</p>
             ) : null}
             <ul className="ks-results">{results.map(studentButton)}</ul>
           </section>
@@ -374,44 +374,44 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         <section className="ks-card">
           <div className="ks-level-head">
             <button type="button" className="btn-ghost" onClick={() => { setLevel(null); setRoster([]); }}>
-              <ArrowLeft size={16} /> Groupes
+              <ArrowLeft size={16} /> الكروبات
             </button>
             <h2 style={{ "--lc": level.color } as React.CSSProperties} className="ks-level-title">
               {LEVEL_LABEL[level.code] ?? level.name}
             </h2>
           </div>
-          <p className="ks-lead">2. Touche ton nom.</p>
+          <p className="ks-lead">2. كليكي على سميتك.</p>
           <label className="ks-search-box">
             <Search size={20} aria-hidden="true" />
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrer la liste…" autoComplete="off" aria-label="Filtrer la liste" />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="قلّب فاللائحة…" autoComplete="off" aria-label="قلّب فاللائحة" />
           </label>
-          {loadingRoster ? <p className="ks-hint">Chargement…</p> : null}
-          {!loadingRoster && shownRoster.length === 0 ? <p className="ks-hint">Personne dans ce groupe avec ce nom.</p> : null}
+          {loadingRoster ? <p className="ks-hint">صبر شوية…</p> : null}
+          {!loadingRoster && shownRoster.length === 0 ? <p className="ks-hint">ما كاين حتى واحد بهاد السمية.</p> : null}
           <ul className="ks-results">{shownRoster.map(studentButton)}</ul>
         </section>
       ) : student ? (
         <>
           <button type="button" className="btn-ghost ks-back" onClick={backToList}>
-            <ArrowLeft size={18} /> {level ? `Retour à la liste ${LEVEL_LABEL[level.code] ?? level.name}` : "Retour aux groupes"}
+            <ArrowLeft size={18} /> {level ? `رجع للائحة ${LEVEL_LABEL[level.code] ?? level.name}` : "رجع للمستويات"}
           </button>
           <section className="ks-card ks-who">
             <div>
-              <p className="ks-code">{student.code} · {student.levelName}</p>
+              <p className="ks-code">{student.code}</p>
               <h2>{student.lastName} {student.firstName}</h2>
             </div>
-            <button type="button" className="btn-ghost" onClick={backToList}><X size={16} /> Ce n&apos;est pas moi</button>
+            <button type="button" className="btn-ghost" onClick={backToList}><X size={16} /> ماشي أنا</button>
           </section>
 
           <section className="ks-card">
-            <h3>1. Mon nom</h3>
-            <p className="ks-lead">Corrige ton nom s&apos;il est mal écrit.</p>
+            <h3>1. سميتي</h3>
+            <p className="ks-lead">صحح سميتك إلا كانت مكتوبة غلط.</p>
             <div className="ks-name-grid">
-              <label className="field">Prénom<input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={50} /></label>
-              <label className="field">Nom<input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={50} /></label>
+              <label className="field">السمية<input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={50} /></label>
+              <label className="field">السمية العائلية<input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={50} /></label>
             </div>
             <div className="ks-row">
               <button type="button" className="btn-blue" disabled={!nameChanged || savingName} onClick={saveName}>
-                {savingName ? "Enregistrement…" : "Enregistrer mon nom"}
+                {savingName ? "كنسجلو…" : "سجّل سميتي"}
               </button>
               {nameMsg?.ok ? <span className="ks-ok"><Check size={16} /> {nameMsg.ok}</span> : null}
               {nameMsg?.error ? <span className="ks-error">{nameMsg.error}</span> : null}
@@ -419,22 +419,22 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
           </section>
 
           <section className="ks-card">
-            <h3>2. Ma photo</h3>
-            <p className="ks-lead">Visage bien éclairé, de face, sans lunettes de soleil.</p>
+            <h3>2. تصويرتي</h3>
+            <p className="ks-lead">الوجه باين مزيان وبلا نضاضر الشمس.</p>
             {photoUrl ? (
               <div className="ks-preview">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl} alt="Aperçu de ma photo" />
+                <img src={photoUrl} alt="تصويرتي" />
               </div>
             ) : null}
             <div className="ks-photo-choices">
               <button type="button" className="ks-choice" onClick={openCamera}>
-                <Camera size={26} /> <strong>{photoUrl ? "Reprendre une photo" : "Prendre une photo"}</strong>
-                <span>Avec la caméra, tout de suite</span>
+                <Camera size={26} /> <strong>{photoUrl ? "عاود تصوّر" : "تصوّر"}</strong>
+                <span>بالكاميرا دابا</span>
               </button>
               <button type="button" className="ks-choice" onClick={() => fileRef.current?.click()}>
-                <ImageUp size={26} /> <strong>Télécharger une photo</strong>
-                <span>Depuis la galerie ou un fichier</span>
+                <ImageUp size={26} /> <strong>هبّط تصويرة</strong>
+                <span>من التصاور ديال التيليفون</span>
               </button>
               <input
                 ref={fileRef}
@@ -448,32 +448,32 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
                 }}
               />
             </div>
-            {savingPhoto ? <p className="ks-hint">Envoi de la photo…</p> : null}
+            {savingPhoto ? <p className="ks-hint">كنصيفطو التصويرة…</p> : null}
             {photoMsg?.error && photo && !savingPhoto ? (
-              <button type="button" className="btn-blue" onClick={() => savePhoto()}>Réessayer d&apos;envoyer la photo</button>
+              <button type="button" className="btn-blue" onClick={() => savePhoto()}>عاود صيفط التصويرة</button>
             ) : null}
             {photoMsg?.ok ? <p className="ks-ok"><Check size={16} /> {photoMsg.ok}</p> : null}
             {photoMsg?.error ? <p className="ks-error">{photoMsg.error}</p> : null}
           </section>
 
           <section className="ks-card">
-            <h3>3. Mes numéros</h3>
-            <p className="ks-lead">Pour que le centre puisse te joindre, toi ou tes parents.</p>
+            <h3>3. النمر ديالي</h3>
+            <p className="ks-lead">باش السنتر يقدر يعيط ليك ولا للوالدين.</p>
             <div className="ks-name-grid">
               <label className="field">
-                Mon numéro
+                نمرتي
                 <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={myPhone} onChange={(e) => setMyPhone(e.target.value)} maxLength={20} />
-                {masked.student ? <small className="ks-hint">Déjà enregistré : {masked.student}</small> : null}
+                {masked.student ? <small className="ks-hint">مسجلة من قبل: {masked.student}</small> : null}
               </label>
               <label className="field">
-                Numéro d&apos;un parent
+                نمرة الوالدين
                 <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} maxLength={20} />
-                {masked.parent ? <small className="ks-hint">Déjà enregistré : {masked.parent}</small> : null}
+                {masked.parent ? <small className="ks-hint">مسجلة من قبل: {masked.parent}</small> : null}
               </label>
             </div>
             <div className="ks-row">
               <button type="button" className="btn-blue" disabled={savingPhones || (!myPhone.trim() && !parentPhone.trim())} onClick={savePhones}>
-                <Phone size={16} /> {savingPhones ? "Enregistrement…" : "Enregistrer mes numéros"}
+                <Phone size={16} /> {savingPhones ? "كنسجلو…" : "سجّل النمر"}
               </button>
               {phoneMsg?.ok ? <span className="ks-ok"><Check size={16} /> {phoneMsg.ok}</span> : null}
               {phoneMsg?.error ? <span className="ks-error">{phoneMsg.error}</span> : null}
@@ -482,7 +482,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
 
           {finishMsg ? <p className="ks-error ks-finish-msg">{finishMsg}</p> : null}
           <button type="button" className="btn-blue ks-done" onClick={finish} disabled={finishing || savingPhoto}>
-            <Check size={18} /> {finishing || savingPhoto ? "Enregistrement…" : "J'ai terminé"}
+            <Check size={18} /> {finishing || savingPhoto ? "كنسجلو…" : "ساليت"}
           </button>
         </>
       ) : null}

@@ -1,7 +1,7 @@
 import { messages, type Locale, type Messages } from "@/lib/i18n/messages";
 
 export type { Locale, Messages };
-export { messages, LOCALE_COOKIE, isLocale } from "@/lib/i18n/messages";
+export { messages } from "@/lib/i18n/messages";
 
 export function localeDir(locale: Locale): "ltr" | "rtl" {
   return locale === "ar" ? "rtl" : "ltr";

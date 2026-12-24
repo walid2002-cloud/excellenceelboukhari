@@ -38,7 +38,7 @@ export function StudentAddSubjectTrigger({
         onClick={() => setOpen(true)}
       >
         <Plus size={15} aria-hidden="true" />
-        <span>Ajouter une matière</span>
+        <span>زيد مادة</span>
       </button>
       <SubjectChangeModal
         open={open}

@@ -117,6 +117,34 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-split > div { gap: 6px; padding: 14px 16px; }
 .ch-split dt { font-size: 19px; }
 
+/* Tableau de bord : mêmes cases, dans le cadre de l'application */
+.ch-dash { padding: 0; }
+.ch-dash h1, .ch-dash h2 { background: none; -webkit-text-fill-color: currentColor; }
+.ch-dash .ch-head { flex-wrap: wrap; justify-content: space-between; }
+.ch-months { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ch-months strong { min-width: 130px; font-size: 20px; text-align: center; }
+.ch-months a { display: grid; place-items: center; min-width: 46px; min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--night); }
+.ch-months a.ch-now { padding: 0 14px; font-weight: 700; }
+.ch-dash .ch-month > * { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; padding: 18px 16px; border-radius: 18px; }
+.ch-dash .ch-month .ch-name small { display: block; font-size: 16px; }
+.ch-dash .ch-month .ch-money { font-size: clamp(25px, 2.7vw, 34px); line-height: 1.2; }
+.ch-dash .ch-split .ch-money { font-size: clamp(30px, 3.4vw, 40px); }
+.ch-dash .ch-split .ch-money small { font-size: .5em; }
+.ch-dash .ch-split { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; margin-top: 0; }
+.ch-lines { margin: 0; padding: 0; list-style: none; }
+.ch-lines li + li { border-top: 1px solid var(--line); }
+.ch-lines li > * { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; color: inherit; }
+.ch-lines li > * > span { display: grid; min-width: 0; }
+.ch-lines strong { font-size: 19px; overflow-wrap: anywhere; }
+.ch-lines small { font-size: 16px; }
+.ch-lines small:not(.t-out) { color: var(--soft); }
+.ch-lines .is-end { flex: none; justify-items: end; }
+.ch-lines .ch-money { font-size: 24px; }
+.ch-lines .ch-money small { color: inherit; font-size: .6em; }
+.ch-lines .is-void { color: var(--soft); text-decoration: line-through; }
+.ch-title-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ch-title-link a { color: #4338ca; font-size: 17px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
 .ch-exit { display: grid; place-items: center; }
 .ch-exit button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 17px; cursor: pointer; }
 
@@ -156,6 +184,13 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
   .ch-split dd { font-size: clamp(23px, 7vw, 30px); }
   .ch-gain { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .ch-gain > span:first-child { text-align: start; }
+}
+@media (max-width: 1100px) and (min-width: 761px) { .ch-dash .ch-month:not(.ch-split) { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+  .ch-dash .ch-split { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  .ch-dash .ch-month > * { flex-direction: row; align-items: center; gap: 10px; padding: 14px; }
+  .ch-dash .ch-month .ch-name { font-size: 19px; }
+  .ch-dash .ch-month .ch-money, .ch-dash .ch-split .ch-money { font-size: clamp(24px, 7.4vw, 34px); }
 }
 @media (max-width: 480px) {
   .ch-logo { width: 60px; }

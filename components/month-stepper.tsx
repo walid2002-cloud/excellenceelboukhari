@@ -7,7 +7,7 @@ import { currentMonth, formatMonth, monthInputValue, shiftMonth } from "@/lib/da
 export function MonthStepper({
   value,
   onChange,
-  label = "Mois",
+  label = "الشهر",
 }: {
   value: string; // AAAA-MM
   onChange: (next: string) => void;
@@ -20,10 +20,10 @@ export function MonthStepper({
 
   return (
     <div className="month-stepper" role="group" aria-label={label}>
-      <button type="button" className="month-step" onClick={() => go(-1)} aria-label="Mois précédent" title="Mois précédent">
+      <button type="button" className="month-step" onClick={() => go(-1)} aria-label="الشهر اللي فات" title="الشهر اللي فات">
         <ChevronLeft size={18} className="flip-rtl" />
       </button>
-      <label className="month-current" title="Choisir un mois">
+      <label className="month-current" title="ختار الشهر">
         <span key={month} className="month-current-text">{name}</span>
         <input
           type="month"
@@ -32,12 +32,12 @@ export function MonthStepper({
           aria-label={label}
         />
       </label>
-      <button type="button" className="month-step" onClick={() => go(1)} aria-label="Mois suivant" title="Mois suivant">
+      <button type="button" className="month-step" onClick={() => go(1)} aria-label="الشهر الجاي" title="الشهر الجاي">
         <ChevronRight size={18} className="flip-rtl" />
       </button>
       {month !== now ? (
         <button type="button" className="month-today" onClick={() => onChange(monthInputValue(now))}>
-          Ce mois-ci
+          هاد الشهر
         </button>
       ) : null}
     </div>

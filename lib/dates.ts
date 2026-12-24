@@ -43,7 +43,7 @@ export function monthEnd(month: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function formatMonth(month: string, locale = "fr-MA"): string {
+export function formatMonth(month: string, locale = "ar-MA"): string {
   const [year, monthIndex] = month.split("-").map(Number);
   return new Intl.DateTimeFormat(locale, {
     month: "long",
@@ -52,7 +52,7 @@ export function formatMonth(month: string, locale = "fr-MA"): string {
   }).format(new Date(Date.UTC(year, monthIndex - 1, 1)));
 }
 
-export function formatDay(iso: string, locale = "fr-MA"): string {
+export function formatDay(iso: string, locale = "ar-MA"): string {
   const [year, monthIndex, day] = iso.slice(0, 10).split("-").map(Number);
   return new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -85,13 +85,13 @@ export function formatTime(value: string): string {
 }
 
 export const WEEKDAYS = [
-  { value: 1, label: "Lundi" },
-  { value: 2, label: "Mardi" },
-  { value: 3, label: "Mercredi" },
-  { value: 4, label: "Jeudi" },
-  { value: 5, label: "Vendredi" },
-  { value: 6, label: "Samedi" },
-  { value: 7, label: "Dimanche" },
+  { value: 1, label: "الاثنين" },
+  { value: 2, label: "الثلاثاء" },
+  { value: 3, label: "الأربعاء" },
+  { value: 4, label: "الخميس" },
+  { value: 5, label: "الجمعة" },
+  { value: 6, label: "السبت" },
+  { value: 7, label: "الأحد" },
 ] as const;
 
 export function weekdayLabel(value: number): string {

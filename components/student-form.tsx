@@ -1,203 +1,153 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { createStudent, updateStudent } from "@/lib/actions";
-import { formatDay, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
-import { firstMonthAmount, prorationFor, ruleShortLabel } from "@/lib/domain/proration";
-import { formatDh } from "@/lib/format";
-import type { ActionState } from "@/lib/result";
-import type { GroupItem, Level, Plan, StudentFile } from "@/lib/data";
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { createStudent } from "@/lib/actions";
+import { formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { firstMonthAmount, prorationFor } from "@/lib/domain/proration";
+import { formatDh, levelLabel } from "@/lib/format";
+import type { GroupItem, Level, Plan } from "@/lib/data";
 import { PhotoField } from "@/components/photo-field";
 import { StateForm, Submit } from "@/components/ui";
 
-export function StudentForm({
-  levels,
-  plans,
-  groups,
-  student,
-  defaultLevelId,
-  defaultEnrolledOn,
-  onlyMonth,
-  onlyMonthLabel,
-}: {
+const EMPTY = { first_name: "", last_name: "", parent_phone: "", parent_name: "", notes: "" };
+
+/** Inscription en trois étapes sur un seul écran : qui, quel niveau, quelles matières. */
+export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnrolledOn, onlyMonth, onlyMonthLabel }: {
   levels: Level[];
   plans: Plan[];
   groups: GroupItem[];
-  student?: StudentFile;
   defaultLevelId?: string;
   defaultEnrolledOn?: string;
   /** Inscription pour un seul mois passé (ex. venu en novembre puis parti). */
   onlyMonth?: string;
   onlyMonthLabel?: string;
 }) {
-  const initialLevel =
-    student?.level.id
-    ?? (defaultLevelId && levels.some((level) => level.id === defaultLevelId) ? defaultLevelId : levels[0]?.id)
-    ?? "";
-  const [levelId, setLevelId] = useState(initialLevel);
-  const [mode, setMode] = useState<"subjects" | "pack">("subjects");
+  // Champs contrôlés : rien n'est effacé si la base refuse l'inscription.
+  const [fields, setFields] = useState(EMPTY);
+  const [levelId, setLevelId] = useState(levels.some((level) => level.id === defaultLevelId) ? defaultLevelId! : "");
   const [selected, setSelected] = useState<string[]>([]);
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
   const [enrolledOn, setEnrolledOn] = useState(defaultEnrolledOn ?? todayInCasablanca());
+
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
   const chosen = levelPlans.filter((plan) => selected.includes(plan.id));
-  const subjectIds = new Set(chosen.flatMap((plan) => plan.subjects.map((subject) => subject.id)));
-  const levelGroups = groups.filter((group) => group.active && group.level.id === levelId);
-  const groupsBySubject = new Map<string, GroupItem[]>();
-  levelGroups.forEach((group) => {
-    groupsBySubject.set(group.subject.id, [...(groupsBySubject.get(group.subject.id) ?? []), group]);
-  });
-  // Un groupe par matière choisie, automatiquement (le seul groupe de la matière, ou celui choisi dans la liste).
-  const assignedGroupIds = [...subjectIds]
-    .map((subjectId) => {
-      const options = groupsBySubject.get(subjectId) ?? [];
-      if (options.length === 0) return null;
-      const picked = groupChoice[subjectId];
-      return options.some((group) => group.id === picked) ? picked : options[0].id;
-    })
-    .filter((id): id is string => Boolean(id));
-  // Calcul en direct selon la date d'inscription (même règle et même arrondi que la base).
-  const rule = /^\d{4}-\d{2}-\d{2}$/.test(enrolledOn) ? prorationFor(enrolledOn) : null;
-  const monthlyTotal = chosen.reduce((sum, plan) => sum + plan.price_dh, 0);
-  const firstAmount = rule ? chosen.reduce((sum, plan) => sum + firstMonthAmount(plan.price_dh, rule), 0) : 0;
-  const teachersFor = (plan: Plan) =>
-    plan.subjects
-      .map((subject) => groupsBySubject.get(subject.id)?.[0]?.teacher?.full_name)
-      .filter(Boolean)
-      .join(", ");
-  const action = useMemo(
-    () => (student ? updateStudent.bind(null, student.id) : createStudent) as (
-      state: ActionState,
-      formData: FormData,
-    ) => Promise<ActionState>,
-    [student],
-  );
+  const subjectIds = [...new Set(chosen.flatMap((plan) => plan.subjects.map((subject) => subject.id)))];
+  const groupsOf = (subjectId: string) =>
+    groups.filter((group) => group.active && group.level.id === levelId && group.subject.id === subjectId);
+  // Un groupe par matière choisie : le seul qui existe, ou celui choisi dans la liste.
+  const groupFor = (subjectId: string) => {
+    const options = groupsOf(subjectId);
+    return (options.find((group) => group.id === groupChoice[subjectId]) ?? options[0])?.id;
+  };
 
-  function toggle(id: string, pack: boolean) {
-    if (pack) {
-      setMode("pack");
-      setSelected([id]);
-      return;
-    }
-    setMode("subjects");
-    setSelected((current) => {
-      const withoutPacks = current.filter((item) => packs.every((packPlan) => packPlan.id !== item));
-      return withoutPacks.includes(id) ? withoutPacks.filter((item) => item !== id) : [...withoutPacks, id];
+  // Même règle et même arrondi que la base.
+  const rule = /^\d{4}-\d{2}-\d{2}$/.test(enrolledOn) ? prorationFor(enrolledOn) : null;
+  const monthly = chosen.reduce((sum, plan) => sum + plan.price_dh, 0);
+  const first = rule ? chosen.reduce((sum, plan) => sum + firstMonthAmount(plan.price_dh, rule), 0) : 0;
+
+  const input = (name: keyof typeof EMPTY) => ({
+    name,
+    value: fields[name],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setFields((now) => ({ ...now, [name]: event.target.value })),
+  });
+
+  function toggle(plan: Plan) {
+    setSelected((now) => {
+      if (now.includes(plan.id)) return now.filter((id) => id !== plan.id);
+      // Un pack remplace tout ; une matière remplace le pack.
+      if (plan.kind === "pack") return [plan.id];
+      return [...now.filter((id) => !packs.some((pack) => pack.id === id)), plan.id];
     });
   }
 
+  const planButton = (plan: Plan, index: number) => {
+    const on = selected.includes(plan.id);
+    const teacher = plan.kind === "subject" ? groupsOf(plan.subjects[0]?.id)[0]?.teacher?.full_name : null;
+    return (
+      <button key={plan.id} type="button" className="nf-pick" aria-pressed={on} style={{ animationDelay: `${index * 40}ms` }} onClick={() => toggle(plan)}>
+        <span className="nf-tick" aria-hidden="true">{on ? <Check size={18} strokeWidth={3} /> : null}</span>
+        <span><strong><bdi>{plan.name}</bdi></strong>{teacher ? <small><bdi>{teacher}</bdi></small> : null}</span>
+        <b>{formatDh(plan.price_dh)}</b>
+      </button>
+    );
+  };
+
   return (
-    <StateForm action={action} className="form-grid">
-      {student ? <input type="hidden" name="photo_path" value={student.photoPath ?? ""} /> : null}
-      <div className="form-grid two">
-        <label className="field">Nom<input name="last_name" required defaultValue={student?.lastName} /></label>
-        <label className="field">Prénom<input name="first_name" required defaultValue={student?.firstName} /></label>
-        <label className="field">Parent<input name="parent_name" defaultValue={student?.parentName ?? ""} /></label>
-        <label className="field">Téléphone du parent<input name="parent_phone" inputMode="tel" defaultValue={student?.parentPhone ?? ""} /></label>
-        {student ? (
-          <label className="field">Statut
-            <select name="status" defaultValue={student.status}>
-              <option value="active">Actif</option>
-              <option value="archived">Archivé</option>
-            </select>
-          </label>
-        ) : (
-          <label className="field">Date d'inscription
-            <input type="date" name="enrolled_on" value={enrolledOn} onChange={(event) => setEnrolledOn(event.target.value)} required />
-          </label>
-        )}
+    <StateForm action={createStudent} className="nf">
+      <section className="card nf-step">
+        <h2><i>1</i> شكون هو؟</h2>
+        <div className="nf-fields">
+          <label className="field">السمية<input {...input("first_name")} required autoComplete="off" /></label>
+          <label className="field">السمية العائلية<input {...input("last_name")} required autoComplete="off" /></label>
+          <label className="field">نمرة الوالدين<input {...input("parent_phone")} type="tel" inputMode="tel" dir="ltr" placeholder="06 00 00 00 00" autoComplete="off" /></label>
+        </div>
+      </section>
+
+      <section className="card nf-step">
+        <h2><i>2</i> شمن مستوى؟</h2>
+        <div className="nf-levels">
+          {levels.map((level) => (
+            <button key={level.id} type="button" aria-pressed={level.id === levelId} onClick={() => { setLevelId(level.id); setSelected([]); }}>
+              {levelLabel(level.code)}
+            </button>
+          ))}
+        </div>
+        <input type="hidden" name="level_id" value={levelId} />
+      </section>
+
+      {levelId ? (
+        <section className="card nf-step" key={levelId}>
+          <h2><i>3</i> شنو غيقرا؟</h2>
+          {levelPlans.length === 0 ? <p className="callout">هاد المستوى ما فيهش أثمنة. المدير كيزيدهم من «الأثمنة».</p> : null}
+          <div className="nf-picks">{subjectPlans.map(planButton)}</div>
+          {packs.length > 0 ? <><h3>ولا باك</h3><div className="nf-picks">{packs.map(planButton)}</div></> : null}
+          {subjectIds.filter((id) => groupsOf(id).length > 1).map((id) => (
+            <label key={id} className="field">
+              <span>شمن كروب ديال <bdi>{groupsOf(id)[0].subject.name}</bdi>؟</span>
+              <select value={groupFor(id)} onChange={(event) => setGroupChoice((now) => ({ ...now, [id]: event.target.value }))}>
+                {groupsOf(id).map((group) => <option key={group.id} value={group.id}>{group.name} · {group.teacher?.full_name ?? "بلا أستاذ"}</option>)}
+              </select>
+            </label>
+          ))}
+          {chosen.map((plan) => <input key={plan.id} type="hidden" name="plan_id" value={plan.id} />)}
+          {subjectIds.map((id) => groupFor(id)).filter(Boolean).map((id) => <input key={id} type="hidden" name="group_id" value={id} />)}
+        </section>
+      ) : null}
+
+      <details className="card nf-more" open={Boolean(onlyMonth || defaultEnrolledOn)}>
+        <summary>زيد معلومات (ماشي ضروري)</summary>
+        <div className="nf-fields">
+          <label className="field">نهار التسجيل<input type="date" name="enrolled_on" value={enrolledOn} onChange={(event) => setEnrolledOn(event.target.value)} required /></label>
+          <label className="field">سمية الأب ولا الأم<input {...input("parent_name")} autoComplete="off" /></label>
+          <label className="field">ملاحظة<input {...input("notes")} autoComplete="off" /></label>
+        </div>
         {onlyMonth ? (
           <label className="only-month-check">
             <input type="checkbox" name="only_month" value={onlyMonth} defaultChecked />
-            <span>Seulement {onlyMonthLabel} : ne pas facturer les mois suivants</span>
+            <span>غير {onlyMonthLabel}: ما يتحسبوش عليه الشهورة الجاية</span>
           </label>
         ) : null}
-        <label className="field">Niveau
-          <select name="level_id" value={levelId} disabled={Boolean(student)} onChange={(event) => { setLevelId(event.target.value); setSelected([]); }}>
-            {levels.map((level) => <option key={level.id} value={level.id}>{level.code} — {level.name}</option>)}
-          </select>
-        </label>
+        <PhotoField first={fields.first_name} last={fields.last_name} />
+      </details>
+
+      <div className="nf-pay" aria-live="polite">
+        {rule && chosen.length > 0 ? (
+          <p key={first}>
+            <span>خاصو يخلّص دابا</span>
+            <strong>{formatDh(first)}</strong>
+            <small>
+              {rule.rule === "two_months"
+                ? `على ${formatMonth(rule.billedMonth)}، وآخر هاد الشهر داخل فيه. `
+                : rule.pct < 100 ? `نص الثمن حيت بدا من بعد 15. ` : ""}
+              {onlyMonth ? null : `من ${formatMonth(shiftMonth(rule.billedMonth, 1))}: ${formatDh(monthly)} فالشهر.`}
+            </small>
+          </p>
+        ) : <p><span>{levelId ? "ختار شنو غيقرا" : "ختار المستوى"}</span></p>}
+        <Submit variant="btn-blue nf-send">سجّل التلميذ</Submit>
       </div>
-      <PhotoField
-        first={student?.firstName ?? ""}
-        last={student?.lastName ?? ""}
-        studentId={student?.id}
-        hasPhoto={student?.hasPhoto}
-      />
-      <label className="field">Notes<textarea name="notes" defaultValue={student?.notes ?? ""} /></label>
-      {student ? null : levelPlans.length === 0 ? (
-        <div className="callout"><strong>Tarifs à renseigner</strong><p>Ce niveau n'a pas encore de formule. L'administrateur les ajoute dans Paramètres.</p></div>
-      ) : (
-        <>
-          <div className="row">
-            <button type="button" className={mode === "subjects" ? "btn-blue" : "btn-ghost"} onClick={() => { setMode("subjects"); setSelected([]); }}>Matières au détail</button>
-            <button type="button" className={mode === "pack" ? "btn-blue" : "btn-ghost"} onClick={() => { setMode("pack"); setSelected([]); }} disabled={packs.length === 0}>Pack</button>
-          </div>
-          <div className="list">
-            {(mode === "pack" ? packs : subjectPlans).map((plan) => (
-              <label key={plan.id} className="choice">
-                <input
-                  type={mode === "pack" ? "radio" : "checkbox"}
-                  name="plan_id"
-                  value={plan.id}
-                  checked={selected.includes(plan.id)}
-                  onChange={() => toggle(plan.id, mode === "pack")}
-                />
-                <span>
-                  <strong>{plan.name}</strong>
-                  <span className="muted">
-                    {plan.subjects.map((subject) => subject.name).join(", ")} · {formatDh(plan.price_dh)} / mois
-                    {teachersFor(plan) ? ` · Prof : ${teachersFor(plan)}` : ""}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {rule && chosen.length > 0 ? (
-            <div className="prorata-box" aria-live="polite">
-              <div className="prorata-head">
-                <span className={`prorata-chip is-${rule.rule}`}>{ruleShortLabel(rule.rule)}</span>
-                <span>{rule.label}</span>
-              </div>
-              <dl className="prorata-grid">
-                <div><dt>Date effective</dt><dd>{formatDay(enrolledOn)}</dd></div>
-                <div><dt>Tarif mensuel normal</dt><dd>{formatDh(monthlyTotal)}</dd></div>
-                <div><dt>Règle appliquée</dt><dd>{rule.rule === "two_months" ? "1 tarif pour 2 mois" : `${rule.pct} %`}</dd></div>
-                <div><dt>Mois couverts</dt><dd>{rule.coveredMonths.map((m) => formatMonth(m)).join(" + ")}</dd></div>
-                <div className="is-strong"><dt>Montant à encaisser</dt><dd>{formatDh(firstAmount)}</dd></div>
-                <div><dt>Reste à payer</dt><dd>{formatDh(firstAmount)} <small>(à encaisser depuis la fiche)</small></dd></div>
-              </dl>
-              <p className="prorata-note">
-                {rule.rule === "two_months"
-                  ? `Rien n'est facturé pour la fin de ${formatMonth(rule.month)}. Ensuite ${formatDh(monthlyTotal)} par mois à partir de ${formatMonth(shiftMonth(rule.billedMonth, 1))}.`
-                  : `Ensuite ${formatDh(monthlyTotal)} par mois à partir de ${formatMonth(shiftMonth(rule.month, 1))}.`}
-              </p>
-            </div>
-          ) : null}
-          {assignedGroupIds.map((id) => <input key={id} type="hidden" name="group_id" value={id} />)}
-          {[...subjectIds]
-            .filter((subjectId) => (groupsBySubject.get(subjectId)?.length ?? 0) > 1)
-            .map((subjectId) => {
-              const options = groupsBySubject.get(subjectId) ?? [];
-              return (
-                <label key={subjectId} className="field">
-                  Groupe de {options[0].subject.name}
-                  <select
-                    value={groupChoice[subjectId] ?? options[0].id}
-                    onChange={(event) => setGroupChoice((current) => ({ ...current, [subjectId]: event.target.value }))}
-                  >
-                    {options.map((group) => (
-                      <option key={group.id} value={group.id}>{group.name} · {group.teacher?.full_name ?? "Sans professeur"}</option>
-                    ))}
-                  </select>
-                </label>
-              );
-            })}
-        </>
-      )}
-      <Submit variant="btn-rose">{student ? "Enregistrer la fiche" : "Inscrire l'élève"}</Submit>
     </StateForm>
   );
 }

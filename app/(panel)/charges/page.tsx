@@ -51,8 +51,8 @@ export default async function ChargesPage({
         <details className="card" style={{ marginTop: 16 }}>
           <summary><strong>{m.charges.categories}</strong></summary>
           <StateForm action={createExpenseCategory} className="form-grid two">
-            <label className="field">Code<input name="code" required /></label>
-            <label className="field">{locale === "ar" ? "الاسم" : "Nom"}<input name="name" required /></label>
+            <label className="field">الكود<input name="code" required /></label>
+            <label className="field">{"الاسم"}<input name="name" required /></label>
             <Submit variant="btn-ghost">{m.common.add}</Submit>
           </StateForm>
           <p className="muted">{categories.map((category) => category.name).join(" · ")}</p>

@@ -19,16 +19,16 @@ export default async function TariffsPage({
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Administration</p>
-          <h1>Tarifs et packs</h1>
-          <p className="lead">Choisissez un niveau, changez un prix puis « Enregistrer ». Un nouveau prix s\u2019applique aux nouvelles inscriptions.</p>
+          <p className="kicker">التسيير</p>
+          <h1>الأثمنة</h1>
+          <p className="lead">ختار المستوى، بدّل الثمن وكليكي «سجّل». الثمن الجديد كيخدم غير مع التلامذ الجداد.</p>
         </div>
         <div className="row">
-          <Link className="btn-ghost" href="/parametres">Paramètres du centre</Link>
-          <Link className="btn-blue" href={`/tarifs?niveau=${selectedLevel}&nouveau=1`}>Nouvelle formule</Link>
+          <Link className="btn-ghost" href="/parametres">إعدادات السنتر</Link>
+          <Link className="btn-blue" href={`/tarifs?niveau=${selectedLevel}&nouveau=1`}>زيد عرض</Link>
         </div>
       </div>
-      <nav className="tariff-tabs" aria-label="Niveau">
+      <nav className="tariff-tabs" aria-label="المستوى">
         {levels.map((level) => (
           <Link
             key={level.id}
@@ -44,20 +44,20 @@ export default async function TariffsPage({
       </nav>
       {params.nouveau === "1" ? (
         <section className="compact-form">
-          <h2>Nouvelle formule</h2>
+          <h2>زيد عرض</h2>
           <StateForm action={createPlanAction} className="form-grid">
             <input type="hidden" name="level_id" value={selectedLevel} />
-            <label className="field">Nom<input name="name" required /></label>
-            <label className="field">Type
-              <select name="kind"><option value="subject">Matière</option><option value="pack">Pack</option></select>
+            <label className="field">السمية<input name="name" required /></label>
+            <label className="field">النوع
+              <select name="kind"><option value="subject">المادة</option><option value="pack">باك</option></select>
             </label>
-            <label className="field">Prix DH<input type="number" name="price_dh" min={1} required /></label>
+            <label className="field">الثمن بالدرهم<input type="number" name="price_dh" min={1} required /></label>
             <div className="list">
               {subjects.map((subject) => (
                 <label key={subject.id} className="choice"><input type="checkbox" name="subject_id" value={subject.id} />{subject.name}</label>
               ))}
             </div>
-            <Submit>Ajouter</Submit>
+            <Submit>زيد</Submit>
           </StateForm>
         </section>
       ) : null}
@@ -67,7 +67,7 @@ export default async function TariffsPage({
         return (
           <section key={kind} className="tariff-section">
             <h2 className="tariff-section-title">
-              {kind === "subject" ? "Matières à l'unité" : "Packs"} <span className="muted">{items.length}</span>
+              {kind === "subject" ? "المواد وحدة بوحدة" : "الباكات"} <span className="muted">{items.length}</span>
             </h2>
             <div className="tariff-grid">
               {items.map((plan) => (
@@ -75,7 +75,7 @@ export default async function TariffsPage({
                   <div className="tariff-card-top">
                     <div className="tariff-card-name">
                       <strong>{plan.name}</strong>
-                      {!plan.active ? <span className="pill pill-pending">Désactivée</span> : null}
+                      {!plan.active ? <span className="pill pill-pending">واقفة</span> : null}
                     </div>
                     <span className="tariff-price">{formatDh(plan.price_dh)}</span>
                   </div>
@@ -83,22 +83,22 @@ export default async function TariffsPage({
                     {plan.subjects.length > 0 ? (
                       plan.subjects.map((subject) => <span key={subject.id} className="tariff-subject">{subject.name}</span>)
                     ) : (
-                      <span className="muted">Aucune matière</span>
+                      <span className="muted">بلا مادة</span>
                     )}
                   </div>
                   <StateForm action={updatePlanAction} className="tariff-edit">
                     <input type="hidden" name="plan_id" value={plan.id} />
                     <label className="tariff-price-input">
-                      <span className="sr-only">Prix</span>
+                      <span className="sr-only">الثمن</span>
                       <input type="number" name="price_dh" min={1} defaultValue={plan.price_dh} required />
-                      <span aria-hidden="true">DH</span>
+                      <span aria-hidden="true">درهم</span>
                     </label>
                     <label className="tariff-switch">
                       <input type="checkbox" name="active" defaultChecked={plan.active} />
                       <span className="tariff-switch-track" aria-hidden="true"><span /></span>
-                      <span>Active</span>
+                      <span>خدامة</span>
                     </label>
-                    <Submit variant="btn-ghost">Enregistrer</Submit>
+                    <Submit variant="btn-ghost">سجّل</Submit>
                   </StateForm>
                 </article>
               ))}
@@ -106,13 +106,13 @@ export default async function TariffsPage({
           </section>
         );
       })}
-      {visible.length === 0 ? <p className="muted">Aucune formule pour ce niveau.</p> : null}
+      {visible.length === 0 ? <p className="muted">ما كاين حتى عرض فهاد المستوى.</p> : null}
       <section className="card" style={{ marginTop: 16 }}>
-        <h2>Nouvelle matière</h2>
+        <h2>زيد مادة</h2>
         <StateForm action={createSubjectAction} className="form-grid two">
-          <label className="field">Code<input name="code" required /></label>
-          <label className="field">Nom<input name="name" required /></label>
-          <Submit variant="btn-ghost">Ajouter</Submit>
+          <label className="field">الكود<input name="code" required /></label>
+          <label className="field">السمية<input name="name" required /></label>
+          <Submit variant="btn-ghost">زيد</Submit>
         </StateForm>
       </section>
     </>

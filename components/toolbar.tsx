@@ -7,8 +7,8 @@ import { MonthStepper } from "@/components/month-stepper";
 export function MonthToolbar({
   month,
   pdfHref,
-  pdfLabel = "Exporter PDF",
-  monthLabel = "Mois",
+  pdfLabel = "هبّط PDF",
+  monthLabel = "الشهر",
   children,
   compact = false,
 }: {

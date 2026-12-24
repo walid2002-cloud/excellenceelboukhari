@@ -5,14 +5,12 @@ import { prorationFor } from "@/lib/domain/proration";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { cookies } from "next/headers";
 import { requireRoles, requireUser } from "@/lib/auth";
 import { currentMonth, expenseDay, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { homeFor } from "@/lib/roles";
 import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
 import { dbMessage, formatDh } from "@/lib/format";
-import { isLocale, LOCALE_COOKIE, type Locale } from "@/lib/i18n/messages";
 import type { ActionState } from "@/lib/result";
 import { one } from "@/lib/result";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,13 +26,13 @@ function sameSecret(input: string, expected: string) {
 }
 
 const loginCredentials = z.object({
-  email: z.string().trim().email("Indiquez un e-mail valide."),
-  password: z.string().min(1, "Indiquez le mot de passe."),
+  email: z.string().trim().email("كتب إيميل صحيح."),
+  password: z.string().min(1, "كتب كلمة السر."),
 });
 
 const newAccountCredentials = z.object({
-  email: z.string().trim().email("Indiquez un e-mail valide."),
-  password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
+  email: z.string().trim().email("كتب إيميل صحيح."),
+  password: z.string().min(8, "كلمة السر خاصها 8 حروف على الأقل."),
 });
 
 export async function login(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -45,7 +43,7 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: "Identifiants incorrects." };
+  if (error) return { error: "الإيميل ولا كلمة السر غالطين." };
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   const { data: profile } = await supabase
@@ -55,7 +53,7 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
     .maybeSingle();
   if (!profile?.active) {
     await supabase.auth.signOut();
-    return { error: "Ce compte n'est pas autorisé. L'administrateur invite les membres de l'équipe." };
+    return { error: "هاد الحساب ما عندوش الحق. سول المدير." };
   }
   redirect(profile.role === "kiosk" || profile.role === "viewer" ? homeFor(profile.role) : "/");
 }
@@ -66,33 +64,22 @@ export async function logout() {
   redirect("/login");
 }
 
-export async function setLocale(locale: Locale) {
-  if (!isLocale(locale)) return;
-  const jar = await cookies();
-  jar.set(LOCALE_COOKIE, locale, {
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-    sameSite: "lax",
-  });
-  revalidatePath("/", "layout");
-}
-
 export async function setupAdmin(_state: ActionState, formData: FormData): Promise<ActionState> {
   if (process.env.ALLOW_BOOTSTRAP === "false") {
-    return { error: "La création du premier administrateur est désactivée." };
+    return { error: "تصاوب أول مدير واقف." };
   }
   const expected = process.env.BOOTSTRAP_SECRET ?? "";
-  if (expected.length < 12) return { error: "BOOTSTRAP_SECRET doit contenir au moins 12 caractères." };
+  if (expected.length < 12) return { error: "BOOTSTRAP_SECRET خاصو 12 حرف على الأقل." };
   const secret = String(formData.get("secret") ?? "");
-  if (!sameSecret(secret, expected)) return { error: "Secret de démarrage incorrect." };
+  if (!sameSecret(secret, expected)) return { error: "كلمة سر البداية غالطة." };
   const parsed = newAccountCredentials.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
   const name = String(formData.get("full_name") ?? "").trim();
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  if (name.length < 3) return { error: "Indiquez le nom de l'administrateur." };
-  if (!serviceKey()) return { error: "La clé secrète Supabase manque côté serveur." };
+  if (name.length < 3) return { error: "كتب سمية المدير." };
+  if (!serviceKey()) return { error: "الساروت السري ديال Supabase ناقص." };
 
   const admin = createAdminClient();
   const { count } = await admin
@@ -100,14 +87,14 @@ export async function setupAdmin(_state: ActionState, formData: FormData): Promi
     .select("id", { count: "exact", head: true })
     .eq("role", "admin")
     .eq("active", true);
-  if ((count ?? 0) > 0) return { error: "Un administrateur existe déjà." };
+  if ((count ?? 0) > 0) return { error: "كاين مدير من قبل." };
 
   const { data, error } = await admin.auth.admin.createUser({
     email: parsed.data.email,
     password: parsed.data.password,
     email_confirm: true,
   });
-  if (error || !data.user) return { error: error?.message ?? "Le compte n'a pas été créé." };
+  if (error || !data.user) return { error: error?.message ?? "الحساب ما تصاوبش." };
   const { error: profileError } = await admin.from("profiles").insert({
     id: data.user.id,
     full_name: name,
@@ -127,7 +114,7 @@ export async function setupAdmin(_state: ActionState, formData: FormData): Promi
 async function savePhoto(studentId: string, formData: FormData, previousPath: string | null) {
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0) return null;
-  if (file.size > 5 * 1024 * 1024) return "La photo dépasse 5 Mo.";
+  if (file.size > 5 * 1024 * 1024) return "التصويرة كبيرة بزاف (كثر من 5 Mo).";
   const name = file.name.toLowerCase();
   const ext =
     file.type === "image/png" || name.endsWith(".png")
@@ -137,7 +124,7 @@ async function savePhoto(studentId: string, formData: FormData, previousPath: st
         : file.type === "image/jpeg" || file.type === "image/jpg" || name.endsWith(".jpg") || name.endsWith(".jpeg")
           ? "jpg"
           : null;
-  if (!ext) return "Utilisez une photo JPEG, PNG ou WebP.";
+  if (!ext) return "ختار تصويرة JPEG ولا PNG ولا WebP.";
   const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   const path = `${studentId}/${crypto.randomUUID()}.${ext}`;
   const supabase = await createClient();
@@ -146,7 +133,7 @@ async function savePhoto(studentId: string, formData: FormData, previousPath: st
     contentType,
     upsert: false,
   });
-  if (error) return "La photo n'a pas pu être enregistrée.";
+  if (error) return "التصويرة ما تسجلاتش.";
   const { error: pathError } = await supabase.rpc("set_photo_path", {
     p_student_id: studentId,
     p_path: path,
@@ -172,7 +159,7 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
   });
   if (error) return { error: dbMessage(error) };
   const studentId = String(one(data) ?? data ?? "");
-  if (!studentId) return { error: "L'inscription n'a pas abouti." };
+  if (!studentId) return { error: "التلميذ ما تسجلش." };
   for (const groupId of groupIds) {
     const assigned = await supabase.rpc("assign_group", {
       p_student_id: studentId,
@@ -229,31 +216,31 @@ export async function updateStudent(studentId: string, _state: ActionState, form
   revalidatePath("/eleves");
   revalidatePath("/groupes");
   if (photoError) return { error: photoError };
-  return { ok: "Fiche enregistrée." };
+  return { ok: "تسجلات المعلومات." };
 }
 
 export async function updateStudentPhoto(_state: ActionState, formData: FormData): Promise<ActionState> {
   await requireRoles(["admin", "secretary"]);
   const studentId = String(formData.get("student_id") ?? "");
-  if (!studentId) return { error: "Élève introuvable." };
+  if (!studentId) return { error: "ما لقيناش التلميذ." };
   const previousPath = String(formData.get("photo_path") ?? "") || null;
   const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choisissez une photo." };
+  if (!(file instanceof File) || file.size === 0) return { error: "ختار تصويرة." };
   const photoError = await savePhoto(studentId, formData, previousPath);
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/eleves");
   revalidatePath("/groupes");
   if (photoError) return { error: photoError };
-  return { ok: "Photo enregistrée." };
+  return { ok: "التصويرة تسجلات." };
 }
 
 /** Supprime la photo d'un élève (admin seulement) : fiche + fichier, avec trace dans l'historique. */
 export async function removeStudentPhoto(studentId: string): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin"]);
-  if (!/^[0-9a-f-]{36}$/i.test(studentId)) return { error: "Élève introuvable." };
+  if (!/^[0-9a-f-]{36}$/i.test(studentId)) return { error: "ما لقيناش التلميذ." };
   const { data: row } = await supabase.from("students").select("photo_path").eq("id", studentId).maybeSingle();
   const path = (row?.photo_path as string | null) ?? null;
-  if (!path) return { ok: "Cet élève n'a pas de photo." };
+  if (!path) return { ok: "هاد التلميذ ما عندوش تصويرة." };
   const { error } = await supabase.rpc("set_photo_path", { p_student_id: studentId, p_path: null });
   if (error) return { error: dbMessage(error) };
   await supabase.storage.from("student-photos").remove([path]);
@@ -267,16 +254,16 @@ export async function removeStudentPhoto(studentId: string): Promise<ActionState
   revalidatePath("/eleves");
   revalidatePath("/eleves/espace");
   revalidatePath("/groupes");
-  return { ok: "Photo supprimée." };
+  return { ok: "التصويرة تمسحات." };
 }
 
 export async function changeFormula(studentId: string, formData: FormData) {
   const { supabase, profile } = await requireUser();
   const mode = String(formData.get("mode") ?? "next_month");
   if (mode === "correct_unpaid_current" && profile.role !== "admin") {
-    return { error: "Accès refusé." };
+    return { error: "ما عندكش الحق." };
   }
-  if (profile.role === "associate") return { error: "Accès refusé." };
+  if (profile.role === "associate") return { error: "ما عندكش الحق." };
   const { error } = await supabase.rpc("set_formula", {
     p_student_id: studentId,
     p_plan_ids: formData.getAll("plan_id").map(String).filter(Boolean),
@@ -284,7 +271,7 @@ export async function changeFormula(studentId: string, formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/eleves/${studentId}`);
-  return { ok: mode === "next_month" ? "La nouvelle formule s'applique le mois prochain." : "La formule de ce mois a été corrigée." };
+  return { ok: mode === "next_month" ? "العرض الجديد غيبدا الشهر الجاي." : "تصحح عرض هاد الشهر." };
 }
 
 export async function applyStudentReduction(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -292,8 +279,8 @@ export async function applyStudentReduction(_state: ActionState, formData: FormD
   const studentId = String(formData.get("student_id") ?? "");
   const enrollmentId = String(formData.get("enrollment_id") ?? "");
   const reduction = Math.max(0, Math.round(Number(formData.get("reduction_dh") ?? 0)));
-  if (!studentId || !enrollmentId) return { error: "Élève ou formule introuvable." };
-  if (!Number.isFinite(reduction)) return { error: "Réduction invalide." };
+  if (!studentId || !enrollmentId) return { error: "ما لقيناش التلميذ ولا العرض." };
+  if (!Number.isFinite(reduction)) return { error: "التخفيض غالط." };
 
   const { error } = await supabase.rpc("apply_student_reduction", {
     p_student_id: studentId,
@@ -310,8 +297,8 @@ export async function applyStudentReduction(_state: ActionState, formData: FormD
   notifyDashboard();
   return {
     ok: reduction > 0
-      ? `Réduction de ${reduction} DH enregistrée.`
-      : "Réduction retirée.",
+      ? `تسجل تخفيض ${reduction} درهم.`
+      : "التخفيض تحيد.",
   };
 }
 
@@ -354,14 +341,14 @@ export async function applyStudentSubjectChange(
       : crypto.randomUUID();
 
   if (!studentId || !subjectId || (kind !== "add" && kind !== "remove")) {
-    return { error: "Paramètres de modification invalides." };
+    return { error: "المعلومات غالطة." };
   }
   const monthMatch = rawMonth.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
-  if (!monthMatch) return { error: "Choisissez un mois d'application valide." };
+  if (!monthMatch) return { error: "ختار شهر صحيح." };
   const effectiveMonth = `${monthMatch[1]}-${monthMatch[2]}-01`;
   const currMonth = currentMonth();
   if (effectiveMonth < currMonth) {
-    return { error: "Le mois d'application ne peut pas être antérieur au mois en cours." };
+    return { error: "ما يمكنش تختار شهر فات." };
   }
 
   // Date d'ajout (dans le mois en cours) : décide de la règle 100 % / 50 % / deux mois.
@@ -384,7 +371,7 @@ export async function applyStudentSubjectChange(
       .maybeSingle();
     if (existingPay) {
       return {
-        ok: `Changement et encaissement déjà enregistrés (Reçu ${existingPay.receipt_number}).`,
+        ok: `هادشي مسجل من قبل (الوصل ${existingPay.receipt_number}).`,
       };
     }
   }
@@ -399,7 +386,7 @@ export async function applyStudentSubjectChange(
   ]);
 
   if (!student || student.status !== "active") {
-    return { error: "Élève introuvable ou archivé." };
+    return { error: "ما لقيناش التلميذ ولا خرج من السنتر." };
   }
 
   const { data: rawPlans } = await admin
@@ -456,10 +443,10 @@ export async function applyStudentSubjectChange(
   ];
 
   if (kind === "add" && currentSubjectIds.includes(subjectId)) {
-    return { error: "L'élève est déjà inscrit à cette matière pour ce mois." };
+    return { error: "التلميذ كيقرا هاد المادة من قبل." };
   }
   if (kind === "remove" && !currentSubjectIds.includes(subjectId)) {
-    return { error: "Cette matière n'est pas active sur ce mois." };
+    return { error: "هاد المادة ما خداماش هاد الشهر." };
   }
 
   const nextSubjectIds =
@@ -468,7 +455,7 @@ export async function applyStudentSubjectChange(
       : currentSubjectIds.filter((id) => id !== subjectId);
 
   if (nextSubjectIds.length === 0) {
-    return { error: "Un élève doit conserver au moins une matière (ou archivez la fiche)." };
+    return { error: "خاص التلميذ تبقى عندو مادة وحدة على الأقل." };
   }
 
   // Preserve current reduction if any
@@ -482,11 +469,11 @@ export async function applyStudentSubjectChange(
     reductionDh: currentReduction,
   });
   if (!pricing) {
-    return { error: "Aucun tarif n'est configuré pour cette combinaison de matières." };
+    return { error: "ما كاينش ثمن لهاد المواد مجموعين." };
   }
 
   const targetSubjectName =
-    levelPlans.flatMap((p) => p.subjects).find((s) => s.id === subjectId)?.name ?? "Matière";
+    levelPlans.flatMap((p) => p.subjects).find((s) => s.id === subjectId)?.name ?? "المادة";
 
   // 1. Try atomic Postgres RPC first (when migration 20261210120000 is applied)
   const rpcResult = await supabase.rpc("apply_student_subject_change", {
@@ -1044,7 +1031,7 @@ export async function applyStudentSubjectChange(
             })
             .select("id")
             .single();
-          if (instErr || !newInst) return { error: instErr ? dbMessage(instErr) : "Erreur création échéance." };
+          if (instErr || !newInst) return { error: instErr ? dbMessage(instErr) : "وقع مشكل فحساب الشهر." };
 
           const { error: pErr } = await supabase.rpc("record_payment", {
             p_installment_id: newInst.id,
@@ -1071,35 +1058,35 @@ export async function applyStudentSubjectChange(
 
   const monthLabel = formatMonth(effectiveMonth);
   const capitalizedMonth = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
-  const actionLabel = kind === "add" ? `${targetSubjectName} ajoutée` : `${targetSubjectName} retirée`;
+  const actionLabel = kind === "add" ? `${targetSubjectName} تزادت` : `${targetSubjectName} تحيدات`;
 
   if (collectPayment && collectedNow > 0) {
     const receiptSuffix =
-      recordedReceipts.length > 0 ? ` · Reçu ${recordedReceipts[recordedReceipts.length - 1]}` : "";
+      recordedReceipts.length > 0 ? ` · الوصل ${recordedReceipts[recordedReceipts.length - 1]}` : "";
     const covered =
       rpcInfo?.billing_rule === "two_months"
         ? ` · couvre ${formatMonth(effectiveMonth)} et ${formatMonth(collectMonth)}`
         : rpcInfo?.billing_rule === "half"
-          ? " · 50 % ce mois-ci"
+          ? " · نص الثمن هاد الشهر"
           : "";
     return {
-      ok: `${actionLabel} · ${formatDh(collectedNow)} encaissés${covered}${receiptSuffix}`,
+      ok: `${actionLabel} · خلّص ${formatDh(collectedNow)}${covered}${receiptSuffix}`,
     };
   }
 
   if (refundedNow > 0) {
     return {
-      ok: `${actionLabel} · ${formatDh(refundedNow)} retirés des encaissements · nouveau total ${formatDh(pricing.monthlyTotal)} / mois.`,
+      ok: `${actionLabel} · رجعنا ${formatDh(refundedNow)} · الثمن الجديد ${formatDh(pricing.monthlyTotal)} فالشهر.`,
     };
   }
 
   return {
     ok:
       rpcInfo?.billing_rule === "two_months"
-        ? `${actionLabel} · facturée à partir de ${formatMonth(collectMonth)} (couvre aussi la fin de ${monthLabel}) · ${formatDh(pricing.monthlyTotal)} / mois.`
+        ? `${actionLabel} · كتتحسب من ${formatMonth(collectMonth)} (فيه حتى آخر ${monthLabel}) · ${formatDh(pricing.monthlyTotal)} فالشهر.`
         : effectiveMonth === currMonth
-        ? `${actionLabel} dès ce mois · nouveau total ${formatDh(pricing.monthlyTotal)} / mois.`
-        : `${actionLabel} programmé à partir de ${monthLabel} · ${formatDh(pricing.monthlyTotal)} / mois.`,
+        ? `${actionLabel} من هاد الشهر · الثمن الجديد ${formatDh(pricing.monthlyTotal)} فالشهر.`
+        : `${actionLabel} من ${monthLabel} · ${formatDh(pricing.monthlyTotal)} فالشهر.`,
   };
 }
 
@@ -1113,7 +1100,7 @@ export async function cancelFutureStudentChange(
   const currMonth = currentMonth();
 
   if (!studentId || !effectiveMonth || effectiveMonth <= currMonth) {
-    return { error: "Seul un changement futur peut être annulé." };
+    return { error: "يمكن تلغي غير تبديل جاي." };
   }
 
   const rpcResult = await supabase.rpc("cancel_future_student_change", {
@@ -1177,7 +1164,7 @@ export async function cancelFutureStudentChange(
   revalidatePath(`/eleves/${studentId}`);
   if (student?.level_id) revalidatePath(`/eleves/niveaux/${student.level_id}`);
   revalidatePath("/eleves");
-  return { ok: "Changement futur annulé." };
+  return { ok: "التبديل تلغى." };
 }
 
 export async function assignGroup(formData: FormData) {
@@ -1190,7 +1177,7 @@ export async function assignGroup(formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/groupes");
-  return { ok: "Élève affecté au groupe." };
+  return { ok: "التلميذ تزاد للكروب." };
 }
 
 export async function leaveGroup(formData: FormData) {
@@ -1202,7 +1189,7 @@ export async function leaveGroup(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/eleves/${studentId}`);
-  return { ok: "Élève retiré du groupe." };
+  return { ok: "التلميذ تحيد من الكروب." };
 }
 
 const safePaidOn = (raw: string) => pastOrToday(raw);
@@ -1240,8 +1227,8 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
   const month = String(formData.get("month") ?? "");
   const method = String(formData.get("method") ?? "cash");
   const datedInMonth = formData.get("date_mode") === "month";
-  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
-  if (!["cash", "transfer", "check"].includes(method)) return { error: "Mode de paiement invalide." };
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
+  if (!["cash", "transfer", "check"].includes(method)) return { error: "طريقة الخلاص غالطة." };
 
   const { data, error } = await supabase
     .from("installments")
@@ -1260,7 +1247,7 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
       return { id: row.id as string, due: row.due_date as string, remaining: (row.amount_due_dh as number) - paid };
     })
     .filter((row) => row.remaining > 0);
-  if (open.length === 0) return { ok: "Ce mois est déjà payé." };
+  if (open.length === 0) return { ok: "هاد الشهر مخلّص من قبل." };
 
   let total = 0;
   for (const row of open) {
@@ -1275,7 +1262,7 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
       p_idempotency_key: crypto.randomUUID(),
     });
     if (payError) {
-      return { error: total > 0 ? `${formatDh(total)} encaissés, puis erreur : ${dbMessage(payError)}` : dbMessage(payError) };
+      return { error: total > 0 ? `تسجل ${formatDh(total)}، ومن بعد وقع مشكل: ${dbMessage(payError)}` : dbMessage(payError) };
     }
     total += row.remaining;
   }
@@ -1288,7 +1275,7 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   revalidatePath("/bilans");
-  return { ok: `${formatDh(total)} encaissés pour ${formatMonth(month)}.` };
+  return { ok: `تخلّص ${formatDh(total)} على ${formatMonth(month)}.` };
 }
 
 export async function voidPayment(formData: FormData) {
@@ -1305,7 +1292,7 @@ export async function voidPayment(formData: FormData) {
   revalidatePath("/retards");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
-  return { ok: "Encaissement annulé et journalisé." };
+  return { ok: "الخلاص تلغى." };
 }
 
 export type TeacherActionState = ActionState & {
@@ -1331,12 +1318,12 @@ export async function saveTeacher(_state: TeacherActionState, formData: FormData
     ? validateTeacherName(rawFull, "")
     : validateTeacherName(lastName, firstName);
   if (!nameCheck.ok || !nameCheck.fullName) {
-    return { error: nameCheck.error ?? "Indiquez le nom du professeur." };
+    return { error: nameCheck.error ?? "كتب سمية الأستاذ." };
   }
 
   const phoneCheck = validateMoroccanPhone(String(formData.get("phone") ?? ""));
   if (!phoneCheck.ok) {
-    return { error: phoneCheck.error ?? "Numéro de téléphone invalide." };
+    return { error: phoneCheck.error ?? "النمرة غالطة." };
   }
 
   const id = String(formData.get("id") ?? "").trim();
@@ -1354,7 +1341,7 @@ export async function saveTeacher(_state: TeacherActionState, formData: FormData
   revalidatePath("/professeurs");
   revalidatePath("/enseignants");
   return {
-    ok: id ? "Coordonnées mises à jour." : "Professeur ajouté.",
+    ok: id ? "تبدلات المعلومات." : "الأستاذ تزاد.",
     teacher: data as { id: string; full_name: string; phone: string | null; active: boolean },
   };
 }
@@ -1368,9 +1355,9 @@ export async function removeOrArchiveTeacher(
   const mode = String(formData.get("mode") ?? "archive").trim() as "archive" | "delete";
   const replacementId = String(formData.get("replacement_teacher_id") ?? "").trim() || null;
 
-  if (!teacherId) return { error: "Professeur introuvable." };
+  if (!teacherId) return { error: "ما لقيناش الأستاذ." };
   if (replacementId && replacementId === teacherId) {
-    return { error: "Choisissez un autre professeur comme remplaçant." };
+    return { error: "ختار أستاذ آخر فبلاصتو." };
   }
 
   const admin = createAdminClient();
@@ -1380,7 +1367,7 @@ export async function removeOrArchiveTeacher(
     admin.from("teacher_payouts").select("id", { count: "exact", head: true }).eq("teacher_id", teacherId),
   ]);
 
-  if (!teacher) return { error: "Professeur introuvable." };
+  if (!teacher) return { error: "ما لقيناش الأستاذ." };
 
   const allGroups = groups ?? [];
   const activeGroups = allGroups.filter((g: { active: boolean }) => g.active);
@@ -1390,7 +1377,7 @@ export async function removeOrArchiveTeacher(
     if (hasLinkedData) {
       return {
         error:
-          "Ce professeur a des affectations ou un historique de règlements. Utilisez « Archiver » pour conserver l'historique.",
+          "هاد الأستاذ عندو كروبات ولا خلصات. كليكي «وقّف» باش يبقى كلشي محفوظ.",
       };
     }
     const { error: delErr } = await admin.from("teachers").delete().eq("id", teacherId);
@@ -1404,7 +1391,7 @@ export async function removeOrArchiveTeacher(
     });
     revalidatePath("/enseignants");
     revalidatePath("/professeurs");
-    return { ok: `${teacher.full_name} a été supprimé définitivement.`, deletedId: teacherId };
+    return { ok: `${teacher.full_name} تمسح نهائيا.`, deletedId: teacherId };
   }
 
   // Archive mode: reassign active groups if replacement provided (or unassign), then set active = false
@@ -1415,7 +1402,7 @@ export async function removeOrArchiveTeacher(
       .select("id, full_name, active")
       .eq("id", replacementId)
       .maybeSingle();
-    if (!rep || !rep.active) return { error: "Professeur remplaçant introuvable ou inactif." };
+    if (!rep || !rep.active) return { error: "ما لقيناش الأستاذ اللي فبلاصتو." };
     replacementTeacher = { id: rep.id as string, full_name: rep.full_name as string };
   }
 
@@ -1449,7 +1436,7 @@ export async function removeOrArchiveTeacher(
   revalidatePath("/enseignants");
   revalidatePath("/professeurs");
   return {
-    ok: `${teacher.full_name} a été archivé.`,
+    ok: `${teacher.full_name} توقف.`,
     archivedId: teacherId,
     reassignedGroupIds,
     replacementTeacher,
@@ -1484,7 +1471,7 @@ export async function saveGroup(_state: ActionState, formData: FormData): Promis
     const day = ["", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][payload.weekday] ?? "";
     payload.name = [level?.code, subject?.name, day].filter(Boolean).join(" · ");
   }
-  if (payload.name.length < 2) return { error: "Choisissez le niveau et la matière." };
+  if (payload.name.length < 2) return { error: "ختار المستوى والمادة." };
   const id = String(formData.get("id") ?? "");
   const { error } = id
     ? await supabase.from("groups").update(payload).eq("id", id)
@@ -1493,7 +1480,7 @@ export async function saveGroup(_state: ActionState, formData: FormData): Promis
   revalidatePath("/groupes");
   revalidatePath("/eleves");
   revalidatePath("/eleves/classes");
-  return { ok: "Groupe enregistré." };
+  return { ok: "الكروب تسجل." };
 }
 
 export async function recordPayout(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -1514,7 +1501,7 @@ export async function recordPayout(_state: ActionState, formData: FormData): Pro
   revalidatePath("/bilans");
   revalidatePath("/enseignants");
   revalidatePath("/caisse");
-  return { ok: "Salaire marqué payé." };
+  return { ok: "الأستاذ تخلّص." };
 }
 
 export async function voidPayout(formData: FormData) {
@@ -1525,7 +1512,7 @@ export async function voidPayout(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/professeurs");
-  return { ok: "Versement annulé." };
+  return { ok: "الخلصة تلغات." };
 }
 
 export async function updatePlan(formData: FormData) {
@@ -1537,7 +1524,7 @@ export async function updatePlan(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
-  return { ok: "Tarif enregistré. Les échéances déjà créées restent inchangées." };
+  return { ok: "الثمن تسجل. الشهورة اللي فاتو ما كيتبدلوش." };
 }
 
 export async function createPlan(formData: FormData) {
@@ -1551,7 +1538,7 @@ export async function createPlan(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
-  return { ok: "Formule ajoutée." };
+  return { ok: "العرض تزاد." };
 }
 
 export async function createSubject(formData: FormData) {
@@ -1562,7 +1549,7 @@ export async function createSubject(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
-  return { ok: "Matière ajoutée." };
+  return { ok: "المادة تزادت." };
 }
 
 export async function saveShareRule(formData: FormData) {
@@ -1577,7 +1564,7 @@ export async function saveShareRule(formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
   revalidatePath("/professeurs");
-  return { ok: "Part professeur enregistrée." };
+  return { ok: "حصة الأستاذ تسجلات." };
 }
 
 export async function saveSettings(formData: FormData) {
@@ -1589,13 +1576,13 @@ export async function saveSettings(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
-  return { ok: "Réglages enregistrés. Les échéances déjà ouvertes gardent leur date." };
+  return { ok: "الإعدادات تسجلو. الشهورة المفتوحة كيبقاو بالتاريخ ديالهم." };
 }
 
 const inviteSchema = z.object({
-  email: z.string().trim().email("Indiquez un e-mail valide."),
-  password: z.string().min(8, "Le mot de passe contient au moins 8 caractères."),
-  full_name: z.string().trim().min(3, "Indiquez le nom."),
+  email: z.string().trim().email("كتب إيميل صحيح."),
+  password: z.string().min(8, "كلمة السر خاصها 8 حروف على الأقل."),
+  full_name: z.string().trim().min(3, "كتب السمية."),
   role: z.enum(["admin", "secretary", "associate", "absences", "kiosk", "viewer"]),
 });
 
@@ -1614,7 +1601,7 @@ export async function inviteMember(_state: ActionState, formData: FormData): Pro
     password: parsed.data.password,
     email_confirm: true,
   });
-  if (error || !data.user) return { error: error?.message ?? "Invitation impossible." };
+  if (error || !data.user) return { error: error?.message ?? "ما قدرناش نصاوبو الحساب." };
   const { error: profileError } = await admin.from("profiles").insert({
     id: data.user.id,
     full_name: parsed.data.full_name,
@@ -1632,20 +1619,20 @@ export async function inviteMember(_state: ActionState, formData: FormData): Pro
     p_details: { role: parsed.data.role },
   });
   revalidatePath("/equipe");
-  return { ok: `Compte créé pour ${parsed.data.full_name}. Transmettez le mot de passe par un canal sûr, puis demandez de le changer.` };
+  return { ok: `تصاوب حساب ${parsed.data.full_name}. عطيه كلمة السر بيناتكم.` };
 }
 
 export async function setMemberActive(formData: FormData) {
   const { supabase, profile } = await requireRoles(["admin"]);
   const id = String(formData.get("id") ?? "");
   const active = formData.get("active") === "true";
-  if (id === profile.id && !active) return { error: "Vous ne pouvez pas désactiver votre propre compte ici." };
+  if (id === profile.id && !active) return { error: "ما يمكنش توقف الحساب ديالك." };
   const { error } = await supabase.from("profiles").update({ active }).eq("id", id);
   if (error) return { error: dbMessage(error) };
   const admin = createAdminClient();
   await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
   revalidatePath("/equipe");
-  return { ok: active ? "Compte réactivé." : "Compte désactivé." };
+  return { ok: active ? "الحساب رجع خدام." : "الحساب توقف." };
 }
 
 export async function changeFormulaAction(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -1699,16 +1686,16 @@ export async function voidPayoutAction(_state: ActionState, formData: FormData):
 export async function resetMemberPassword(_state: ActionState, formData: FormData): Promise<ActionState> {
   await requireRoles(["admin"]);
   const password = String(formData.get("password") ?? "");
-  if (password.length < 8) return { error: "Le mot de passe contient au moins 8 caractères." };
+  if (password.length < 8) return { error: "كلمة السر خاصها 8 حروف على الأقل." };
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(String(formData.get("id") ?? ""), { password });
   if (error) return { error: error.message };
-  return { ok: "Mot de passe réinitialisé." };
+  return { ok: "كلمة السر تبدلات." };
 }
 
 async function saveExpenseAttachment(supabase: Awaited<ReturnType<typeof createClient>>, expenseId: string, file: File | null) {
   if (!file || file.size === 0) return null;
-  if (file.size > 5 * 1024 * 1024) throw new Error("Le justificatif dépasse 5 Mo.");
+  if (file.size > 5 * 1024 * 1024) throw new Error("الورقة كبيرة بزاف (كثر من 5 Mo).");
   const ext = file.name.toLowerCase().endsWith(".png")
     ? "png"
     : file.name.toLowerCase().endsWith(".webp")
@@ -1759,7 +1746,7 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
   const categoryId = String(formData.get("category_id") ?? "");
   const amount = Number(formData.get("amount_due_dh"));
   const dueDate = expenseDay(formData.get("due_date"));
-  if (!dueDate) return { error: "Vérifiez la date de dépense. Choisissez aujourd’hui ou une date passée." };
+  if (!dueDate) return { error: "شوف النهار: ختار اليوم ولا نهار فات." };
   const periodMonth = dueDate.slice(0, 7) + "-01";
   const notes = String(formData.get("notes") ?? "");
   const idempotencyKey = String(formData.get("idempotency_key") ?? "").trim();
@@ -1773,9 +1760,9 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
     if (existing) return existing.result;
   }
 
-  if (label.length < 2) return { error: "Indiquez le libellé de la charge." };
-  if (!categoryId) return { error: "Choisissez une catégorie." };
-  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant dû invalide." };
+  if (label.length < 2) return { error: "كتب شنو هو المصروف." };
+  if (!categoryId) return { error: "ختار النوع." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "المبلغ غالط." };
 
   const roundedAmount = Math.round(amount);
   const { data, error } = await supabase.rpc("create_center_expense", {
@@ -1824,13 +1811,13 @@ export async function createCenterExpense(_state: ExpenseActionState, formData: 
     return {
       error:
         attachmentError instanceof Error
-          ? `Charge créée, mais justificatif refusé : ${attachmentError.message}`
-          : "Charge créée, mais le justificatif n'a pas été enregistré.",
+          ? `المصروف تزاد، ولكن الورقة ما تقبلاتش: ${attachmentError.message}`
+          : "المصروف تزاد، ولكن الورقة ما تسجلاتش.",
     };
   }
 
   const result: ExpenseActionState = {
-    ok: "Charge ajoutée et payée.",
+    ok: "المصروف تزاد وتخلّص.",
     expense: createdId
       ? {
           id: createdId,
@@ -1868,11 +1855,11 @@ export async function updateCenterExpense(_state: ExpenseActionState, formData: 
   const categoryId = String(formData.get("category_id") ?? "");
   const amount = Math.round(Number(formData.get("amount_due_dh")));
   const dueDate = expenseDay(formData.get("due_date"));
-  if (!dueDate) return { error: "Vérifiez la date de dépense. Choisissez aujourd’hui ou une date passée." };
+  if (!dueDate) return { error: "شوف النهار: ختار اليوم ولا نهار فات." };
 
-  if (label.length < 2) return { error: "Indiquez le libellé de la charge." };
-  if (!categoryId) return { error: "Choisissez une catégorie." };
-  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant invalide." };
+  if (label.length < 2) return { error: "كتب شنو هو المصروف." };
+  if (!categoryId) return { error: "ختار النوع." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "المبلغ غالط." };
 
   const { data: current, error: readError } = await supabase
     .from("center_expenses")
@@ -1881,7 +1868,7 @@ export async function updateCenterExpense(_state: ExpenseActionState, formData: 
     .is("voided_at", null)
     .maybeSingle();
   if (readError) return { error: dbMessage(readError) };
-  if (!current) return { error: "Charge introuvable." };
+  if (!current) return { error: "ما لقيناش المصروف." };
 
   const { data: payRows, error: payReadError } = await supabase
     .from("expense_payments")
@@ -1941,7 +1928,7 @@ export async function updateCenterExpense(_state: ExpenseActionState, formData: 
       p_notes: reason,
       p_idempotency_key: crypto.randomUUID(),
     });
-    if (payError) return { error: `Charge modifiée, mais règlement non enregistré : ${dbMessage(payError)}` };
+    if (payError) return { error: `المصروف تبدل، ولكن الخلاص ما تسجلش: ${dbMessage(payError)}` };
     const payRow = (Array.isArray(payData) ? payData[0] : payData) as Record<string, unknown> | null;
     payment = {
       id: String(payRow?.id ?? crypto.randomUUID()),
@@ -1959,7 +1946,7 @@ export async function updateCenterExpense(_state: ExpenseActionState, formData: 
   revalidatePath("/");
   notifyDashboard();
   return {
-    ok: "Charge modifiée.",
+    ok: "المصروف تبدل.",
     expense: {
       id,
       label: String(row?.label ?? label),
@@ -2002,7 +1989,7 @@ export async function voidCenterExpense(_state: ActionState, formData: FormData)
   revalidatePath("/bilans");
   revalidatePath("/");
   notifyDashboard();
-  return { ok: "Charge annulée." };
+  return { ok: "المصروف تلغى." };
 }
 
 export async function recordExpensePayment(_state: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
@@ -2012,7 +1999,7 @@ export async function recordExpensePayment(_state: ExpenseActionState, formData:
   const paidOn = pastOrToday(formData.get("paid_on"));
   const method = String(formData.get("method") ?? "cash");
   const notes = String(formData.get("notes") ?? "");
-  if (!Number.isFinite(amount) || amount <= 0) return { error: "Montant invalide." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "المبلغ غالط." };
   const roundedAmount = Math.round(amount);
   const { data, error } = await supabase.rpc("record_expense_payment", {
     p_expense_id: expenseId,
@@ -2029,7 +2016,7 @@ export async function recordExpensePayment(_state: ExpenseActionState, formData:
   revalidatePath("/");
   notifyDashboard();
   return {
-    ok: "Règlement enregistré.",
+    ok: "الخلاص تسجل.",
     payment: {
       id: String(row?.id ?? crypto.randomUUID()),
       expenseId,
@@ -2052,7 +2039,7 @@ export async function voidExpensePayment(_state: ActionState, formData: FormData
   revalidatePath("/bilans");
   revalidatePath("/");
   notifyDashboard();
-  return { ok: "Règlement annulé." };
+  return { ok: "الخلاص تلغى." };
 }
 
 export async function createExpenseCategory(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -2064,7 +2051,7 @@ export async function createExpenseCategory(_state: ActionState, formData: FormD
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/charges");
-  return { ok: "Catégorie ajoutée." };
+  return { ok: "النوع تزاد." };
 }
 
 // ---------------------------------------------------------------------------
@@ -2081,7 +2068,7 @@ export async function toggleAbsence(_state: ActionState, formData: FormData): Pr
   const sessionDate = String(formData.get("session_date") ?? "");
   const absent = formData.get("absent") === "1";
   if (!UUID_RE.test(groupId) || !UUID_RE.test(studentId) || !DATE_RE.test(sessionDate)) {
-    return { error: "Séance incomplète." };
+    return { error: "الحصة ناقصة." };
   }
 
   if (absent) {
@@ -2104,21 +2091,21 @@ export async function toggleAbsence(_state: ActionState, formData: FormData): Pr
       .eq("session_date", sessionDate)
       .select("id");
     if (error) return { error: dbMessage(error) };
-    if (!data?.length) return { error: "Suppression refusée : vous ne pouvez retirer que vos saisies du jour." };
+    if (!data?.length) return { error: "يمكن تحيد غير اللي كتبتي اليوم." };
   }
   revalidatePath("/absences");
-  return { ok: absent ? "Absence enregistrée" : "Présence rétablie" };
+  return { ok: absent ? "الغياب تسجل" : "رجع حاضر" };
 }
 
 export async function updateStudentPhone(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin", "secretary", "absences"]);
   const studentId = String(formData.get("student_id") ?? "");
-  if (!UUID_RE.test(studentId)) return { error: "Élève introuvable." };
+  if (!UUID_RE.test(studentId)) return { error: "ما لقيناش التلميذ." };
   const field = formData.get("field") === "student" ? "student" : "parent";
   const raw = String(formData.get("phone") ?? "").trim();
   const compact = raw.replace(/[\s.\-()]/g, "");
   if (compact && !/^(0|\+212)[5-7]\d{8}$/.test(compact)) {
-    return { error: "Numéro invalide : 10 chiffres commençant par 05, 06 ou 07." };
+    return { error: "النمرة غالطة: خاصها 10 أرقام وتبدا ب 05 ولا 06 ولا 07." };
   }
   const { error } = await supabase.rpc("set_student_phone", {
     p_student_id: studentId,
@@ -2127,7 +2114,7 @@ export async function updateStudentPhone(_state: ActionState, formData: FormData
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/absences");
-  return { ok: compact ? "Numéro enregistré" : "Numéro retiré" };
+  return { ok: compact ? "النمرة تسجلات" : "النمرة تحيدات" };
 }
 
 // Élève : suppression (sans paiement) et archivage avec date de retrait
@@ -2186,7 +2173,7 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   const { supabase } = await requireRoles(["admin"]);
   const studentId = String(formData.get("student_id") ?? "");
   const month = String(formData.get("month") ?? "");
-  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
   const { error } = await supabase.rpc("remove_unpaid_start_month", { p_student_id: studentId, p_month: month });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/eleves", "layout");
@@ -2196,7 +2183,7 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   revalidatePath("/professeurs");
   revalidatePath("/");
   notifyDashboard();
-  return { ok: "Mois retiré. L'inscription commence désormais au mois suivant." };
+  return { ok: "الشهر تحيد. التسجيل كيبدا من الشهر اللي من بعد." };
 }
 
 /** Supprime un mois à un élève (ex. mois dupliqué alors qu'il n'était pas là). Mois sans paiement uniquement. */
@@ -2204,7 +2191,7 @@ export async function removeStudentMonthAction(_state: ActionState, formData: Fo
   const { supabase } = await requireRoles(["admin"]);
   const studentId = String(formData.get("student_id") ?? "");
   const month = String(formData.get("month") ?? "");
-  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
   const withPayments = formData.get("with_payments") === "1";
   const { error } = await supabase.rpc("remove_student_month", {
     p_student_id: studentId,
@@ -2220,7 +2207,7 @@ export async function removeStudentMonthAction(_state: ActionState, formData: Fo
   revalidatePath("/bilans");
   revalidatePath("/");
   notifyDashboard();
-  return { ok: "Mois supprimé." };
+  return { ok: "الشهر تمسح." };
 }
 
 /** Ajoute un mois à un élève pour les inscriptions choisies (élève venu ce mois-là puis parti, mois oublié…). */
@@ -2229,8 +2216,8 @@ export async function addStudentMonthAction(_state: ActionState, formData: FormD
   const studentId = String(formData.get("student_id") ?? "");
   const month = String(formData.get("month") ?? "");
   const enrollmentIds = formData.getAll("enrollment_id").map(String).filter(Boolean);
-  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "Mois invalide." };
-  if (enrollmentIds.length === 0) return { error: "Choisissez au moins une matière." };
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
+  if (enrollmentIds.length === 0) return { error: "ختار مادة وحدة على الأقل." };
   const { error } = await supabase.rpc("add_student_month", {
     p_student_id: studentId,
     p_month: month,
@@ -2245,5 +2232,5 @@ export async function addStudentMonthAction(_state: ActionState, formData: FormD
   revalidatePath("/bilans");
   revalidatePath("/");
   notifyDashboard();
-  return { ok: "Mois ajouté." };
+  return { ok: "الشهر تزاد." };
 }

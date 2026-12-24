@@ -4,8 +4,8 @@ export default function NotFound() {
   return (
     <main className="page">
       <p className="kicker">Excellence Elboukhari</p>
-      <h1>Page introuvable</h1>
-      <Link className="btn-blue" href="/">Retour au tableau de bord</Link>
+      <h1>هاد الصفحة ما كايناش</h1>
+      <Link className="btn-blue" href="/">رجع للبداية</Link>
     </main>
   );
 }

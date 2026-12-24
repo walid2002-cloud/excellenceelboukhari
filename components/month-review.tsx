@@ -60,26 +60,26 @@ export function MonthReview({
       <div className="month-review-bar">
       <div className="month-review-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "billed"} className={tab === "billed" ? "seg-tab active" : "seg-tab"} onClick={() => setTab("billed")}>
-          Facturés en {monthLabel} <em>{billed.length}</em>
+          محسوبين ف {monthLabel} <em>{billed.length}</em>
         </button>
         <button type="button" role="tab" aria-selected={tab === "add"} className={tab === "add" ? "seg-tab active" : "seg-tab"} onClick={() => setTab("add")}>
-          Pas dans {monthLabel} <em>{candidates.length}</em>
+          ما كاينينش ف {monthLabel} <em>{candidates.length}</em>
         </button>
       </div>
       <button type="button" className="btn-blue month-review-add-cta" onClick={() => setTab("add")}>
-        <UserPlus size={17} aria-hidden="true" /> Ajouter un élève à {monthLabel}
+        <UserPlus size={17} aria-hidden="true" /> زيد تلميذ ل {monthLabel}
       </button>
       </div>
 
       <label className="month-review-search">
         <Search size={16} aria-hidden="true" />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, identifiant ou niveau…" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="السمية، الكود ولا المستوى…" />
       </label>
 
       {tab === "billed" ? (
         <>
           <p className="muted month-review-help">
-            Élèves qui ont une mensualité en {monthLabel}. S&apos;il n&apos;était pas là ce mois-ci, cliquez « Supprimer ».
+            التلامذ المحسوبين ف {monthLabel}. إلا ما كانش هاد الشهر، كليكي «مسح».
           </p>
           <ul className="month-review-list">
             {billedVisible.map((row) => (
@@ -88,12 +88,12 @@ export function MonthReview({
                   <Link href={`/eleves/${row.studentId}`} className="month-review-name">{row.name}</Link>
                   <span className="month-review-meta">
                     <span className="student-id-pill">{row.code}</span> {row.level}
-                    {row.archived ? <span className="pill pill-pending">Archivé</span> : null}
+                    {row.archived ? <span className="pill pill-pending">خرج من السنتر</span> : null}
                   </span>
                 </div>
                 <div className="month-review-money">
                   <strong>{money(row.due)}</strong>
-                  <span className={row.paid > 0 ? "month-review-paid" : "muted"}>{row.paid > 0 ? `payé ${money(row.paid)}` : "rien payé"}</span>
+                  <span className={row.paid > 0 ? "month-review-paid" : "muted"}>{row.paid > 0 ? `خلّص ${money(row.paid)}` : "ما خلّص والو"}</span>
                 </div>
                 <div className="month-review-action">
                   <RemoveStudentMonthButton
@@ -106,25 +106,24 @@ export function MonthReview({
                 </div>
               </li>
             ))}
-            {billedVisible.length === 0 ? <li className="muted">Aucun élève.</li> : null}
+            {billedVisible.length === 0 ? <li className="muted">ما كاين حتى تلميذ.</li> : null}
           </ul>
         </>
       ) : (
         <>
           <div className="month-review-newcard">
             <div>
-              <strong>Élève venu en {monthLabel} mais pas dans l&apos;appli ?</strong>
+              <strong>تلميذ جا ف {monthLabel} وما كاينش هنا؟</strong>
               <span className="muted">
-                Inscrivez-le : il sera facturé seulement pour {monthLabel} (case cochée dans le formulaire).
+                سجّلو: غيتحسب عليه غير {monthLabel} .
               </span>
             </div>
             <Link className="btn-blue" href={`/eleves/nouveau?date=${month}&seul=1`}>
-              <UserPlus size={16} aria-hidden="true" /> Inscrire en {monthLabel}
+              <UserPlus size={16} aria-hidden="true" /> سجّل ف {monthLabel}
             </Link>
           </div>
           <p className="muted month-review-help">
-            Élèves sans mensualité en {monthLabel} (partis, archivés ou inscrits plus tard). S&apos;il était là ce mois-ci, cliquez
-            « Ajouter à {monthLabel} » et cochez ses matières.
+            التلامذ اللي ما محسوبينش ف {monthLabel} . إلا كان هاد الشهر، كليكي «زيدو ل {monthLabel} » وختار المواد ديالو.
           </p>
           <ul className="month-review-list">
             {candidatesVisible.map((row) => (
@@ -133,7 +132,7 @@ export function MonthReview({
                   <Link href={`/eleves/${row.studentId}`} className="month-review-name">{row.name}</Link>
                   <span className="month-review-meta">
                     <span className="student-id-pill">{row.code}</span> {row.level}
-                    {row.archived ? <span className="pill pill-pending">Archivé</span> : null}
+                    {row.archived ? <span className="pill pill-pending">خرج من السنتر</span> : null}
                   </span>
                 </div>
                 <div className="month-review-action month-review-action-wide">
@@ -141,7 +140,7 @@ export function MonthReview({
                 </div>
               </li>
             ))}
-            {candidatesVisible.length === 0 ? <li className="muted">Aucun élève.</li> : null}
+            {candidatesVisible.length === 0 ? <li className="muted">ما كاين حتى تلميذ.</li> : null}
           </ul>
           
         </>

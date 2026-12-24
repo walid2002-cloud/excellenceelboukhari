@@ -41,10 +41,10 @@ function groupSeries(series: CollectionsPoint[], range: Range, focusMonth?: stri
 
   if (range === 3) {
     const quarters = [
-      { key: "T1", label: "Jan–Mar", months: [1, 2, 3] },
-      { key: "T2", label: "Avr–Juin", months: [4, 5, 6] },
-      { key: "T3", label: "Juil–Sep", months: [7, 8, 9] },
-      { key: "T4", label: "Oct–Déc", months: [10, 11, 12] },
+      { key: "T1", label: "يناير–مارس", months: [1, 2, 3] },
+      { key: "T2", label: "أبريل–يونيو", months: [4, 5, 6] },
+      { key: "T3", label: "يوليوز–شتنبر", months: [7, 8, 9] },
+      { key: "T4", label: "أكتوبر–دجنبر", months: [10, 11, 12] },
     ];
     return quarters.map((quarter) => ({
       key: `${year}-${quarter.key}`,
@@ -59,14 +59,14 @@ function groupSeries(series: CollectionsPoint[], range: Range, focusMonth?: stri
     return [
       {
         key: `${year}-S1`,
-        label: `Jan–Juin ${year.slice(2)}`,
+        label: `يناير–يونيو ${year.slice(2)}`,
         collected: series
           .filter((point) => monthIndex(point.month) <= 6)
           .reduce((sum, point) => sum + point.collected, 0),
       },
       {
         key: `${year}-S2`,
-        label: `Juil–Déc ${year.slice(2)}`,
+        label: `يوليوز–دجنبر ${year.slice(2)}`,
         collected: series
           .filter((point) => monthIndex(point.month) >= 7)
           .reduce((sum, point) => sum + point.collected, 0),
@@ -102,12 +102,12 @@ export function CollectionsChart({
     <section className="card collections-chart">
       <div className="chart-head">
         <div>
-          <h2 style={{ margin: 0 }}>Encaissements du centre</h2>
+          <h2 style={{ margin: 0 }}>شحال دخل للسنتر</h2>
           <p className="muted chart-total">
-            Total : <strong>{formatDh(total)}</strong>
+            المجموع: <strong>{formatDh(total)}</strong>
           </p>
         </div>
-        <div className="chart-filters" role="group" aria-label="Période du diagramme">
+        <div className="chart-filters" role="group" aria-label="المدة">
           {RANGES.map((item) => (
             <button
               key={item.value}
@@ -121,7 +121,7 @@ export function CollectionsChart({
         </div>
       </div>
 
-      <div className="chart-bars" role="img" aria-label="Diagramme des encaissements regroupés">
+      <div className="chart-bars" role="img" aria-label="شحال دخل كل مدة">
         {points.map((point) => {
           const height = Math.max(4, Math.round((point.collected / max) * 110));
           return (

@@ -17,16 +17,12 @@ export default async function NewStudentPage({
   ]);
   return (
     <>
-      <p className="kicker">Inscription</p>
-      <h1>Inscrire un élève</h1>
-      <p className="lead">La photo peut être prise depuis le téléphone. Le prix est figé au moment de l&apos;inscription.</p>
-      <div className="card" style={{ marginTop: 16 }}>
+      <h1>سجّل تلميذ جديد</h1>
         <StudentForm levels={levels} plans={plans} groups={groups} defaultLevelId={params.niveau}
           defaultEnrolledOn={params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined}
           onlyMonth={params.seul === "1" && params.date && /^\d{4}-\d{2}-01$/.test(params.date) ? params.date : undefined}
           onlyMonthLabel={params.seul === "1" && params.date && /^\d{4}-\d{2}-01$/.test(params.date) ? formatMonth(params.date) : undefined}
         />
-      </div>
     </>
   );
 }

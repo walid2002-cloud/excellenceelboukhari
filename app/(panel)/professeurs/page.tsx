@@ -38,8 +38,17 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
     getTeacherReport(supabase, month),
     getSalaryChargesByTeacher(supabase, month),
   ]);
-  const { totals } = report;
-  const amount = (value: number) => <p className="kpi-value"><bdi><CountUp value={value} /> <small>DH</small></bdi></p>;
+  // Un salaire saisi dans les charges du mois est déjà payé : on ne le propose pas une deuxième fois.
+  const teachers = report.teachers.map((teacher) => {
+    const inCharges = charges.get(teacher.id) ?? 0;
+    return {
+      id: teacher.id, name: teacher.name, students: teacher.students, payable: teacher.payable, inCharges, given: teacher.paid + inCharges,
+      places: salaryPlaces(report.lines.filter((line) => line.teacherId === teacher.id), locale),
+    };
+  });
+  const left = teachers.reduce((sum, teacher) => sum + Math.max(0, teacher.payable - teacher.given), 0);
+  const given = teachers.reduce((sum, teacher) => sum + teacher.given, 0);
+  const amount = (value: number) => <p className="kpi-value"><bdi><CountUp value={value} /> <small>درهم</small></bdi></p>;
 
   return (
     <>
@@ -66,32 +75,15 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
             <article className="kpi-card kpi-highlight">
               <div className="kpi-net-text">
                 <p className="kpi-label">{m.salaries.leftTotal}</p>
-                {amount(totals.remaining)}
-                <p className="kpi-foot">{m.salaries.leftHint}</p>
+                {amount(left)}
               </div>
             </article>
             <article className="kpi-card">
               <p className="kpi-label">{m.salaries.paidOut}</p>
-              {amount(totals.paid)}
-              <p className="kpi-foot">{m.salaries.paidHint}</p>
-            </article>
-            <article className="kpi-card">
-              <p className="kpi-label">{m.salaries.fullTotal}</p>
-              {amount(totals.calculated)}
-              <p className="kpi-foot">{m.salaries.fullHint}</p>
+              {amount(given)}
             </article>
           </section>
-          <SalaryBoard
-            month={month}
-            canPay={profile.role === "admin"}
-            locale={locale}
-            m={m.salaries}
-            teachers={report.teachers.map((teacher) => ({
-              ...teacher,
-              inCharges: charges.get(teacher.id) ?? 0,
-              places: salaryPlaces(report.lines.filter((line) => line.teacherId === teacher.id), locale),
-            }))}
-          />
+          <SalaryBoard month={month} canPay={profile.role === "admin"} teachers={teachers} />
         </>
       )}
     </>

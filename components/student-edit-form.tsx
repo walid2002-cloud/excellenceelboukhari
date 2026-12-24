@@ -109,8 +109,8 @@ export function StudentEditForm({
                 type="button"
                 className="sf-avatar-btn"
                 onClick={() => photoInputRef.current?.click()}
-                aria-label={photoPreview ? "Changer la photo" : "Ajouter une photo"}
-                title={photoPreview ? "Changer la photo" : "Ajouter une photo"}
+                aria-label={photoPreview ? "بدّل التصويرة" : "زيد تصويرة"}
+                title={photoPreview ? "بدّل التصويرة" : "زيد تصويرة"}
               >
                 {photoPreview ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -138,13 +138,13 @@ export function StudentEditForm({
                 }}
               />
               {photoSelected ? (
-                <span className="sf-photo-pending">Photo prête</span>
+                <span className="sf-photo-pending">التصويرة واجدة</span>
               ) : null}
             </div>
 
             <div className="sf-edit-fields-col">
               <div className="sf-edit-title-row">
-                <h1>Modifier la fiche</h1>
+                <h1>بدّل المعلومات</h1>
                 <span className="sf-level-pill">
                   <span
                     className="sf-level-dot"
@@ -157,15 +157,15 @@ export function StudentEditForm({
 
               <div className="sf-edit-core-fields">
                 <label className="field">
-                  Nom
+                  السمية العائلية
                   <input name="last_name" defaultValue={student.lastName} required />
                 </label>
                 <label className="field">
-                  Prénom
+                  السمية
                   <input name="first_name" defaultValue={student.firstName} required />
                 </label>
                 <label className="field">
-                  Téléphone
+                  النمرة
                   <input
                     id="telephone"
                     name="parent_phone"
@@ -179,30 +179,30 @@ export function StudentEditForm({
 
             <div className="sf-header-actions sf-edit-actions">
               <Link className="sf-btn-secondary" href={`/eleves/${student.id}`}>
-                Annuler
+                لغي
               </Link>
               <button type="submit" className="sf-btn-primary" disabled={infoPending}>
-                {infoPending ? "Enregistrement…" : "Enregistrer"}
+                {infoPending ? "كنسجلو…" : "سجّل"}
               </button>
             </div>
           </div>
 
           <details className="sf-edit-more">
-            <summary className="sf-more-summary">Plus d&apos;informations</summary>
+            <summary className="sf-more-summary">شوف كثر</summary>
             <div className="sf-edit-more-grid">
               <label className="field">
-                Parent / Tuteur
+                الوالدين
                 <input name="parent_name" defaultValue={student.parentName ?? ""} />
               </label>
               <label className="field">
-                Statut
+                الحالة
                 <select name="status" defaultValue={student.status}>
-                  <option value="active">Actif</option>
-                  <option value="archived">Archivé</option>
+                  <option value="active">كيقرا</option>
+                  <option value="archived">خرج من السنتر</option>
                 </select>
               </label>
               <label className="field sf-edit-more-notes">
-                Notes
+                ملاحظة
                 <textarea name="notes" rows={2} defaultValue={student.notes ?? ""} />
               </label>
             </div>
@@ -233,7 +233,7 @@ export function StudentEditForm({
             <section className="sf-card sf-payment-card">
               <div className="sf-payment-head">
                 <div>
-                  <h2>Paiement du mois</h2>
+                  <h2>خلاص الشهر</h2>
                   <p className="sf-payment-month">{formatMonth(currentMonth)}</p>
                 </div>
                 <span
@@ -241,28 +241,28 @@ export function StudentEditForm({
                     isMonthPaid ? "sf-status-pill sf-status-paid" : "sf-status-pill sf-status-due"
                   }
                 >
-                  {isMonthPaid ? "Payé" : "Reste à payer"}
+                  {isMonthPaid ? "خلّص" : "باقي ليه"}
                 </span>
               </div>
 
               {resolvedPricing?.isPack ? (
                 <div className="sf-pack-summary-line">
                   <span>{resolvedPricing.packName}</span>
-                  <strong className="money">{formatDh(currentMonthlyDue)} / mois</strong>
+                  <strong className="money">{formatDh(currentMonthlyDue)} فالشهر</strong>
                 </div>
               ) : null}
 
               <dl className="sf-money-rows">
                 <div className="sf-money-row">
-                  <dt>Montant dû</dt>
+                  <dt>خاصو يخلّص</dt>
                   <dd className="money">{formatDh(currentMonthSummary.due)}</dd>
                 </div>
                 <div className="sf-money-row">
-                  <dt>Déjà payé</dt>
+                  <dt>خلّص من قبل</dt>
                   <dd className="money sf-money-paid">{formatDh(currentMonthSummary.paid)}</dd>
                 </div>
                 <div className="sf-money-row sf-money-row-total">
-                  <dt>Reste à payer</dt>
+                  <dt>باقي ليه</dt>
                   <dd
                     className={
                       currentMonthSummary.remaining > 0
@@ -275,7 +275,7 @@ export function StudentEditForm({
                 </div>
                 {currentMonthSummary.overpayment > 0 ? (
                   <div className="sf-money-row">
-                    <dt>Trop-perçu</dt>
+                    <dt>خلّص كثر</dt>
                     <dd className="money sf-money-over">
                       {formatDh(currentMonthSummary.overpayment)}
                     </dd>
@@ -288,7 +288,7 @@ export function StudentEditForm({
                   <input type="hidden" name="student_id" value={student.id} />
                   <input type="hidden" name="enrollment_id" value={primaryEnrollment.id} />
                   <label className="field">
-                    Réduction mensuelle (DH)
+                    التخفيض فالشهر (درهم)
                     <div className="sf-reduction-row">
                       <input
                         type="number"
@@ -304,7 +304,7 @@ export function StudentEditForm({
                         className="sf-btn-secondary sf-btn-compact"
                         disabled={reductionPending}
                       >
-                        {reductionPending ? "…" : "Appliquer"}
+                        {reductionPending ? "…" : "زيد التخفيض"}
                       </button>
                     </div>
                   </label>
@@ -313,7 +313,7 @@ export function StudentEditForm({
                 </form>
               ) : currentReductionDh > 0 ? (
                 <p className="sf-reduction-note">
-                  Réduction appliquée : <strong>{formatDh(currentReductionDh)}</strong>
+                  التخفيض: <strong>{formatDh(currentReductionDh)}</strong>
                 </p>
               ) : null}
 
@@ -322,7 +322,7 @@ export function StudentEditForm({
                   className="sf-btn-secondary sf-btn-full"
                   href={`/paiements?eleve=${student.id}&nouveau=1`}
                 >
-                  Encaisser
+                  خلّص
                 </Link>
               ) : null}
 
@@ -331,7 +331,7 @@ export function StudentEditForm({
                   <div className="sf-last-receipt">
                     <div className="sf-last-receipt-head">
                       <Receipt size={14} aria-hidden="true" />
-                      <span>Dernier reçu · {lastPayment.receipt}</span>
+                      <span>آخر وصل · {lastPayment.receipt}</span>
                     </div>
                     <p className="sf-last-receipt-meta">
                       {formatDh(lastPayment.amount)} · {formatDay(lastPayment.paidOn)} ·{" "}
@@ -339,14 +339,14 @@ export function StudentEditForm({
                     </p>
                   </div>
                 ) : (
-                  <p className="sf-empty-text">Aucun règlement enregistré.</p>
+                  <p className="sf-empty-text">ما خلّص والو باقي.</p>
                 )}
 
                 {historyMonths.length > 0 ? (
                   <details className="sf-history-details">
                     <summary className="sf-history-summary">
                       <History size={14} aria-hidden="true" />
-                      <span>Historique des paiements ({historyMonths.length})</span>
+                      <span>كلشي اللي خلّص ({historyMonths.length})</span>
                     </summary>
                     <div className="sf-history-list">
                       {historyMonths.map(([periodMonth, agg]) => {
@@ -366,14 +366,14 @@ export function StudentEditForm({
                                   : "sf-status-pill sf-status-due sf-status-sm"
                               }
                             >
-                              {paid ? "Payé" : `Reste ${formatDh(agg.remaining)}`}
+                              {paid ? "خلّص" : `باقي ${formatDh(agg.remaining)}`}
                             </span>
                           </div>
                         );
                       })}
                     </div>
                     <Link className="sf-history-link" href={`/paiements?eleve=${student.id}`}>
-                      Ouvrir dans Encaissements →
+                      حل فاللي خلصو ←
                     </Link>
                   </details>
                 ) : null}

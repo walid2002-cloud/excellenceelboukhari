@@ -52,25 +52,25 @@ export default async function TeachersByLevelPage({
 
   return (
     <div className="tl-page" style={{ "--lvl": level.color } as CSSProperties}>
-      <Link href="/enseignants" className="tl-back"><ArrowLeft size={15} aria-hidden="true" className="flip-rtl" /> Tous les niveaux</Link>
+      <Link href="/enseignants" className="tl-back"><ArrowLeft size={15} aria-hidden="true" className="flip-rtl" /> كاع المستويات</Link>
 
       <section className="tl-hero">
         <div className="tl-hero-text">
           <span className="tl-code" style={{ color: darkText ? "#1b1764" : "#fff" }}>{level.code}</span>
           <h1>{levelLabel(level.code)}</h1>
-          <p>{level.name} · {formatMonth(month)}</p>
+          <p>{formatMonth(month)}</p>
         </div>
         <div className="tl-stats">
-          <div><strong><CountUp value={teachers} /></strong><span>professeur{teachers > 1 ? "s" : ""}</span></div>
-          <div><strong><CountUp value={rows.length} /></strong><span>matière{rows.length > 1 ? "s" : ""}</span></div>
-          <div className="tl-stat-money"><strong>{formatDh(totalPay)}</strong><span>à payer ce mois</span></div>
+          <div><strong><CountUp value={teachers} /></strong><span>أستاذ</span></div>
+          <div><strong><CountUp value={rows.length} /></strong><span>مادة</span></div>
+          <div className="tl-stat-money"><strong>{formatDh(totalPay)}</strong><span>خاصو يتخلّص هاد الشهر</span></div>
         </div>
       </section>
 
       <MonthToolbar month={month} />
 
       {rows.length === 0 ? (
-        <p className="muted">Aucun professeur pour ce niveau.</p>
+        <p className="muted">ما كاين حتى أستاذ فهاد المستوى.</p>
       ) : (
         <div className="tl-grid">
           {rows.map((row, index) => {
@@ -88,22 +88,22 @@ export default async function TeachersByLevelPage({
                 </header>
 
                 {empty ? (
-                  <p className="tl-empty">Aucun élève ce mois-ci</p>
+                  <p className="tl-empty">ما كاين حتى تلميذ هاد الشهر</p>
                 ) : (
                   <>
                     <div className="tl-figures">
-                      <div><strong>{row.students}</strong><span>élève{row.students > 1 ? "s" : ""}</span></div>
-                      <div className="tl-pay"><strong>{formatDh(row.toPay)}</strong><span>à payer</span></div>
+                      <div><strong>{row.students}</strong><span>تلميذ</span></div>
+                      <div className="tl-pay"><strong>{formatDh(row.toPay)}</strong><span>باقي يتخلّص</span></div>
                     </div>
                     <div className="tl-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, (row.toPay / maxPay) * 100)}%` }} /></div>
                     {row.toPay === 0 ? (
-                      <Link href="/parametres" className="tl-warn">0 DH : la part de cette matière n&apos;est pas renseignée → Paramètres</Link>
+                      <Link href="/parametres" className="tl-warn">0 درهم: حصة هاد المادة ما مكتوباش ← الإعدادات</Link>
                     ) : null}
                   </>
                 )}
 
                 <footer className="tl-actions">
-                  <Link className="btn-blue" href={`/professeurs/${row.teacher.id}?mois=${mois}`}><Wallet size={15} aria-hidden="true" /> Payer</Link>
+                  <Link className="btn-blue" href={`/professeurs/${row.teacher.id}?mois=${mois}`}><Wallet size={15} aria-hidden="true" /> خلّص</Link>
                   <a className="btn-ghost" href={`/api/reports/professeur?id=${row.teacher.id}&groupe=${row.group.id}&mois=${mois}`}><FileDown size={15} aria-hidden="true" /> PDF</a>
                 </footer>
               </article>

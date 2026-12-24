@@ -22,12 +22,12 @@ export function RemoveStudentMonthButton({
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(removeStudentMonthAction, {} as ActionState);
 
-  if (state.ok) return <span className="pill pill-pending">Supprimé de {monthLabel}</span>;
+  if (state.ok) return <span className="pill pill-pending">تمسح من {monthLabel}</span>;
 
   if (!open) {
     return (
       <button type="button" className="btn-ghost month-remove-trigger" onClick={() => setOpen(true)}>
-        <Trash2 size={15} aria-hidden="true" /> Supprimer
+        <Trash2 size={15} aria-hidden="true" /> مسح
       </button>
     );
   }
@@ -38,16 +38,16 @@ export function RemoveStudentMonthButton({
       <input type="hidden" name="month" value={month} />
       {paid > 0 ? <input type="hidden" name="with_payments" value="1" /> : null}
       <span>
-        Supprimer {name} de {monthLabel} ?
+        مسح {name} ديال {monthLabel} ?
         {paid > 0 ? (
           <>
-            {" "}Son paiement de <strong>{paid} DH</strong> de {monthLabel} sera retiré aussi (gardé dans l&apos;archive).
+            {" "}الخلاص ديالو <strong>{paid} درهم</strong> ديال {monthLabel} غيتحيد حتى هو (كيبقى فالأرشيف).
           </>
         ) : null}
       </span>
       <div className="month-add-actions">
-        <button type="submit" className="btn-rose" disabled={pending}>{pending ? "…" : paid > 0 ? "Oui, supprimer le mois et le paiement" : "Oui, supprimer"}</button>
-        <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>Non</button>
+        <button type="submit" className="btn-rose" disabled={pending}>{pending ? "…" : paid > 0 ? "آه، مسح الشهر والخلاص" : "آه، مسحو"}</button>
+        <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>لا</button>
       </div>
       {state.error ? <p className="form-error">{state.error}</p> : null}
     </form>

@@ -86,7 +86,7 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
         due,
         paid,
         canRemove: !anyPayment && !notFirst,
-        reason: anyPayment ? "A des paiements ce mois" : notFirst ? "Déjà là le mois d'avant" : null,
+        reason: anyPayment ? "خلّص هاد الشهر" : notFirst ? "كان حتى الشهر اللي قبل" : null,
       });
     } else {
       const list = enrollmentsByStudent.get(student.id) ?? [];
@@ -99,7 +99,7 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
         archived: student.status === "archived",
         enrollments: list.map((enrollment) => ({
           id: enrollment.id,
-          label: enrollment.plan?.name ?? "Matière",
+          label: enrollment.plan?.name ?? "المادة",
           amount: enrollment.monthly_amount_dh,
           suggested: enrollment.end_month === null || enrollment.end_month >= previous,
         })),
@@ -114,10 +114,10 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Scolarité</p>
-          <h1>Vérifier un mois</h1>
+          <p className="kicker">القراية</p>
+          <h1>راجع شهر</h1>
           <p className="lead">
-            Supprimez les élèves qui n&apos;étaient pas là en {formatMonth(month)}, ajoutez ceux qui manquent.
+            مسح التلامذ اللي ما كانوش ف {formatMonth(month)}، وزيد اللي ناقصين.
           </p>
         </div>
       </div>

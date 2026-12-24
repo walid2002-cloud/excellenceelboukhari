@@ -31,7 +31,7 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
       <div className="qp-row is-done">
         <span className="qp-month">{item.label}</span>
         <span className="qp-done"><Check size={15} aria-hidden="true" /> {state.ok}</span>
-        <Link className="qp-receipts" href={`/paiements?eleve=${studentId}`}>Reçus</Link>
+        <Link className="qp-receipts" href={`/paiements?eleve=${studentId}`}>الوصولات</Link>
       </div>
     );
   }
@@ -41,11 +41,11 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
       <div className="qp-line">
         <div className="qp-info">
           <span className="qp-month">{item.label}</span>
-          <span className={item.past ? "qp-left is-late" : "qp-left"}>reste {money(item.remaining)}</span>
+          <span className={item.past ? "qp-left is-late" : "qp-left"}>باقي {money(item.remaining)}</span>
         </div>
         {!open ? (
           <button type="button" className="btn-blue qp-btn" onClick={() => setOpen(true)}>
-            <Wallet size={15} aria-hidden="true" /> Encaisser {money(item.remaining)}
+            <Wallet size={15} aria-hidden="true" /> خلّص {money(item.remaining)}
           </button>
         ) : null}
       </div>
@@ -53,11 +53,11 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
         <form action={formAction} className="qp-form">
           <input type="hidden" name="student_id" value={studentId} />
           <input type="hidden" name="month" value={item.month} />
-          <div className="qp-choices" role="radiogroup" aria-label="Mode de paiement">
+          <div className="qp-choices" role="radiogroup" aria-label="كيفاش خلّص">
             {[
-              ["cash", "Espèces"],
-              ["transfer", "Virement"],
-              ["check", "Chèque"],
+              ["cash", "نقدا"],
+              ["transfer", "تحويل"],
+              ["check", "شيك"],
             ].map(([value, label], index) => (
               <label key={value} className="qp-chip">
                 <input type="radio" name="method" value={value} defaultChecked={index === 0} />
@@ -66,14 +66,14 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
             ))}
           </div>
           {item.past ? (
-            <div className="qp-choices" role="radiogroup" aria-label="Date du paiement">
+            <div className="qp-choices" role="radiogroup" aria-label="نهار الخلاص">
               <label className="qp-chip">
                 <input type="radio" name="date_mode" value="month" defaultChecked />
-                <span>Compter dans {item.label} ({item.dueLabel})</span>
+                <span>محسوب ف {item.label} ({item.dueLabel})</span>
               </label>
               <label className="qp-chip">
                 <input type="radio" name="date_mode" value="today" />
-                <span>Payé aujourd&apos;hui</span>
+                <span>خلّص اليوم</span>
               </label>
             </div>
           ) : (
@@ -81,9 +81,9 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
           )}
           <div className="qp-actions">
             <button type="submit" className="btn-blue" disabled={pending}>
-              {pending ? "…" : `Confirmer ${money(item.remaining)}`}
+              {pending ? "…" : `أكّد ${money(item.remaining)}`}
             </button>
-            <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>Annuler</button>
+            <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>لغي</button>
           </div>
           {state.error ? <p className="form-error">{state.error}</p> : null}
         </form>
@@ -97,9 +97,9 @@ export function QuickPayMonths({ studentId, months }: { studentId: string; month
   if (months.length === 0) return null;
   return (
     <div className="qp-box">
-      <p className="qp-title">À encaisser</p>
+      <p className="qp-title">خاصو يخلّص</p>
       {months.map((item) => <MonthRow key={item.month} studentId={studentId} item={item} />)}
-      <Link className="qp-detail" href={`/paiements?eleve=${studentId}&nouveau=1`}>Encaisser un autre montant →</Link>
+      <Link className="qp-detail" href={`/paiements?eleve=${studentId}&nouveau=1`}>خلّص مبلغ آخر ←</Link>
     </div>
   );
 }

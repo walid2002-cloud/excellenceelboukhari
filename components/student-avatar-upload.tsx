@@ -83,8 +83,8 @@ export function StudentAvatarUpload({
         className="sf-avatar-btn"
         onClick={() => inputRef.current?.click()}
         disabled={isPending}
-        aria-label={displaySrc ? "Changer la photo" : "Ajouter une photo"}
-        title={displaySrc ? "Changer la photo" : "Ajouter une photo"}
+        aria-label={displaySrc ? "بدّل التصويرة" : "زيد تصويرة"}
+        title={displaySrc ? "بدّل التصويرة" : "زيد تصويرة"}
       >
         {displaySrc ? (
           // eslint-disable-next-line @next/next/no-img-element

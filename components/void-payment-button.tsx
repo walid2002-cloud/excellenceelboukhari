@@ -18,12 +18,12 @@ export function VoidPaymentButton({ paymentId, receipt }: { paymentId: string; r
     window.dispatchEvent(new Event("ee:data-changed"));
   }, [state]);
 
-  if (state.ok) return <span className="pill pill-overdue">Annulé</span>;
+  if (state.ok) return <span className="pill pill-overdue">ملغي</span>;
 
   if (!open) {
     return (
       <button type="button" className="btn-quiet void-trigger" onClick={() => setOpen(true)}>
-        Annuler
+        لغي
       </button>
     );
   }
@@ -36,14 +36,14 @@ export function VoidPaymentButton({ paymentId, receipt }: { paymentId: string; r
         required
         minLength={3}
         autoFocus
-        placeholder={`Motif (${receipt})`}
-        aria-label={`Motif d'annulation du reçu ${receipt}`}
+        placeholder={`علاش؟ (${receipt})`}
+        aria-label={`علاش تلغى الوصل ${receipt}`}
       />
       <button type="submit" className="btn-rose" disabled={pending}>
-        {pending ? "…" : "Confirmer"}
+        {pending ? "…" : "أكّد"}
       </button>
       <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>
-        Retour
+        رجع
       </button>
       {state.error ? <p className="form-error">{state.error}</p> : null}
     </form>

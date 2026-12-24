@@ -56,15 +56,15 @@ export function GlobalStudentSearch() {
             className="global-search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Chercher un élève : nom, téléphone ou identifiant (ex. c001)…"
-            aria-label="Chercher un élève"
+            placeholder="قلّب على تلميذ: السمية، النمرة ولا الكود…"
+            aria-label="قلّب على تلميذ"
           />
           {trimmed ? (
             <button
               type="button"
               className="global-search-clear"
               onClick={() => setQuery("")}
-              aria-label="Effacer la recherche"
+              aria-label="مسح"
             >
               <X size={15} />
             </button>
@@ -73,15 +73,15 @@ export function GlobalStudentSearch() {
       </form>
 
       {trimmed.length === 1 ? (
-        <p className="muted global-search-hint">Tapez encore un caractère : un nom, un téléphone ou un identifiant (ex. c001).</p>
+        <p className="muted global-search-hint">زيد حرف آخر: السمية، النمرة ولا الكود (مثلا c001).</p>
       ) : null}
 
       {trimmed.length >= 2 ? (
         <div className="card global-search-results">
           {loading && results.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Recherche…</p>
+            <p className="muted" style={{ margin: 0 }}>كنقلبو…</p>
           ) : results.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Aucun élève trouvé pour « {trimmed} ».</p>
+            <p className="muted" style={{ margin: 0 }}>ما لقينا حتى تلميذ بـ « {trimmed} ».</p>
           ) : (
             <ul className="global-search-list">
               {results.map((student) => (
@@ -99,7 +99,7 @@ export function GlobalStudentSearch() {
                     </span>
                   </Link>
                   <Link href={`/eleves/${student.id}`} className="btn-quiet">
-                    Ouvrir
+                    حل
                   </Link>
                 </li>
               ))}

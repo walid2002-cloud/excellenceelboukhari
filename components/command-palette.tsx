@@ -183,24 +183,24 @@ export function CommandPalette({
                 autoComplete="off"
                 spellCheck={false}
               />
-              <button type="button" className="cmdk-close" onClick={close} aria-label="Fermer">
+              <button type="button" className="cmdk-close" onClick={close} aria-label="سد">
                 <X size={16} />
               </button>
             </div>
 
             <ul className="cmdk-list" ref={listRef} role="listbox">
               {canSearchStudents && trimmed.length >= 2 && loading && studentCount === 0 ? (
-                <li className="cmdk-empty">Recherche…</li>
+                <li className="cmdk-empty">كنقلبو…</li>
               ) : null}
               {canSearchStudents && trimmed.length >= 2 && !loading && studentCount === 0 ? (
-                <li className="cmdk-empty">Aucun élève trouvé pour « {trimmed} ».</li>
+                <li className="cmdk-empty">ما لقينا حتى تلميذ بـ « {trimmed} ».</li>
               ) : null}
               {items.map((item, index) => {
                 const firstPage = item.kind === "page" && (index === 0 || items[index - 1].kind !== "page");
                 return (
                   <li key={item.key} role="presentation">
-                    {index === 0 && item.kind === "student" ? <p className="cmdk-group">Élèves</p> : null}
-                    {firstPage ? <p className="cmdk-group">Aller à</p> : null}
+                    {index === 0 && item.kind === "student" ? <p className="cmdk-group">التلامذ</p> : null}
+                    {firstPage ? <p className="cmdk-group">سير ل</p> : null}
                     <button
                       type="button"
                       role="option"
@@ -243,9 +243,9 @@ export function CommandPalette({
               })}
             </ul>
             <div className="cmdk-foot">
-              <span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span>
-              <span><kbd>Entrée</kbd> ouvrir</span>
-              <span><kbd>Échap</kbd> fermer</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd> تحرك</span>
+              <span><kbd>Enter</kbd> حل</span>
+              <span><kbd>Esc</kbd> سد</span>
             </div>
           </div>
         </div>

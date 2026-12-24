@@ -33,15 +33,15 @@ export function DeletePhotoButton({
         type="button"
         className="pdel-trigger"
         onClick={() => setConfirming((v) => !v)}
-        aria-label="Supprimer la photo"
-        title="Supprimer la photo"
+        aria-label="مسح التصويرة"
+        title="مسح التصويرة"
       >
         <Trash2 size={variant === "overlay" ? 12 : 13} aria-hidden="true" />
-        {variant === "inline" ? <span>Supprimer</span> : null}
+        {variant === "inline" ? <span>مسح</span> : null}
       </button>
       {confirming ? (
-        <span className="pdel-pop" role="dialog" aria-label="Confirmer la suppression">
-          <span className="pdel-q">Supprimer cette photo ?</span>
+        <span className="pdel-pop" role="dialog" aria-label="متأكد؟">
+          <span className="pdel-q">تمسح هاد التصويرة؟</span>
           <span className="pdel-actions">
             <button
               type="button"
@@ -59,10 +59,10 @@ export function DeletePhotoButton({
                 })
               }
             >
-              {pending ? "…" : "Supprimer"}
+              {pending ? "…" : "مسح"}
             </button>
             <button type="button" className="pdel-no" disabled={pending} onClick={() => setConfirming(false)}>
-              Annuler
+              لغي
             </button>
           </span>
           {message?.error ? <span className="pdel-err">{message.error}</span> : null}

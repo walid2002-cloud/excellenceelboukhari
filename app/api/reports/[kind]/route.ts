@@ -12,8 +12,9 @@ import {
   listCenterExpenses,
   listStudents,
 } from "@/lib/data";
-import { formatDay, formatMonth, monthEnd, parseMonth } from "@/lib/dates";
-import { formatDh, fullName, levelLabel, studentCode } from "@/lib/format";
+import { monthEnd, parseMonth } from "@/lib/dates";
+import { fullName, studentCode } from "@/lib/format";
+import { formatDay, formatDh, formatMonth, levelLabel } from "@/lib/print-format";
 import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf, teacherRosterPdf } from "@/lib/pdf";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 

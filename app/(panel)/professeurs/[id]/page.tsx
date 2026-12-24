@@ -26,32 +26,32 @@ export default async function TeacherPage({
     <>
       <div className="page-head">
         <div>
-          <p className="kicker"><a href={`/enseignants`}>← Professeurs</a></p>
+          <p className="kicker"><a href={`/enseignants`}>→ الأساتذة</a></p>
           <h1>{teacher.full_name}</h1>
           <p className="lead">
-            {formatMonth(month)} · {summary.students} élève{summary.students > 1 ? "s" : ""} · à payer{" "}
+            {formatMonth(month)} · {summary.students} تلميذ · باقي يتخلّص{" "}
             <strong>{formatDh(summary.payable ?? summary.calculated)}</strong>
           </p>
         </div>
         <span className="salary-total">{formatDh(summary.payable ?? summary.calculated)}</span>
       </div>
       <div className="toolbar">
-        <a className="btn-blue toolbar-pdf" href={`/api/reports/professeur?id=${id}&mois=${monthInputValue(month)}`}>PDF élèves</a>
+        <a className="btn-blue toolbar-pdf" href={`/api/reports/professeur?id=${id}&mois=${monthInputValue(month)}`}>PDF التلامذ</a>
       </div>
       <div className="list">
-        {report.lines.length === 0 ? <p className="muted">Aucun élève ce mois.</p> : report.lines.map((line, index) => (
+        {report.lines.length === 0 ? <p className="muted">ما كاين حتى تلميذ هاد الشهر.</p> : report.lines.map((line, index) => (
           <div key={`${line.studentId}-${line.subjectCode}-${index}`} className="person">
             <div style={{ flex: 1 }}>
               <p><strong>{line.studentName}</strong></p>
               <p className="muted">{line.subjectName}{line.groupName ? ` · ${line.groupName}` : ""}</p>
             </div>
-            <span className="money">{line.missingRule ? "À renseigner" : formatDh(line.calculated)}</span>
+            <span className="money">{line.missingRule ? "خاصها تتكتب" : formatDh(line.calculated)}</span>
           </div>
         ))}
       </div>
       {profile.role === "admin" ? (
         <section className="card" style={{ marginTop: 16 }}>
-          <h2>Versement</h2>
+          <h2>عطيه الخلصة</h2>
           <PayoutForm teachers={[teacher]} month={month} />
         </section>
       ) : null}

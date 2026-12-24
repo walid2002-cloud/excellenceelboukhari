@@ -12,7 +12,7 @@ export function LevelMonthStepper({ levelId, value }: { levelId: string; value: 
     <div className={pending ? "level-month is-loading" : "level-month"}>
       <MonthStepper
         value={value}
-        label="Mois affiché"
+        label="الشهر"
         onChange={(next) => startTransition(() => router.push(`/eleves/niveaux/${levelId}?mois=${next}`))}
       />
     </div>

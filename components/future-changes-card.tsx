@@ -13,22 +13,22 @@ function formatChangeSentence(change: FutureStudentChange): string {
   const { addedSubjects, removedSubjects, planLabel } = change;
 
   if (removedSubjects.length === 1 && addedSubjects.length === 0) {
-    return `${removedSubjects[0]} sera retirée à partir de ${monthLabel}`;
+    return `${removedSubjects[0]} غتحيد من ${monthLabel}`;
   }
   if (addedSubjects.length === 1 && removedSubjects.length === 0) {
-    return `${addedSubjects[0]} sera ajoutée à partir de ${monthLabel}`;
+    return `${addedSubjects[0]} غتزاد من ${monthLabel}`;
   }
   const parts: string[] = [];
   if (addedSubjects.length > 0) {
-    parts.push(`Ajout de ${addedSubjects.join(", ")}`);
+    parts.push(`زيادة ${addedSubjects.join(", ")}`);
   }
   if (removedSubjects.length > 0) {
-    parts.push(`Retrait de ${removedSubjects.join(", ")}`);
+    parts.push(`تحييد ${removedSubjects.join(", ")}`);
   }
   if (parts.length > 0) {
-    return `${parts.join(" · ")} à partir de ${monthLabel}`;
+    return `${parts.join(" · ")} من ${monthLabel}`;
   }
-  return `${planLabel} à partir de ${monthLabel}`;
+  return `${planLabel} من ${monthLabel}`;
 }
 
 export function FutureChangesCard({
@@ -58,7 +58,7 @@ export function FutureChangesCard({
 
   return (
     <div className={embedded ? "sf-future-embedded" : "sf-card sf-future-card"}>
-      <p className="sf-future-title">Changements programmés</p>
+      <p className="sf-future-title">التبديلات اللي جاية</p>
       <div className="sf-future-list">
         {changes.map((change) => (
           <div key={change.effectiveMonth} className="sf-future-row">
@@ -66,7 +66,7 @@ export function FutureChangesCard({
               <p className="sf-future-sentence">{formatChangeSentence(change)}</p>
               {canSeeMoney ? (
                 <p className="sf-future-meta">
-                  Nouveau montant mensuel : {formatDh(change.monthlyTotal)} / mois
+                  الثمن الجديد فالشهر: {formatDh(change.monthlyTotal)} فالشهر
                 </p>
               ) : null}
             </div>
@@ -75,7 +75,7 @@ export function FutureChangesCard({
                 <input type="hidden" name="student_id" value={studentId} />
                 <input type="hidden" name="effective_month" value={change.effectiveMonth} />
                 <button type="submit" className="sf-btn-cancel-change" disabled={pending}>
-                  {pending ? "Annulation…" : "Annuler ce changement"}
+                  {pending ? "كنلغيو…" : "لغي هاد التبديل"}
                 </button>
               </form>
             ) : null}

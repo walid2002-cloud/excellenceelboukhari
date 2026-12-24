@@ -28,13 +28,13 @@ export function prorationFor(dateIso: string): Proration {
       month,
       billedMonth: next,
       coveredMonths: [month, next],
-      label: "Du 26 à la fin du mois : un seul tarif couvre la fin du mois et tout le mois suivant",
+      label: "من 26 حتى لآخر الشهر: ثمن واحد على آخر الشهر والشهر الجاي كامل",
     };
   }
   if (day >= 15) {
-    return { rule: "half", pct: 50, month, billedMonth: month, coveredMonths: [month], label: "Du 15 au 25 : 50 % du tarif mensuel" };
+    return { rule: "half", pct: 50, month, billedMonth: month, coveredMonths: [month], label: "من 15 حتى ل 25: نص الثمن" };
   }
-  return { rule: "full", pct: 100, month, billedMonth: month, coveredMonths: [month], label: "Du 1er au 14 : 100 % du tarif mensuel" };
+  return { rule: "full", pct: 100, month, billedMonth: month, coveredMonths: [month], label: "من 1 حتى ل 14: الثمن كامل" };
 }
 
 /** Montant facturé pour le premier mois (même arrondi que Postgres : au dirham le plus proche). */
@@ -45,7 +45,7 @@ export function firstMonthAmount(monthly: number, proration: Proration): number 
 }
 
 export function ruleShortLabel(rule: BillingRule): string {
-  if (rule === "half") return "50 %";
-  if (rule === "two_months") return "Couvre 2 mois";
-  return "100 %";
+  if (rule === "half") return "نص الثمن";
+  if (rule === "two_months") return "على جوج شهورة";
+  return "كامل";
 }

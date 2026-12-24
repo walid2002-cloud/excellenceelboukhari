@@ -20,25 +20,25 @@ export default async function GroupPage({
     <>
       <div className="page-head">
         <div>
-          <p className="kicker"><Link href="/eleves">← Groupes</Link></p>
+          <p className="kicker"><Link href="/eleves">→ الكروبات</Link></p>
           <h1>{roster.group.subject.name}</h1>
           <p className="lead">
-            {roster.group.level.code} · {roster.group.teacher?.full_name ?? "Sans professeur"} · {weekdayLabel(roster.group.weekday)} {formatTime(roster.group.start)}
+            {roster.group.level.code} · {roster.group.teacher?.full_name ?? "بلا أستاذ"} · {weekdayLabel(roster.group.weekday)} {formatTime(roster.group.start)}
           </p>
         </div>
         <div className="row">
           <LevelBadge code={roster.group.level.code} color={roster.group.level.color} />
-          <span className="salary-total">{roster.rows.length} élève{roster.rows.length > 1 ? "s" : ""}</span>
+          <span className="salary-total">{roster.rows.length} تلميذ</span>
         </div>
       </div>
-      {roster.rows.length === 0 ? <p className="muted">Aucun élève dans cette classe.</p> : (
+      {roster.rows.length === 0 ? <p className="muted">ما كاين حتى تلميذ فهاد الكروب.</p> : (
         <div className="list">
           {roster.rows.map((row) => (
             <Link key={row.studentId} href={`/eleves/${row.studentId}`} className="person">
               <Avatar first={row.firstName} last={row.lastName} id={row.studentId} hasPhoto={row.hasPhoto} />
               <div style={{ flex: 1 }}>
                 <p><strong>{fullName(row.firstName, row.lastName)}</strong></p>
-                <p className="muted">{row.parentPhone ?? "Sans téléphone"}</p>
+                <p className="muted">{row.parentPhone ?? "بلا نمرة"}</p>
               </div>
             </Link>
           ))}

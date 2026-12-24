@@ -11,14 +11,14 @@ import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { isStaff } from "@/lib/roles";
 
-export const metadata: Metadata = { title: "Caisse" };
+export const metadata: Metadata = { title: "الصندوق" };
 
 export default async function CaissePage() {
   const [{ supabase, profile }, locale] = await Promise.all([requireRoles(["admin", "associate"]), getLocale()]);
   const { today, period, salaries } = await getCaisse(supabase);
   const m = getMessages(locale).caisse;
   const tag = localeTag(locale);
-  const amount = (value: number) => <bdi><CountUp value={value} /> <small>DH</small></bdi>;
+  const amount = (value: number) => <bdi><CountUp value={value} /> <small>درهم</small></bdi>;
 
   const entriesCard = (
     <>

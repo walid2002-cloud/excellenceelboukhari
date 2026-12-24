@@ -4,6 +4,7 @@ import { localeDir } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 import "./theme-dark.css";
+import "./simple.css";
 
 const poppins = localFont({
   src: [
@@ -28,7 +29,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { default: "Excellence Elboukhari", template: "%s · Excellence Elboukhari" },
-  description: "Gestion des inscriptions, des encaissements et des parts professeurs.",
+  description: "تسيير السنتر: التلامذ، الخلاص والأساتذة.",
   robots: { index: false, follow: false },
 };
 

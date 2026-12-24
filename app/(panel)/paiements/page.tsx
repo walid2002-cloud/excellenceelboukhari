@@ -34,32 +34,32 @@ export default async function PaymentsPage({
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Finances</p>
-          <h1>Encaissements</h1>
+          <p className="kicker">الفلوس</p>
+          <h1>اللي خلصو</h1>
           <p className="lead">{formatMonth(month)}</p>
         </div>
         <div className="page-actions">
-          <Link className="btn-blue" href={`/paiements?mois=${mois}&nouveau=1`}>Nouvel encaissement</Link>
+          <Link className="btn-blue" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ</Link>
         </div>
       </div>
 
       <section className="kpi-grid kpi-grid-3" style={{ marginBottom: 14 }}>
         <div className="kpi kpi-blue">
-          <p className="kpi-label">Montant dû ({formatMonth(month)})</p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalDue} /> <small>DH</small></p>
+          <p className="kpi-label">خاصو يتخلّص ({formatMonth(month)})</p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalDue} /> <small>درهم</small></p>
         </div>
         <div className="kpi kpi-green">
-          <p className="kpi-label">Argent réellement encaissé</p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalPaid} /> <small>DH</small></p>
+          <p className="kpi-label">الفلوس اللي دخلو</p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalPaid} /> <small>درهم</small></p>
         </div>
         <div className="kpi kpi-amber">
           <p className="kpi-label">
-            {reconciliation.totalOverpayment > 0 ? "Reste à payer / Trop-perçu" : "Reste à payer"}
+            {reconciliation.totalOverpayment > 0 ? "شحال باقي" : "باقي ليه"}
           </p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalRemaining} /> <small>DH</small></p>
+          <p className="kpi-value"><CountUp value={reconciliation.totalRemaining} /> <small>درهم</small></p>
           {reconciliation.totalOverpayment > 0 ? (
             <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-              Trop-perçu : {formatDh(reconciliation.totalOverpayment)}
+              خلصو كثر: {formatDh(reconciliation.totalOverpayment)}
             </p>
           ) : null}
         </div>
@@ -67,16 +67,16 @@ export default async function PaymentsPage({
 
       {reconciliation.variances.length > 0 ? (
         <section className="card" style={{ marginBottom: 14 }}>
-          <h2 className="section-title">Soldes ouverts et ajustements ({formatMonth(month)})</h2>
+          <h2 className="section-title">اللي باقي ليهم ({formatMonth(month)})</h2>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Élève</th>
-                  <th className="num">Montant dû</th>
-                  <th className="num">Encaissé</th>
-                  <th className="num">Reste à payer</th>
-                  <th className="num">Trop-perçu</th>
+                  <th>التلميذ</th>
+                  <th className="num">خاصو يخلّص</th>
+                  <th className="num">خلّص</th>
+                  <th className="num">باقي ليه</th>
+                  <th className="num">خلّص كثر</th>
                   <th></th>
                 </tr>
               </thead>
@@ -89,7 +89,7 @@ export default async function PaymentsPage({
                     <td className="num money">{formatDh(row.amountDue)}</td>
                     <td className="num money">{formatDh(row.amountPaid)}</td>
                     <td className="num money">
-                      {row.remaining > 0 ? <strong>{formatDh(row.remaining)}</strong> : "0 DH"}
+                      {row.remaining > 0 ? <strong>{formatDh(row.remaining)}</strong> : formatDh(0)}
                     </td>
                     <td className="num money">
                       {row.overpayment > 0 ? (
@@ -99,7 +99,7 @@ export default async function PaymentsPage({
                     <td>
                       {row.remaining > 0 ? (
                         <Link className="btn-quiet" href={`/paiements?eleve=${row.studentId}&nouveau=1&mois=${mois}`}>
-                          Encaisser
+                          خلّص
                         </Link>
                       ) : null}
                     </td>
@@ -113,20 +113,20 @@ export default async function PaymentsPage({
 
       {receipt ? (
         <div className="card" style={{ marginBottom: 14 }}>
-          <p className="form-ok">Encaissement {receipt.receipt} enregistré.</p>
-          <p>{receipt.student} · dû {formatDh(receipt.due)} · encaissé {formatDh(receipt.amount)} · reste {formatDh(receipt.remaining)}</p>
+          <p className="form-ok">الخلاص {receipt.receipt} تسجل.</p>
+          <p>{receipt.student} · خاصو {formatDh(receipt.due)} · خلّص {formatDh(receipt.amount)} · باقي {formatDh(receipt.remaining)}</p>
           <div className="row" style={{ marginTop: 10 }}>
-            <a className="btn-rose" href={`/api/reports/recu?id=${receipt.id}`}>Télécharger le reçu</a>
-            <Link className="btn-ghost" href={`/paiements?mois=${mois}&nouveau=1`}>Nouvel encaissement</Link>
+            <a className="btn-rose" href={`/api/reports/recu?id=${receipt.id}`}>هبّط الوصل</a>
+            <Link className="btn-ghost" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ</Link>
           </div>
         </div>
       ) : null}
 
       {showForm ? (
         <section className="compact-form">
-          <h2>Nouvel encaissement</h2>
+          <h2>خلّص تلميذ</h2>
           {installments.length === 0 ? (
-            <p className="muted">Aucune échéance ouverte. <Link href="/eleves/nouveau">Inscrire un élève</Link></p>
+            <p className="muted">ما باقي والو. <Link href="/eleves/nouveau">سجّل تلميذ جديد</Link></p>
           ) : (
             <PaymentForm installments={installments} initialStudent={params.eleve} initialInstallment={params.echeance} />
           )}
@@ -136,13 +136,13 @@ export default async function PaymentsPage({
       <MonthToolbar month={month} compact />
       <form className="filters filters-search" method="get">
         <input type="hidden" name="mois" value={monthInputValue(month)} />
-        <label className="field">Recherche<input name="q" defaultValue={params.q ?? ""} placeholder="Nom ou reçu" /></label>
-        <button className="btn-ghost" type="submit">Filtrer</button>
+        <label className="field">قلّب<input name="q" defaultValue={params.q ?? ""} placeholder="السمية ولا الوصل" /></label>
+        <button className="btn-ghost" type="submit">قلّب</button>
       </form>
 
       <div className="table-wrap card">
         <table>
-          <thead><tr><th>Date</th><th>Élève</th><th>Reçu</th><th>Mode</th><th className="num">Montant</th><th></th></tr></thead>
+          <thead><tr><th>النهار</th><th>التلميذ</th><th>الوصل</th><th>كيفاش</th><th className="num">شحال</th><th></th></tr></thead>
           <tbody>
             {history.map((payment) => (
               <tr key={payment.id} className={payment.voided ? "pay-row is-voided" : "pay-row"}>
@@ -150,13 +150,13 @@ export default async function PaymentsPage({
                 <td><strong>{payment.student}</strong></td>
                 <td>
                   <span className="receipt-code">{payment.receipt}</span>
-                  {payment.voided ? <span className="pill pill-overdue" style={{ marginInlineStart: 6 }}>Annulé</span> : null}
+                  {payment.voided ? <span className="pill pill-overdue" style={{ marginInlineStart: 6 }}>ملغي</span> : null}
                 </td>
                 <td>{methodLabel(payment.method)}</td>
                 <td className="num"><strong className="pay-amount">{formatDh(payment.amount)}</strong></td>
                 <td>
                   <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                    <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
+                    <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>الوصل</a>
                     {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
                   </div>
                 </td>
@@ -170,17 +170,17 @@ export default async function PaymentsPage({
           <div key={payment.id} className="person">
             <div style={{ flex: 1 }}>
               <p><strong>{payment.student}</strong></p>
-              <p className="muted">{payment.receipt} · {formatDay(payment.paidOn)} · {methodLabel(payment.method)}{payment.voided ? " · annulé" : ""}</p>
+              <p className="muted">{payment.receipt} · {formatDay(payment.paidOn)} · {methodLabel(payment.method)}{payment.voided ? " · ملغي" : ""}</p>
             </div>
             <div className="row">
               <span className="money">{formatDh(payment.amount)}</span>
-              <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>Reçu</a>
+              <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>الوصل</a>
               {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
             </div>
           </div>
         ))}
       </div>
-      {history.length === 0 ? <p className="muted">Aucun encaissement pour ce filtre.</p> : null}
+      {history.length === 0 ? <p className="muted">ما لقينا والو.</p> : null}
     </>
   );
 }

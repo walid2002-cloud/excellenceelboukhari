@@ -32,7 +32,7 @@ export function LevelBadge({ code, color }: { code: string; color: string }) {
 
 export function StatusBadge({
   status,
-  locale = "fr",
+  locale = "ar",
 }: {
   status: InstallmentStatus | "none" | "open";
   locale?: Locale;
@@ -44,7 +44,7 @@ export function StatusBadge({
     : status === "none" ? "none"
     : "pending";
   const label =
-    status === "none" ? (locale === "ar" ? "بدون استحقاق" : "Sans échéance")
+    status === "none" ? "ما محسوبش"
     : status === "open" ? statusLabel("pending", locale)
     : statusLabel(status === "partial" ? "pending" : status, locale);
   return <span className={`badge badge-${visual}`}>{label}</span>;
@@ -69,7 +69,7 @@ export function Submit({ children, variant = "btn-blue" }: { children: React.Rea
   const { pending } = useFormStatus();
   return (
     <button className={variant} disabled={pending} type="submit">
-      {pending ? "Enregistrement…" : children}
+      {pending ? "كنسجلو…" : children}
     </button>
   );
 }

@@ -14,8 +14,7 @@ import {
   type PDFPage,
   type PDFImage,
 } from "pdf-lib";
-import { formatMonth, formatDay } from "@/lib/dates";
-import { formatDh, methodLabel, statusLabel } from "@/lib/format";
+import { formatDay, formatDh, formatMonth, methodLabel, statusLabel } from "@/lib/print-format";
 import type { InstallmentStatus } from "@/lib/domain/billing";
 
 const BLUE = rgb(82 / 255, 78 / 255, 253 / 255);

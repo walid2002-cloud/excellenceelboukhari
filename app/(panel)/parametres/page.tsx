@@ -12,29 +12,29 @@ import { StateForm, Submit } from "@/components/ui";
 
 const POLICY_KEYS: SharePolicy[] = ["on_enrollment", "on_any_payment", "on_full_payment", "prorata"];
 const POLICY_HINTS: Record<SharePolicy, string> = {
-  on_enrollment: "Dès que l'élève est inscrit, même sans paiement.",
-  on_any_payment: "Dès que l'élève paie une partie du mois.",
-  on_full_payment: "Seulement quand le mois est payé en entier.",
-  prorata: "Selon la part payée du mois (50 % payé → 50 % de la part).",
+  on_enrollment: "من نهار يتسجل التلميذ، واخا ما خلّصش.",
+  on_any_payment: "غير يخلّص التلميذ شي شوية من الشهر.",
+  on_full_payment: "حتى يخلّص التلميذ الشهر كامل.",
+  prorata: "على حساب شحال خلّص التلميذ (نص الشهر = نص الحصة).",
 };
 const LEVEL_ORDER = ["3AC", "TCS", "1BAC", "2BAC"];
 const AUDIT_LABELS: Record<string, string> = {
-  payment_recorded: "Paiement encaissé",
-  payment_voided: "Paiement annulé",
-  student_created: "Élève inscrit",
-  student_updated: "Fiche élève modifiée",
-  student_archived: "Élève archivé",
-  student_deleted: "Élève supprimé",
-  student_reduction_applied: "Réduction appliquée",
-  student_subject_change: "Matière changée",
-  student_subject_change_cancelled: "Changement de matière annulé",
-  installment_added_month: "Mois ajouté à un élève",
-  installment_removed_month: "Mois supprimé à un élève",
-  installment_removed_wrong_start: "Mois retiré (mauvais début)",
-  plan_created: "Tarif créé",
-  plan_updated: "Tarif modifié",
-  settings_saved: "Paramètres enregistrés",
-  share_rule_saved: "Part professeur modifiée",
+  payment_recorded: "خلاص تسجل",
+  payment_voided: "خلاص تلغى",
+  student_created: "تلميذ تسجل",
+  student_updated: "معلومات تلميذ تبدلو",
+  student_archived: "تلميذ خرج من السنتر",
+  student_deleted: "تلميذ تمسح",
+  student_reduction_applied: "تخفيض تزاد",
+  student_subject_change: "مادة تبدلات",
+  student_subject_change_cancelled: "تبديل المادة تلغى",
+  installment_added_month: "شهر تزاد لتلميذ",
+  installment_removed_month: "شهر تمسح لتلميذ",
+  installment_removed_wrong_start: "شهر تحيد (بداية غالطة)",
+  plan_created: "ثمن جديد",
+  plan_updated: "ثمن تبدل",
+  settings_saved: "الإعدادات تسجلو",
+  share_rule_saved: "حصة أستاذ تبدلات",
 };
 
 export default async function SettingsPage() {
@@ -65,21 +65,21 @@ export default async function SettingsPage() {
       </div>
 
       <section className="card set-section">
-        <h2 className="set-title">Règles générales</h2>
+        <h2 className="set-title">القواعد</h2>
         <StateForm action={saveSettingsAction} className="set-general">
           <label className="set-tile">
             <span className="set-tile-icon"><CalendarClock size={18} aria-hidden="true" /></span>
             <span className="set-tile-label">{m.settings.dueDay}</span>
-            <span className="set-tile-help">Les élèves doivent payer avant ce jour de chaque mois.</span>
+            <span className="set-tile-help">التلامذ خاصهم يخلصو قبل هاد النهار من كل شهر.</span>
             <span className="set-day">
               <input type="number" name="due_day" min={1} max={28} defaultValue={settings.due_day} required />
-              <em>du mois</em>
+              <em>من الشهر</em>
             </span>
           </label>
           <label className="set-tile">
             <span className="set-tile-icon is-green"><MessageCircle size={18} aria-hidden="true" /></span>
             <span className="set-tile-label">{m.settings.whatsapp}</span>
-            <span className="set-tile-help">Numéro affiché dans les messages envoyés aux parents.</span>
+            <span className="set-tile-help">النمرة اللي كتبان للوالدين.</span>
             <input name="whatsapp" defaultValue={settings.whatsapp} placeholder="06 00 00 00 00" />
           </label>
           <fieldset className="set-policy">
@@ -104,12 +104,12 @@ export default async function SettingsPage() {
         <div className="set-title-row">
           <h2 className="set-title">{m.settings.shares}</h2>
           {missing > 0 ? (
-            <span className="pill pill-pending">{missing} à renseigner</span>
+            <span className="pill pill-pending">{missing} خاصها تتكتب</span>
           ) : (
-            <span className="pill pill-paid">Tout est renseigné</span>
+            <span className="pill pill-paid">كلشي مكتوب</span>
           )}
         </div>
-        <p className="muted set-sub">Montant donné au professeur par élève et par mois.</p>
+        <p className="muted set-sub">شحال كياخد الأستاذ على كل تلميذ فالشهر.</p>
         <div className="set-levels">
           {levels.map((code) => (
             <div key={code} className="set-level">
@@ -123,8 +123,8 @@ export default async function SettingsPage() {
                     <input type="hidden" name="subject_id" value={rule.subjectId} />
                     <span className="set-rule-name">{rule.subject?.name}</span>
                     <label className="set-money">
-                      <input type="number" name="amount_dh" min={0} defaultValue={rule.amount ?? ""} aria-label={`Part ${rule.subject?.name ?? ""}`} />
-                      <span aria-hidden="true">DH</span>
+                      <input type="number" name="amount_dh" min={0} defaultValue={rule.amount ?? ""} aria-label={`حصة ${rule.subject?.name ?? ""}`} />
+                      <span aria-hidden="true">درهم</span>
                     </label>
                     <label className="tariff-switch" title={m.settings.configured}>
                       <input type="checkbox" name="configured" defaultChecked={rule.configured} />
@@ -140,7 +140,7 @@ export default async function SettingsPage() {
       </section>
 
       <details className="card set-section set-journal">
-        <summary><History size={16} aria-hidden="true" /> {m.settings.journal} <span className="muted">· {audit.length} dernières actions</span></summary>
+        <summary><History size={16} aria-hidden="true" /> {m.settings.journal} <span className="muted">· {audit.length} آخر العمليات</span></summary>
         <ol className="set-timeline">
           {audit.map((entry) => (
             <li key={entry.id}>

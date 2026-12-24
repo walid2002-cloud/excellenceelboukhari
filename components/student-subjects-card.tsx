@@ -103,7 +103,7 @@ export function StudentSubjectsCard({
       <section className="sf-card sf-subjects-card">
         <div className="sf-card-head">
           <div className="sf-card-head-title">
-            <h2>Matières suivies</h2>
+            <h2>المواد اللي كيقرا</h2>
             {resolvedPricing?.isPack ? (
               <span className="sf-pack-pill">
                 {resolvedPricing.packName}
@@ -119,7 +119,7 @@ export function StudentSubjectsCard({
               onClick={() => setModalState({ open: true, mode: "add" })}
             >
               <Plus size={15} aria-hidden="true" />
-              <span>Ajouter une matière</span>
+              <span>زيد مادة</span>
             </button>
           ) : null}
         </div>
@@ -132,7 +132,7 @@ export function StudentSubjectsCard({
 
         {activeSubjects.length === 0 ? (
           <p className="sf-empty-text">
-            Aucune matière suivie pour le moment.
+            ما كيقرا حتى مادة دابا.
           </p>
         ) : (
           <div className="sf-subject-list">
@@ -150,13 +150,13 @@ export function StudentSubjectsCard({
                     <div className="sf-subject-teacher">
                       {allowTeacherSwitch && subjectGroups.length > 1 ? (
                         <select
-                          aria-label={`Professeur pour ${subject.name}`}
+                          aria-label={`أستاذ ${subject.name}`}
                           value={course?.groupId ?? ""}
                           disabled={groupBusyId === subject.id}
                           onChange={(e) => handleTeacherChange(subject.id, e.target.value)}
                           className="sf-teacher-select"
                         >
-                          {!course ? <option value="">Professeur à désigner</option> : null}
+                          {!course ? <option value="">الأستاذ ما تحددش</option> : null}
                           {subjectGroups.map((g) => (
                             <option key={g.id} value={g.id}>
                               {g.teacherName}
@@ -167,7 +167,7 @@ export function StudentSubjectsCard({
                         <span>
                           {course?.teacher ??
                             subjectGroups[0]?.teacherName ??
-                            "Professeur à désigner"}
+                            "الأستاذ ما تحددش"}
                         </span>
                       )}
                     </div>
@@ -176,10 +176,10 @@ export function StudentSubjectsCard({
                   <div className="sf-subject-price-col">
                     {canSeeMoney ? (
                       isIncludedInPack ? (
-                        <span className="sf-pack-badge">Inclus dans le pack</span>
+                        <span className="sf-pack-badge">داخلة فالباك</span>
                       ) : subjectPrice != null ? (
                         <span className="sf-subject-price money">
-                          {formatDh(subjectPrice)} / mois
+                          {formatDh(subjectPrice)} فالشهر
                         </span>
                       ) : null
                     ) : null}
@@ -195,7 +195,7 @@ export function StudentSubjectsCard({
                           })
                         }
                       >
-                        Retirer
+                        حيد
                       </button>
                     ) : null}
                   </div>

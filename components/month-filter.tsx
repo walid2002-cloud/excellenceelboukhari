@@ -11,7 +11,7 @@ export function MonthFilter({ month, all = false }: { month: string; all?: boole
     const value = params.get("mois") ?? "";
     return (
       <label className="field">
-        Mois
+        الشهر
         <select
           value={value}
           onChange={(event) => {
@@ -21,7 +21,7 @@ export function MonthFilter({ month, all = false }: { month: string; all?: boole
             router.push(`${pathname}?${next.toString()}`);
           }}
         >
-          <option value="">Tous les retards</option>
+          <option value="">كاع اللي ما خلصوش</option>
           <option value={monthInputValue(month)}>{monthInputValue(month)}</option>
         </select>
       </label>
@@ -29,7 +29,7 @@ export function MonthFilter({ month, all = false }: { month: string; all?: boole
   }
   return (
     <label className="field">
-      Mois
+      الشهر
       <input
         type="month"
         value={monthInputValue(month)}

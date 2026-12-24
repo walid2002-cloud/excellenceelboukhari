@@ -121,7 +121,7 @@ export function ChargesWorkspace({
         {[today, yesterday].map((day, index) => (
           <button key={day} type="button" disabled={busy} aria-pressed={selected === day}
             onClick={() => choose(day)}>
-            {(locale === "ar" ? ["اليوم", "البارح"] : ["Aujourd’hui", "Hier"])[index]}
+            {["اليوم", "البارح"][index]}
           </button>
         ))}
       </div>
@@ -143,7 +143,7 @@ export function ChargesWorkspace({
       const displayedDate = dateTouched ? expenseDate : today;
       if (!dateTouched && today !== todayInCasablanca()) {
         setToday(todayInCasablanca());
-        setAddFeedback({ error: locale === "ar" ? "تبدل النهار، تأكد من التاريخ." : "Le jour a changé. Vérifiez la date puis validez." });
+        setAddFeedback({ error: "تبدل النهار، تأكد من التاريخ." });
         return;
       }
       fd.set("due_date", displayedDate);
@@ -164,7 +164,7 @@ export function ChargesWorkspace({
           id: exp.id,
           label: exp.label,
           categoryId: exp.categoryId,
-          categoryName: categoryMap.get(exp.categoryId) ?? "Charge",
+          categoryName: categoryMap.get(exp.categoryId) ?? "مصروف",
           amountDue: exp.amountDue,
           paid,
           remaining,
@@ -198,7 +198,7 @@ export function ChargesWorkspace({
       setLabel("");
       setAmountInput("");
       setDateTouched(false);
-      setAddFeedback({ ok: (res.ok ?? "Charge ajoutée.") + " · " + formatDay(displayedDate, tag) });
+      setAddFeedback({ ok: (res.ok ?? "المصروف تزاد.") + " · " + formatDay(displayedDate, tag) });
     } finally {
       setAdding(false);
       addingLockRef.current = false;
@@ -278,7 +278,7 @@ export function ChargesWorkspace({
       }
 
       setSettlingId(null);
-      setSettleFeedback({ ok: res.ok ?? "Règlement enregistré." });
+      setSettleFeedback({ ok: res.ok ?? "الخلاص تسجل." });
     } finally {
       setSettlingBusy(false);
       settleLockRef.current = false;
@@ -352,7 +352,7 @@ export function ChargesWorkspace({
         );
       }
       setEditingId(null);
-      setSettleFeedback({ ok: res.ok ?? "Charge modifiée." });
+      setSettleFeedback({ ok: res.ok ?? "المصروف تبدل." });
     } finally {
       setEditBusy(false);
     }
@@ -479,7 +479,7 @@ export function ChargesWorkspace({
               </select>
             </label>
             <div className="field charge-date">
-              <label htmlFor="charge-date">{locale === "ar" ? "نهار المصروف" : "Date de la dépense"}</label>
+              <label htmlFor="charge-date">{"نهار المصروف"}</label>
               {dayButtons(dateTouched ? expenseDate : today, day => {
                 setExpenseDate(day);
                 setDateTouched(day !== today);
@@ -498,7 +498,7 @@ export function ChargesWorkspace({
               />
             </div>
             <button type="submit" className="btn-rose" disabled={adding}>
-              {adding ? "Ajout…" : m.common.add}
+              {adding ? "كنزيدو…" : m.common.add}
             </button>
           </form>
           {addFeedback.error ? (
@@ -675,7 +675,7 @@ export function ChargesWorkspace({
                     </select>
                   </label>
                   <div className="field">
-                    <label htmlFor="edit-charge-day">{locale === "ar" ? "نهار المصروف" : "Date de la dépense"}</label>
+                    <label htmlFor="edit-charge-day">{"نهار المصروف"}</label>
                     {dayButtons(editDraft.date, date => setEditDraft(d => ({ ...d, date })), editBusy)}
                     <input id="edit-charge-day"
                       type="date"
@@ -688,7 +688,7 @@ export function ChargesWorkspace({
                   </div>
                   <div className="row" style={{ alignItems: "flex-end" }}>
                     <button type="submit" className="btn-rose" disabled={editBusy}>
-                      {editBusy ? "Enregistrement…" : m.common.save}
+                      {editBusy ? "كنسجلو…" : m.common.save}
                     </button>
                   </div>
                   {editError ? (
@@ -735,7 +735,7 @@ export function ChargesWorkspace({
                     />
                   </label>
                   <label className="field">
-                    {locale === "ar" ? "الوسيلة" : "Mode"}
+                    {"الوسيلة"}
                     <select
                       name="method"
                       value={settleMethod}
@@ -749,7 +749,7 @@ export function ChargesWorkspace({
                   </label>
                   <div className="row" style={{ alignItems: "flex-end" }}>
                     <button type="submit" className="btn-rose" disabled={settlingBusy}>
-                      {settlingBusy ? "Enregistrement…" : m.common.save}
+                      {settlingBusy ? "كنسجلو…" : m.common.save}
                     </button>
                   </div>
                   {settleFeedback.error ? (

@@ -30,18 +30,18 @@ export default async function SetupPage() {
       <div style={{ background: "#1B1764", borderRadius: 20, padding: 12, width: "fit-content" }}>
         <Logo className="brand-lockup" />
       </div>
-      <p className="kicker">Démarrage</p>
-      <h1>Premier administrateur</h1>
-      <p className="lead">Cette page ne fonctionne qu'une fois, tant qu'aucun administrateur n'existe.</p>
+      <p className="kicker">البداية</p>
+      <h1>أول مدير</h1>
+      <p className="lead">هاد الصفحة كتخدم مرة وحدة، حتى يتصاوب أول مدير.</p>
       {!ready || !enabled ? (
-        <div className="callout"><strong>Indisponible</strong><p>Vérifiez les clés Supabase et laissez ALLOW_BOOTSTRAP à true pour la première création.</p></div>
+        <div className="callout"><strong>ما خداماش</strong><p>تأكد من سوارت Supabase وخلي ALLOW_BOOTSTRAP على true.</p></div>
       ) : (
         <StateForm action={setupAdmin} className="form-grid">
-          <label className="field">Secret de démarrage<input name="secret" type="password" required /></label>
-          <label className="field">Nom<input name="full_name" required /></label>
-          <label className="field">E-mail<input name="email" type="email" required /></label>
-          <label className="field">Mot de passe<input name="password" type="password" minLength={8} required /></label>
-          <Submit>Créer le compte</Submit>
+          <label className="field">كلمة سر البداية<input name="secret" type="password" required /></label>
+          <label className="field">السمية كاملة<input name="full_name" required /></label>
+          <label className="field">الإيميل<input name="email" type="email" required /></label>
+          <label className="field">كلمة السر<input name="password" type="password" minLength={8} required /></label>
+          <Submit>صاوب الحساب</Submit>
         </StateForm>
       )}
     </main>

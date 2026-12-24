@@ -37,30 +37,30 @@ export function ChargesToolbar({
   return (
     <div className="filter-bar">
       <div className="field">
-        <span>Mois</span>
+        <span>الشهر</span>
         <MonthStepper value={mois} onChange={(value) => push({ mois: value, categorie: category ?? "", statut: status ?? "" })} />
       </div>
       <label className="field">
-        Catégorie
+        النوع
         <select
           value={category ?? ""}
           onChange={(event) => push({ mois, categorie: event.target.value, statut: status ?? "" })}
         >
-          <option value="">Toutes</option>
+          <option value="">كلشي</option>
           {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
       <label className="field">
-        Statut
+        الحالة
         <select
           value={status ?? ""}
           onChange={(event) => push({ mois, categorie: category ?? "", statut: event.target.value })}
         >
-          <option value="">Tous</option>
-          <option value="open">À payer</option>
-          <option value="partial">Partiel</option>
-          <option value="paid">Réglée</option>
-          <option value="overdue">En retard</option>
+          <option value="">كلشي</option>
+          <option value="open">باقي يتخلّص</option>
+          <option value="partial">ناقص</option>
+          <option value="paid">تخلّص</option>
+          <option value="overdue">معطل</option>
         </select>
       </label>
     </div>

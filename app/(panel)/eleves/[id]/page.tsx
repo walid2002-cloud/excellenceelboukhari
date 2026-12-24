@@ -17,10 +17,10 @@ import { StudentSubjectsCard } from "@/components/student-subjects-card";
 import type { LevelGroupOption } from "@/components/subject-change-modal";
 
 const GROUP_LABEL: Record<string, string> = {
-  "3AC": "3ème collège",
-  TCS: "Tronc commun",
-  "1BAC": "1er bac",
-  "2BAC": "2ème bac",
+  "3AC": "الثالثة إعدادي",
+  TCS: "الجذع المشترك",
+  "1BAC": "الأولى باك",
+  "2BAC": "الثانية باك",
 };
 
 function phoneHref(phone: string): string {
@@ -70,7 +70,7 @@ export default async function StudentFilePage({
     name: g.name,
     subjectId: g.subject.id,
     subjectName: g.subject.name,
-    teacherName: g.teacher?.full_name ?? "Professeur à désigner",
+    teacherName: g.teacher?.full_name ?? "الأستاذ ما تحددش",
   }));
 
   const currentSubjectIds = [
@@ -104,7 +104,7 @@ export default async function StudentFilePage({
         .sort()[0];
       return {
         month,
-        label: month > currMonth ? `${formatMonth(month)} (couvre aussi la fin de ${formatMonth(currMonth)})` : formatMonth(month),
+        label: month > currMonth ? `${formatMonth(month)} (فيه حتى اللي بقا من ${formatMonth(currMonth)})` : formatMonth(month),
         remaining: totals.remaining,
         past: month < currMonth,
         dueLabel: firstDue ? formatDay(firstDue) : formatMonth(month),
@@ -117,7 +117,7 @@ export default async function StudentFilePage({
       <div className="sf-page">
         <div className="sf-top-nav">
           <Link className="sf-back-link" href={`/eleves/${student.id}`}>
-            ← Retour à la fiche
+            → رجع للتلميذ
           </Link>
         </div>
         <StudentEditForm
@@ -144,7 +144,7 @@ export default async function StudentFilePage({
     <div className="sf-page">
       <div className="sf-top-nav">
         <Link className="sf-back-link" href={`/eleves/niveaux/${student.level.id}`}>
-          ← Retour au groupe
+          → رجع للكروب
         </Link>
       </div>
 
@@ -184,15 +184,15 @@ export default async function StudentFilePage({
                 <dd><span className="student-id-pill">{studentCode(student.id, student.level.code)}</span></dd>
               </div>
               <div className="sf-id-field">
-                <dt>Nom</dt>
+                <dt>السمية العائلية</dt>
                 <dd>{student.lastName}</dd>
               </div>
               <div className="sf-id-field">
-                <dt>Prénom</dt>
+                <dt>السمية</dt>
                 <dd>{student.firstName}</dd>
               </div>
               <div className="sf-id-field">
-                <dt>Téléphone parent</dt>
+                <dt>نمرة الوالدين</dt>
                 <dd>
                   {student.parentPhone ? (
                     <a className="sf-phone-link" href={phoneHref(student.parentPhone)}>
@@ -205,7 +205,7 @@ export default async function StudentFilePage({
                       href={`/eleves/${student.id}?modifier=1#telephone`}
                     >
                       <Phone size={14} aria-hidden="true" />
-                      <span>Ajouter un téléphone</span>
+                      <span>زيد نمرة</span>
                     </Link>
                   ) : (
                     <span className="sf-meta-muted">—</span>
@@ -213,7 +213,7 @@ export default async function StudentFilePage({
                 </dd>
               </div>
               <div className="sf-id-field">
-                <dt>Téléphone élève</dt>
+                <dt>نمرة التلميذ</dt>
                 <dd>
                   {student.studentPhone ? (
                     <a className="sf-phone-link" href={phoneHref(student.studentPhone)}>
@@ -221,7 +221,7 @@ export default async function StudentFilePage({
                       <span>{student.studentPhone}</span>
                     </a>
                   ) : (
-                    <span className="sf-meta-muted">— (l&apos;élève peut l&apos;ajouter dans l&apos;Espace élèves)</span>
+                    <span className="sf-meta-muted">— (التلميذ يقدر يزيدها من فضاء التلاميذ)</span>
                   )}
                 </dd>
               </div>
@@ -231,7 +231,7 @@ export default async function StudentFilePage({
           {canEdit ? (
             <div className="sf-header-actions sf-view-actions">
               <Link className="sf-btn-secondary" href={`/eleves/${student.id}?modifier=1`}>
-                Modifier
+                بدّل
               </Link>
               {studentLabels ? (
                 <StudentActionsMenu
@@ -248,19 +248,19 @@ export default async function StudentFilePage({
         </div>
 
         <details className="sf-edit-more">
-          <summary className="sf-more-summary">Plus d&apos;informations</summary>
+          <summary className="sf-more-summary">شوف كثر</summary>
           <dl className="sf-more-dl">
             <div>
-              <dt>Parent / Tuteur</dt>
-              <dd>{student.parentName || "Non renseigné"}</dd>
+              <dt>الوالدين</dt>
+              <dd>{student.parentName || "ما مكتوبش"}</dd>
             </div>
             <div>
-              <dt>Statut</dt>
-              <dd>{student.status === "archived" ? "Archivé" : "Actif"}</dd>
+              <dt>الحالة</dt>
+              <dd>{student.status === "archived" ? "خرج من السنتر" : "كيقرا"}</dd>
             </div>
             <div className="sf-more-notes">
-              <dt>Notes</dt>
-              <dd>{student.notes || "Aucune note"}</dd>
+              <dt>ملاحظة</dt>
+              <dd>{student.notes || "ما كاين والو"}</dd>
             </div>
           </dl>
         </details>
@@ -286,7 +286,7 @@ export default async function StudentFilePage({
             <section className="sf-card sf-payment-card">
               <div className="sf-payment-head">
                 <div>
-                  <h2>Paiement du mois</h2>
+                  <h2>خلاص الشهر</h2>
                   <p className="sf-payment-month">{formatMonth(currMonth)}</p>
                 </div>
                 <span
@@ -294,28 +294,28 @@ export default async function StudentFilePage({
                     isMonthPaid ? "sf-status-pill sf-status-paid" : "sf-status-pill sf-status-due"
                   }
                 >
-                  {isMonthPaid ? "Payé" : "Reste à payer"}
+                  {isMonthPaid ? "خلّص" : "باقي ليه"}
                 </span>
               </div>
 
               {resolvedPricing?.isPack ? (
                 <div className="sf-pack-summary-line">
                   <span>{resolvedPricing.packName}</span>
-                  <strong className="money">{formatDh(monthlyDue)} / mois</strong>
+                  <strong className="money">{formatDh(monthlyDue)} فالشهر</strong>
                 </div>
               ) : null}
 
               <dl className="sf-money-rows">
                 <div className="sf-money-row">
-                  <dt>Montant dû</dt>
+                  <dt>خاصو يخلّص</dt>
                   <dd className="money">{formatDh(currentMonthSummary.due)}</dd>
                 </div>
                 <div className="sf-money-row">
-                  <dt>Déjà payé</dt>
+                  <dt>خلّص من قبل</dt>
                   <dd className="money sf-money-paid">{formatDh(currentMonthSummary.paid)}</dd>
                 </div>
                 <div className="sf-money-row sf-money-row-total">
-                  <dt>Reste à payer</dt>
+                  <dt>باقي ليه</dt>
                   <dd
                     className={
                       currentMonthSummary.remaining > 0
@@ -328,7 +328,7 @@ export default async function StudentFilePage({
                 </div>
                 {currentMonthSummary.overpayment > 0 ? (
                   <div className="sf-money-row">
-                    <dt>Trop-perçu</dt>
+                    <dt>خلّص كثر</dt>
                     <dd className="money sf-money-over">
                       {formatDh(currentMonthSummary.overpayment)}
                     </dd>
@@ -343,7 +343,7 @@ export default async function StudentFilePage({
                   <div className="sf-last-receipt">
                     <div className="sf-last-receipt-head">
                       <Receipt size={14} aria-hidden="true" />
-                      <span>Dernier reçu · {lastPayment.receipt}</span>
+                      <span>آخر وصل · {lastPayment.receipt}</span>
                     </div>
                     <p className="sf-last-receipt-meta">
                       {formatDh(lastPayment.amount)} · {formatDay(lastPayment.paidOn)} ·{" "}
@@ -351,14 +351,14 @@ export default async function StudentFilePage({
                     </p>
                   </div>
                 ) : (
-                  <p className="sf-empty-text">Aucun règlement enregistré.</p>
+                  <p className="sf-empty-text">ما خلّص والو باقي.</p>
                 )}
 
                 {historyMonths.length > 0 ? (
                   <details className="sf-history-details">
                     <summary className="sf-history-summary">
                       <History size={14} aria-hidden="true" />
-                      <span>Historique des paiements ({historyMonths.length})</span>
+                      <span>كلشي اللي خلّص ({historyMonths.length})</span>
                     </summary>
                     <div className="sf-history-list">
                       {historyMonths.map(([periodMonth, agg]) => {
@@ -385,7 +385,7 @@ export default async function StudentFilePage({
                                   : "sf-status-pill sf-status-due sf-status-sm"
                               }
                             >
-                              {paid ? "Payé" : `Reste ${formatDh(agg.remaining)}`}
+                              {paid ? "خلّص" : `باقي ${formatDh(agg.remaining)}`}
                             </span>
                             {canRemoveMonth ? (
                               <RemoveMonthButton studentId={student.id} month={periodMonth} label={formatMonth(periodMonth)} />
@@ -395,12 +395,12 @@ export default async function StudentFilePage({
                       })}
                     </div>
                     <Link className="sf-history-link" href={`/paiements?eleve=${student.id}`}>
-                      Ouvrir dans Encaissements →
+                      حل فاللي خلصو ←
                     </Link>
                   </details>
                 ) : (
                   <Link className="sf-history-link" href={`/paiements?eleve=${student.id}`}>
-                    Voir les encaissements →
+                    شوف اللي خلصو ←
                   </Link>
                 )}
               </div>

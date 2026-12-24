@@ -16,7 +16,7 @@ type Change = {
 };
 
 function time(iso: string) {
-  return new Intl.DateTimeFormat("fr-MA", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Casablanca" }).format(new Date(iso));
+  return new Intl.DateTimeFormat("ar-MA", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Casablanca" }).format(new Date(iso));
 }
 
 /** Ce que les élèves ont modifié depuis le compte partagé « Espace élèves ». */
@@ -36,28 +36,27 @@ export default async function StudentSpaceChangesPage() {
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Scolarité</p>
-          <h1>Espace élèves</h1>
-          <p className="lead">Noms corrigés, photos et numéros ajoutés par les élèves eux-mêmes, du plus récent au plus ancien.</p>
+          <p className="kicker">القراية</p>
+          <h1>فضاء التلاميذ</h1>
+          <p className="lead">السميات والتصاور والنمر اللي بدلو التلامذ براسهم.</p>
         </div>
       </div>
 
       <section className="card ks-admin-help">
         <p>
-          Les élèves se connectent avec le compte partagé <strong>Espace élèves</strong> (créé dans <Link href="/equipe">Équipe</Link>).
-          Ils peuvent seulement chercher leur fiche, corriger leur nom et mettre leur photo. Ils ne voient ni paiements, ni téléphones.
+          التلامذ كيدخلو بالحساب المشترك <strong>فضاء التلاميذ</strong> (كيتصاوب من <Link href="/equipe">الفريق</Link>). يقدرو غير يصححو السمية ويحطو التصويرة. ما كيشوفو لا فلوس لا نمر.
         </p>
       </section>
 
       {error ? (
-        <div className="callout"><strong>Liste indisponible</strong><p>Le script SQL « security_and_student_space » doit être exécuté dans Supabase.</p></div>
+        <div className="callout"><strong>اللائحة ما خداماش</strong><p>خاص السكريبت « security_and_student_space » يتنفذ ف Supabase.</p></div>
       ) : rows.length === 0 ? (
-        <div className="empty-state"><p>Aucune modification pour l&apos;instant.</p></div>
+        <div className="empty-state"><p>ما تبدل والو باقي.</p></div>
       ) : (
         <ul className="ks-admin-list">
           {rows.map((row) => {
             const d = row.details ?? {};
-            const name = `${row.last_name ?? ""} ${row.first_name ?? ""}`.trim() || "Élève supprimé";
+            const name = `${row.last_name ?? ""} ${row.first_name ?? ""}`.trim() || "تلميذ تمسح";
             return (
               <li key={row.id} className="ks-admin-row">
                 {row.action === "student_self_photo" && row.student_id ? (
@@ -70,18 +69,18 @@ export default async function StudentSpaceChangesPage() {
                   {row.student_id ? <Link href={`/eleves/${row.student_id}`}><strong>{name}</strong></Link> : <strong>{name}</strong>}
                   {row.action === "student_self_phone" ? (
                     <span>
-                      {d.field === "parent" ? "Numéro du parent" : "Numéro de l'élève"} :{" "}
+                      {d.field === "parent" ? "نمرة الوالدين" : "نمرة التلميذ"} :{" "}
                       <a href={`tel:${d.new_phone ?? ""}`}><b>{d.new_phone}</b></a>
-                      {d.old_phone ? <> (avant : <s>{d.old_phone}</s>)</> : null}
+                      {d.old_phone ? <> (قبل: <s>{d.old_phone}</s>)</> : null}
                     </span>
                   ) : row.action === "student_self_name" ? (
                     <span>
-                      Nom corrigé : <s>{d.old_last_name} {d.old_first_name}</s> → <b>{d.new_last_name} {d.new_first_name}</b>
+                      السمية تصححات: <s>{d.old_last_name} {d.old_first_name}</s> → <b>{d.new_last_name} {d.new_first_name}</b>
                     </span>
                   ) : (
                     <span>
-                      {d.old_path ? "Photo remplacée" : "Photo ajoutée"}
-                      {row.student_id && current.get(row.student_id) !== d.new_path ? " · plus utilisée" : ""}
+                      {d.old_path ? "التصويرة تبدلات" : "التصويرة تزادت"}
+                      {row.student_id && current.get(row.student_id) !== d.new_path ? " · ما بقاتش خدامة" : ""}
                     </span>
                   )}
                 </div>

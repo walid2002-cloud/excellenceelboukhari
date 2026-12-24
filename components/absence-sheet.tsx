@@ -57,17 +57,17 @@ export function AbsenceDatePicker({
   return (
     <div className="absence-date-nav">
       <button type="button" className="btn-quiet" onClick={() => go(shiftIsoDate(date, -1))}>
-        ‹ Précédent
+        › اللي قبل
       </button>
       <input
         type="date"
         className="absence-date-input"
         value={date}
-        aria-label="Date de la séance"
+        aria-label="نهار الحصة"
         onChange={(event) => go(event.target.value)}
       />
       <button type="button" className="btn-quiet" onClick={() => go(shiftIsoDate(date, 1))}>
-        Suivant ›
+        اللي من بعد ‹
       </button>
     </div>
   );
@@ -118,8 +118,8 @@ export function AbsenceSheet({
     <>
       {rows.some((row) => row.monthCount >= 3) ? (
         <div className="absence-alert-banner">
-          ⚠️ {rows.filter((row) => row.monthCount >= 3).length} élève
-          {rows.filter((row) => row.monthCount >= 3).length > 1 ? "s ont" : " a"} 3 absences ou plus ce mois.
+          ⚠️ {rows.filter((row) => row.monthCount >= 3).length} تلميذ
+          {rows.filter((row) => row.monthCount >= 3).length > 1 ? "s ont" : " a"} غاب 3 مرات ولا كثر هاد الشهر.
         </div>
       ) : null}
 
@@ -127,19 +127,19 @@ export function AbsenceSheet({
         <input
           type="search"
           className="student-search"
-          placeholder="🔍 Nom ou prénom (ex. aya kh)"
+          placeholder="🔍 كتب السمية (مثلا aya kh)"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          aria-label="Chercher un élève"
+          aria-label="قلّب على تلميذ"
         />
-        <div className="absence-chips" role="group" aria-label="Filtrer">
-          <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label={`Tous (${rows.length})`} />
-          <FilterChip active={filter === "nophone"} onClick={() => setFilter("nophone")} label={`Aucun numéro (${noNumber})`} />
-          <FilterChip active={filter === "unpaid"} onClick={() => setFilter("unpaid")} label={`Pas payé (${unpaid})`} />
+        <div className="absence-chips" role="group" aria-label="قلّب">
+          <FilterChip active={filter === "all"} onClick={() => setFilter("all")} label={`كلشي (${rows.length})`} />
+          <FilterChip active={filter === "nophone"} onClick={() => setFilter("nophone")} label={`بلا نمرة (${noNumber})`} />
+          <FilterChip active={filter === "unpaid"} onClick={() => setFilter("unpaid")} label={`ما خلصوش (${unpaid})`} />
         </div>
       </div>
 
-      <div className="absence-summary" aria-label="Résumé de la séance">
+      <div className="absence-summary" aria-label="ملخص الحصة">
         <div className="absence-ring" style={{ ["--present" as string]: `${rows.length ? ((rows.length - absentCount) / rows.length) * 100 : 100}%` }}>
           <span>
             <strong key={absentCount} className="absence-pop">{rows.length - absentCount}</strong>/{rows.length}
@@ -147,9 +147,9 @@ export function AbsenceSheet({
         </div>
         <div className="absence-summary-text">
           <strong>
-            {absentCount === 0 ? "Tout le monde est présent" : `${absentCount} absent${absentCount > 1 ? "s" : ""} aujourd'hui`}
+            {absentCount === 0 ? "كلشي حاضر" : `${absentCount} غايبين`}
           </strong>
-          <span className="muted">Touchez « Présent » pour marquer un élève absent. C'est enregistré tout de suite.</span>
+          <span className="muted">كليكي على «حاضر» باش تكتب التلميذ غايب. كيتسجل ديك الساعة.</span>
         </div>
         {noNumber > 0 ? (
           <button
@@ -157,13 +157,13 @@ export function AbsenceSheet({
             className={filter === "nophone" ? "absence-nophone-chip is-active" : "absence-nophone-chip"}
             onClick={() => setFilter(filter === "nophone" ? "all" : "nophone")}
           >
-            {noNumber} sans numéro
+            {noNumber} بلا نمرة
           </button>
         ) : null}
       </div>
 
       {visible.length === 0 ? (
-        <p className="muted">Aucun élève ne correspond.</p>
+        <p className="muted">ما لقينا حتى تلميذ.</p>
       ) : (
         <>
           <ul className="absence-list">
@@ -182,16 +182,16 @@ export function AbsenceSheet({
       )}
 
       <section className="card absence-month">
-        <h2>Absences du mois · {monthLabel}</h2>
+        <h2>الغياب ديال الشهر · {monthLabel}</h2>
         {monthRows.length === 0 ? (
-          <p className="muted">Aucune absence enregistrée ce mois dans cette classe.</p>
+          <p className="muted">ما غاب حتى واحد هاد الشهر فهاد الكروب.</p>
         ) : (
           <ul className="absence-month-list">
             {monthRows.map((row) => (
               <li key={row.studentId}>
                 <strong>{row.name}</strong>{" "}
                 <span className={row.monthCount >= 3 ? "absence-count-alert" : "absence-count"}>
-                  {row.monthCount} absence{row.monthCount > 1 ? "s" : ""}
+                  {row.monthCount} غياب
                 </span>
                 <span className="muted absence-history"> · {row.monthHistory.join(" · ")}</span>
               </li>
@@ -265,8 +265,8 @@ function AbsenceLine({
           <strong className="absence-name">{row.name}</strong>
           <div className="absence-tags">
             <span className="student-id-pill">{studentCode(row.studentId, levelCode)}</span>
-            <span className={row.paid ? "absence-paid" : "absence-unpaid"}>{row.paid ? "Payé" : "Pas payé"}</span>
-            {row.monthCount >= 3 ? <span className="absence-alert-badge">⚠ {row.monthCount} absences ce mois</span> : null}
+            <span className={row.paid ? "absence-paid" : "absence-unpaid"}>{row.paid ? "خلّص" : "ما خلّصش"}</span>
+            {row.monthCount >= 3 ? <span className="absence-alert-badge">⚠ {row.monthCount} غيابات هاد الشهر</span> : null}
           </div>
           {message ? <span className="form-error">{message}</span> : null}
         </div>
@@ -275,20 +275,20 @@ function AbsenceLine({
       <div className="absence-contact">
         {editingPhones ? (
           <div className="absence-phones">
-            <PhoneEditor studentId={row.studentId} field="parent" label="Parent" initial={row.parentPhone} />
-            <PhoneEditor studentId={row.studentId} field="student" label="Élève" initial={row.studentPhone} />
+            <PhoneEditor studentId={row.studentId} field="parent" label="الوالدين" initial={row.parentPhone} />
+            <PhoneEditor studentId={row.studentId} field="student" label="التلميذ" initial={row.studentPhone} />
             <button type="button" className="btn-quiet absence-phones-close" onClick={() => setEditingPhones(false)}>
-              Fermer
+              سد
             </button>
           </div>
         ) : hasPhone ? (
-          <button type="button" className="absence-phone-summary" onClick={() => setEditingPhones(true)} title="Modifier les numéros">
-            {row.parentPhone ? <span><em>Parent</em> {row.parentPhone}</span> : null}
-            {row.studentPhone ? <span><em>Élève</em> {row.studentPhone}</span> : null}
+          <button type="button" className="absence-phone-summary" onClick={() => setEditingPhones(true)} title="بدّل النمر">
+            {row.parentPhone ? <span><em>الوالدين</em> {row.parentPhone}</span> : null}
+            {row.studentPhone ? <span><em>التلميذ</em> {row.studentPhone}</span> : null}
           </button>
         ) : (
           <button type="button" className="absence-add-phone" onClick={() => setEditingPhones(true)}>
-            + Ajouter un numéro
+            + زيد نمرة
           </button>
         )}
       </div>
@@ -298,21 +298,21 @@ function AbsenceLine({
           type="button"
           role="switch"
           aria-checked={absent}
-          aria-label={`${row.name} : ${absent ? "absent" : "présent"}`}
+          aria-label={`${row.name}: ${absent ? "غايب" : "حاضر"}`}
           className={absent ? "presence-toggle is-absent" : "presence-toggle"}
           onClick={toggle}
           disabled={isPending}
         >
           <span className="presence-knob" aria-hidden="true" />
-          <span className="presence-label presence-label-on">Présent</span>
-          <span className="presence-label presence-label-off">Absent</span>
+          <span className="presence-label presence-label-on">حاضر</span>
+          <span className="presence-label presence-label-off">غايب</span>
         </button>
         {absent && row.whatsappHref ? (
           <a className="btn-blue absence-wa" href={row.whatsappHref} target="_blank" rel="noopener noreferrer">
-            Prévenir le parent
+            خبّر الوالدين
           </a>
         ) : null}
-        {absent && !row.whatsappHref ? <span className="muted absence-nophone">Pas de numéro parent</span> : null}
+        {absent && !row.whatsappHref ? <span className="muted absence-nophone">ما كايناش نمرة الوالدين</span> : null}
       </div>
     </li>
   );
@@ -348,7 +348,7 @@ function PhoneEditor({
         setStatus({ ok: false, text: result.error });
       } else {
         setSaved(value);
-        setStatus({ ok: true, text: result.ok ?? "Enregistré" });
+        setStatus({ ok: true, text: result.ok ?? "تسجل" });
       }
       router.refresh();
     });
@@ -356,7 +356,7 @@ function PhoneEditor({
 
   return (
     <div className="absence-phone-field">
-      <span className="absence-phone-label">Tél. {label.toLowerCase()}</span>
+      <span className="absence-phone-label">نمرة {label.toLowerCase()}</span>
       <div className="absence-phone-row">
         <input
           type="tel"
@@ -374,11 +374,11 @@ function PhoneEditor({
               save();
             }
           }}
-          aria-label={`Téléphone ${label.toLowerCase()}`}
+          aria-label={`نمرة ${label.toLowerCase()}`}
         />
         {dirty ? (
           <button type="button" className="btn-blue absence-phone-save" onClick={save} disabled={isPending}>
-            {isPending ? "…" : "Confirmer"}
+            {isPending ? "…" : "أكّد"}
           </button>
         ) : null}
       </div>

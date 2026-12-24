@@ -12,10 +12,10 @@ import { LevelMonthStepper } from "@/components/level-month-stepper";
 import { currentMonth } from "@/lib/dates";
 
 const GROUP_LABEL: Record<string, string> = {
-  "3AC": "3ème collège",
-  TCS: "Tronc commun",
-  "1BAC": "1er bac",
-  "2BAC": "2ème bac",
+  "3AC": "الثالثة إعدادي",
+  TCS: "الجذع المشترك",
+  "1BAC": "الأولى باك",
+  "2BAC": "الثانية باك",
 };
 
 export default async function LevelGroupPage({
@@ -58,18 +58,18 @@ export default async function LevelGroupPage({
     <>
       <div className="page-head">
         <div>
-          <Link className="back-link" href="/eleves">← Tous les groupes</Link>
+          <Link className="back-link" href="/eleves">→ كاع الكروبات</Link>
           <h1>{GROUP_LABEL[level.code] ?? level.name}</h1>
         </div>
         <LevelMonthStepper levelId={level.id} value={mois} />
         <div className="page-actions">
           <span className="level-tag" style={{ "--lt": level.color } as React.CSSProperties} title={level.name}>
             <span className="level-tag-dot" aria-hidden />
-            <span className="level-tag-label">Niveau</span>
+            <span className="level-tag-label">المستوى</span>
             <strong>{level.code}</strong>
           </span>
           {canEdit ? (
-            <Link className="btn-blue" href={`/eleves/nouveau?niveau=${level.id}`}>Inscrire</Link>
+            <Link className="btn-blue" href={`/eleves/nouveau?niveau=${level.id}`}>سجّل</Link>
           ) : null}
           <a className="btn-ghost" href={`/api/reports/groupe?niveau=${level.id}&mois=${mois}`}>PDF</a>
         </div>
@@ -77,7 +77,7 @@ export default async function LevelGroupPage({
 
       <LevelStatsBanner
         title={GROUP_LABEL[level.code] ?? level.name}
-        subtitle={`${level.name} · ${formatMonth(month)}`}
+        subtitle={formatMonth(month)}
         students={students}
         canSeeMoney={canSeeMoney}
       />

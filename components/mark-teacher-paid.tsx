@@ -6,33 +6,20 @@ import { useFormStatus } from "react-dom";
 import { recordPayout } from "@/lib/actions";
 import { monthInputValue, todayInCasablanca } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
-import type { Locale, Messages } from "@/lib/i18n/core";
 import type { ActionState } from "@/lib/result";
 
-function ConfirmButtons({ m, onCancel }: { m: Messages["salaries"]; onCancel: () => void }) {
+function ConfirmButtons({ onCancel }: { onCancel: () => void }) {
   const { pending } = useFormStatus();
   return (
     <div className="spay-actions">
-      <button className="btn-blue" disabled={pending} type="submit">{pending ? "…" : m.confirmYes}</button>
-      <button className="btn-quiet" disabled={pending} type="button" onClick={onCancel}>{m.confirmNo}</button>
+      <button className="btn-blue" disabled={pending} type="submit">{pending ? "…" : "آه، تخلّص"}</button>
+      <button className="btn-quiet" disabled={pending} type="button" onClick={onCancel}>لا</button>
     </div>
   );
 }
 
 /** Paie un prof en deux temps : le bouton montre le montant, puis on confirme. */
-export function MarkTeacherPaidButton({
-  teacherId,
-  month,
-  amount,
-  m,
-  locale,
-}: {
-  teacherId: string;
-  month: string;
-  amount: number;
-  m: Messages["salaries"];
-  locale: Locale;
-}) {
+export function MarkTeacherPaidButton({ teacherId, month, amount }: { teacherId: string; month: string; amount: number }) {
   const router = useRouter();
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [asking, setAsking] = useState(false);
@@ -50,7 +37,7 @@ export function MarkTeacherPaidButton({
   if (!asking) {
     return (
       <button type="button" className="btn-blue spay-open" onClick={() => setAsking(true)}>
-        {m.pay} {formatDh(amount, locale)}
+        خلّص {formatDh(amount)}
       </button>
     );
   }
@@ -62,8 +49,8 @@ export function MarkTeacherPaidButton({
       <input type="hidden" name="amount" value={amount} />
       <input type="hidden" name="paid_on" value={todayInCasablanca()} />
       <input type="hidden" name="notes" value="Marqué payé" />
-      <p><strong>{m.confirmAsk} {formatDh(amount, locale)} ?</strong></p>
-      <ConfirmButtons m={m} onCancel={() => setAsking(false)} />
+      <p><strong>عطيتيه {formatDh(amount)}؟</strong></p>
+      <ConfirmButtons onCancel={() => setAsking(false)} />
       {state.error ? <p className="form-error" role="alert">{state.error}</p> : null}
     </form>
   );

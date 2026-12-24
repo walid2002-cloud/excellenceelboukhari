@@ -107,12 +107,12 @@ export function TeachersDirectory({
 
     const nameCheck = validateTeacherName(lastName, firstName);
     if (!nameCheck.ok) {
-      setEditError(nameCheck.error ?? "Nom invalide.");
+      setEditError(nameCheck.error ?? "السمية غالطة.");
       return;
     }
     const phoneCheck = validateMoroccanPhone(phone);
     if (!phoneCheck.ok) {
-      setEditError(phoneCheck.error ?? "Numéro de téléphone invalide.");
+      setEditError(phoneCheck.error ?? "النمرة غالطة.");
       return;
     }
 
@@ -162,7 +162,7 @@ export function TeachersDirectory({
           ),
         );
       }
-      setFeedback({ ok: res.ok ?? "Professeur enregistré." });
+      setFeedback({ ok: res.ok ?? "الأستاذ تسجل." });
       setEditModal({ open: false, teacher: null, focusPhone: false });
     } finally {
       setSaving(false);
@@ -276,12 +276,12 @@ export function TeachersDirectory({
     <>
       <div className="page-head">
         <div>
-          <h1>Professeurs</h1>
-          <p className="lead">Un professeur = une matière par niveau. Ouvrez un niveau pour gérer ses matières.</p>
+          <h1>الأساتذة</h1>
+          <p className="lead">حل المستوى باش تشوف المواد والأساتذة ديالو.</p>
         </div>
         {isAdmin ? (
           <button type="button" className="btn-blue" onClick={openCreateModal}>
-            Nouveau professeur
+            زيد أستاذ
           </button>
         ) : null}
       </div>
@@ -302,7 +302,7 @@ export function TeachersDirectory({
               <span className="level-chip-text">
                 <strong>{levelLabel(level.code)}</strong>
                 <span className="muted">
-                  {teacherCount} prof{teacherCount > 1 ? "s" : ""} · {levelGroups.length} matière{levelGroups.length > 1 ? "s" : ""}
+                  {teacherCount} أستاذ · {levelGroups.length} مادة
                 </span>
               </span>
             </Link>
@@ -314,21 +314,21 @@ export function TeachersDirectory({
       <section className="teacher-directory-section">
         <div className="teacher-directory-head">
           <div>
-            <h2>Coordonnées des professeurs</h2>
+            <h2>نمر الأساتذة</h2>
             <p className="muted">
-              {activeTeachers.length} professeur{activeTeachers.length > 1 ? "s" : ""} actif{activeTeachers.length > 1 ? "s" : ""}
+              {activeTeachers.length} أستاذ خدام
             </p>
           </div>
         </div>
 
         <div className="search-bar-row" style={{ marginBottom: 12 }}>
           <label className="search-box">
-            <span className="sr-only">Rechercher par nom ou téléphone</span>
+            <span className="sr-only">قلّب بالسمية ولا النمرة</span>
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher par nom ou téléphone…"
+              placeholder="قلّب بالسمية ولا النمرة…"
               autoComplete="off"
             />
             {query ? (
@@ -336,7 +336,7 @@ export function TeachersDirectory({
                 type="button"
                 className="search-clear"
                 onClick={() => setQuery("")}
-                aria-label="Effacer la recherche"
+                aria-label="مسح"
               >
                 ×
               </button>
@@ -350,8 +350,8 @@ export function TeachersDirectory({
         {filteredTeachers.length === 0 ? (
           <p className="muted">
             {query
-              ? `Aucun professeur trouvé pour « ${query} ».`
-              : "Aucun professeur enregistré."}
+              ? `ما لقينا حتى أستاذ بـ «${query}».`
+              : "ما كاين حتى أستاذ."}
           </p>
         ) : (
           <div className="teacher-rows">
@@ -387,10 +387,10 @@ export function TeachersDirectory({
                         )
                       ) : isAdmin ? (
                         <button type="button" className="teacher-add-phone" onClick={() => openEditModal(teacher, true)}>
-                          + numéro
+                          + نمرة
                         </button>
                       ) : (
-                        <span className="muted" style={{ fontSize: 12 }}>Sans numéro</span>
+                        <span className="muted" style={{ fontSize: 12 }}>بلا نمرة</span>
                       )}
                     </div>
                     <div className="teacher-chips">
@@ -409,7 +409,7 @@ export function TeachersDirectory({
                           </span>
                         ))
                       ) : (
-                        <span className="muted" style={{ fontSize: 12 }}>Aucune affectation active</span>
+                        <span className="muted" style={{ fontSize: 12 }}>ما عندو حتى كروب</span>
                       )}
                     </div>
                   </div>
@@ -420,7 +420,7 @@ export function TeachersDirectory({
                         <button
                           type="button"
                           className="btn-quiet teacher-menu-trigger"
-                          aria-label={`Actions pour ${teacher.full_name}`}
+                          aria-label={`${teacher.full_name}`}
                           aria-expanded={isMenuOpen}
                           onClick={() => setOpenMenuId(isMenuOpen ? null : teacher.id)}
                         >
@@ -434,7 +434,7 @@ export function TeachersDirectory({
                               className="teacher-menu-item"
                               onClick={() => openEditModal(teacher, false)}
                             >
-                              Modifier
+                              بدّل
                             </button>
                             <button
                               type="button"
@@ -442,7 +442,7 @@ export function TeachersDirectory({
                               className="teacher-menu-item is-danger"
                               onClick={() => openDeleteModal(teacher)}
                             >
-                              Supprimer le professeur
+                              مسح الأستاذ
                             </button>
                           </div>
                         ) : null}
@@ -473,13 +473,13 @@ export function TeachersDirectory({
             <div className="modal-head">
               <h2 id="teacher-edit-modal-title">
                 {editModal.teacher
-                  ? `Modifier · ${editModal.teacher.full_name}`
-                  : "Nouveau professeur"}
+                  ? `بدّل · ${editModal.teacher.full_name}`
+                  : "زيد أستاذ"}
               </h2>
               <button
                 type="button"
                 className="modal-close"
-                aria-label="Fermer"
+                aria-label="سد"
                 disabled={saving}
                 onClick={() => setEditModal({ open: false, teacher: null, focusPhone: false })}
               >
@@ -490,37 +490,37 @@ export function TeachersDirectory({
             <form onSubmit={handleSaveTeacher} className="stack">
               <div className="form-grid two">
                 <label className="field">
-                  Nom
+                  السمية العائلية
                   <input
                     name="last_name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Ex. Benali ou بنعلي"
+                    placeholder="مثلا Benali ولا بنعلي"
                     required
                     disabled={saving}
                   />
                 </label>
                 <label className="field">
-                  Prénom
+                  السمية
                   <input
                     name="first_name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Facultatif"
+                    placeholder="ماشي ضروري"
                     disabled={saving}
                   />
                 </label>
               </div>
 
               <label className="field">
-                Téléphone (facultatif)
+                النمرة (ماشي ضروري)
                 <input
                   ref={phoneInputRef}
                   type="tel"
                   name="phone"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="06 00 00 00 00 ou +212 6 00 00 00 00"
+                  placeholder="06 00 00 00 00 ولا +212 6 00 00 00 00"
                   disabled={saving}
                 />
               </label>
@@ -534,10 +534,10 @@ export function TeachersDirectory({
                   disabled={saving}
                   onClick={() => setEditModal({ open: false, teacher: null, focusPhone: false })}
                 >
-                  Annuler
+                  لغي
                 </button>
                 <button type="submit" className="btn-blue" disabled={saving}>
-                  {saving ? "Enregistrement…" : "Enregistrer"}
+                  {saving ? "كنسجلو…" : "سجّل"}
                 </button>
               </div>
             </form>
@@ -560,13 +560,13 @@ export function TeachersDirectory({
             <div className="modal-head">
               <h2 id="teacher-delete-modal-title">
                 {deleteHasLinkedData
-                  ? `Archiver ${deleteTarget.full_name}`
-                  : `Supprimer ${deleteTarget.full_name}`}
+                  ? `وقّف ${deleteTarget.full_name}`
+                  : `مسح ${deleteTarget.full_name}`}
               </h2>
               <button
                 type="button"
                 className="modal-close"
-                aria-label="Fermer"
+                aria-label="سد"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
               >
@@ -578,10 +578,10 @@ export function TeachersDirectory({
               {deleteAssignments.length > 0 ? (
                 <>
                   <p style={{ margin: 0 }}>
-                    <strong>{deleteTarget.full_name}</strong> a encore{" "}
-                    <strong>{deleteAssignments.length}</strong> affectation
-                    {deleteAssignments.length > 1 ? "s" : ""} active
-                    {deleteAssignments.length > 1 ? "s" : ""} :
+                    <strong>{deleteTarget.full_name}</strong> مازال عندو{" "}
+                    <strong>{deleteAssignments.length}</strong> كروب
+                     خدام
+                     :
                   </p>
                   <ul className="teacher-impact-list">
                     {deleteAssignments.map((g) => (
@@ -591,13 +591,13 @@ export function TeachersDirectory({
                     ))}
                   </ul>
                   <label className="field">
-                    Désigner un remplaçant (facultatif)
+                    ختار أستاذ فبلاصتو (ماشي ضروري)
                     <select
                       value={replacementId}
                       onChange={(e) => setReplacementId(e.target.value)}
                       disabled={deleting}
                     >
-                      <option value="">Laisser sans professeur pour l&apos;instant</option>
+                      <option value="">خليه بلا أستاذ دابا</option>
                       {activeTeachers
                         .filter((t) => t.id !== deleteTarget.id)
                         .map((t) => (
@@ -608,17 +608,17 @@ export function TeachersDirectory({
                     </select>
                   </label>
                   <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                    La fiche de <strong>{deleteTarget.full_name}</strong> sera archivée et son historique sera conservé.
+                    المعلومات ديال <strong>{deleteTarget.full_name}</strong> غتوقف، وكلشي اللي فات كيبقى محفوظ.
                   </p>
                 </>
               ) : deleteHasLinkedData ? (
                 <p style={{ margin: 0 }}>
-                  <strong>{deleteTarget.full_name}</strong> possède un historique de salaires ou de règlements ({deleteTarget.payoutCount} règlement{deleteTarget.payoutCount > 1 ? "s" : ""}). L&apos;archivage masque sa fiche tout en conservant cet historique.
+                  <strong>{deleteTarget.full_name}</strong> عندو خلصات مسجلة ({deleteTarget.payoutCount} خلصة). غيتخبى، وكلشي اللي فات كيبقى محفوظ.
                 </p>
               ) : (
                 <p style={{ margin: 0 }}>
-                  Voulez-vous supprimer définitivement la fiche de{" "}
-                  <strong>{deleteTarget.full_name}</strong> ? Aucune affectation ni aucun règlement n&apos;y est lié.
+                  بغيتي تمسح نهائيا{" "}
+                  <strong>{deleteTarget.full_name}</strong> ؟ ما عندو لا كروب لا خلصة.
                 </p>
               )}
 
@@ -631,7 +631,7 @@ export function TeachersDirectory({
                   disabled={deleting}
                   onClick={() => setDeleteTarget(null)}
                 >
-                  Annuler
+                  لغي
                 </button>
                 {deleteHasLinkedData ? (
                   <button
@@ -640,7 +640,7 @@ export function TeachersDirectory({
                     disabled={deleting}
                     onClick={() => handleConfirmRemove("archive")}
                   >
-                    {deleting ? "Archivage…" : "Archiver"}
+                    {deleting ? "كنوقفوه…" : "وقّف"}
                   </button>
                 ) : (
                   <button
@@ -649,7 +649,7 @@ export function TeachersDirectory({
                     disabled={deleting}
                     onClick={() => handleConfirmRemove("delete")}
                   >
-                    {deleting ? "Suppression…" : "Supprimer définitivement"}
+                    {deleting ? "كنمسحو…" : "مسح نهائيا"}
                   </button>
                 )}
               </div>

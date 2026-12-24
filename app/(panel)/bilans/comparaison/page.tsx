@@ -49,40 +49,40 @@ export default async function MonthComparisonPage({
   const b = figuresOf(statementB);
 
   const rows: { label: string; key: keyof Figures; money: boolean; higherIsGood: boolean }[] = [
-    { label: "Encaissements", key: "collected", money: true, higherIsGood: true },
-    { label: "Salaires versés", key: "teacherPaid", money: true, higherIsGood: false },
-    { label: "Charges payées", key: "chargesPaid", money: true, higherIsGood: false },
-    { label: "Solde de trésorerie", key: "cashBalance", money: true, higherIsGood: true },
-    { label: "Impayés élèves", key: "overdue", money: true, higherIsGood: false },
-    { label: "Élèves actifs", key: "activeStudents", money: false, higherIsGood: true },
+    { label: "اللي خلصو", key: "collected", money: true, higherIsGood: true },
+    { label: "الخلصات اللي تعطاو", key: "teacherPaid", money: true, higherIsGood: false },
+    { label: "المصاريف اللي تخلصو", key: "chargesPaid", money: true, higherIsGood: false },
+    { label: "شحال فالصندوق", key: "cashBalance", money: true, higherIsGood: true },
+    { label: "اللي باقي عند التلامذ", key: "overdue", money: true, higherIsGood: false },
+    { label: "التلامذ اللي كيقراو", key: "activeStudents", money: false, higherIsGood: true },
   ];
 
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Finances</p>
-          <h1>Comparaison des mois</h1>
+          <p className="kicker">الفلوس</p>
+          <h1>قارن الشهورة</h1>
           <p className="lead">
-            {formatMonth(monthA)} comparé à {formatMonth(monthB)}
+            {formatMonth(monthA)} مقارن مع {formatMonth(monthB)}
           </p>
         </div>
         <Link className="btn-ghost" href="/bilans">
-          Retour au bilan
+          رجع للحصيلة
         </Link>
       </div>
 
       <form className="card compare-form" method="get">
         <label className="field">
-          Mois de référence
+          الشهر الأول
           <input type="month" name="a" defaultValue={monthInputValue(monthA)} />
         </label>
         <label className="field">
-          Mois à comparer
+          الشهر الثاني
           <input type="month" name="b" defaultValue={monthInputValue(monthB)} />
         </label>
         <button className="btn-blue" type="submit">
-          Comparer
+          قارن
         </button>
       </form>
 
@@ -91,10 +91,10 @@ export default async function MonthComparisonPage({
           <table className="compare-table">
             <thead>
               <tr>
-                <th>Indicateur</th>
+                <th>شنو</th>
                 <th className="num">{formatMonth(monthA)}</th>
                 <th className="num">{formatMonth(monthB)}</th>
-                <th className="num">Écart</th>
+                <th className="num">الفرق</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +116,7 @@ export default async function MonthComparisonPage({
           </table>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
-          Écart = mois comparé − mois de référence. Vert = dans le bon sens, rouge = à surveiller.
+          الفرق = الشهر الثاني ناقص الشهر الأول. الخضر مزيان، الحمر خاصو يتشاف.
         </p>
       </section>
     </>

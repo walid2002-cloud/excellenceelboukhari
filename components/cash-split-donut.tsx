@@ -65,7 +65,7 @@ export function CashSplitDonut({
           <div className="lrd-center">
             <span className="lrd-center-label">{centerLabel}</span>
             <strong className="lrd-center-value"><CountUp value={total} duration={1300} whenVisible /></strong>
-            <span className="lrd-center-unit">DH</span>
+            <span className="lrd-center-unit">درهم</span>
           </div>
         </div>
         <ul className="lrd-legend">
@@ -77,7 +77,7 @@ export function CashSplitDonut({
                   <span className="lrd-swatch" style={{ background: slice.color }} aria-hidden="true" />
                   <span className="lrd-legend-text"><strong>{slice.label}</strong></span>
                   <span className="lrd-legend-value">
-                    <strong><bdi><CountUp value={slice.value} duration={1300} whenVisible /> DH</bdi></strong>
+                    <strong><bdi><CountUp value={slice.value} duration={1300} whenVisible /> درهم</bdi></strong>
                     <span className="muted">{share} %</span>
                   </span>
                 </div>

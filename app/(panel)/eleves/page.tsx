@@ -43,27 +43,27 @@ export default async function StudentsPage({
     <>
       <div className="page-head">
         <div>
-          <h1>Groupes</h1>
+          <h1>الكروبات</h1>
           <div className="head-pills">
             <span className="head-pill">
-              <strong><CountUp value={totals.students} /></strong> élèves
+              <strong><CountUp value={totals.students} /></strong> تلميذ
             </span>
             <span className="head-pill head-pill-ok">
-              <strong><CountUp value={totals.collected} /> DH</strong> encaissés en {formatMonth(month)}
+              <strong><CountUp value={totals.collected} /> درهم</strong> تخلصو ف {formatMonth(month)}
             </span>
             {totals.remaining > 0 ? (
               <Link href="/retards" className="head-pill head-pill-warn">
-                <strong>{formatDh(totals.remaining)}</strong> à encaisser · {totals.unpaid} élève{totals.unpaid > 1 ? "s" : ""}
+                <strong>{formatDh(totals.remaining)}</strong> باقي يتخلّص · {totals.unpaid} تلميذ
               </Link>
             ) : (
-              <span className="head-pill head-pill-ok">Tout est encaissé</span>
+              <span className="head-pill head-pill-ok">كلشي خلّص</span>
             )}
           </div>
         </div>
         <div className="page-actions">
           {profile.role === "admin" ? (
-            <Link className="btn-ghost" href="/eleves/mois" title="Retirer ou ajouter des élèves sur un mois">
-              <CalendarCheck size={16} /> Vérifier un mois
+            <Link className="btn-ghost" href="/eleves/mois" title="زيد ولا حيد تلامذ من شهر">
+              <CalendarCheck size={16} /> راجع شهر
             </Link>
           ) : null}
           <Link className="btn-ghost" href="/eleves/archives">
@@ -71,7 +71,7 @@ export default async function StudentsPage({
             {archivedCount > 0 ? <span className="btn-count">{archivedCount}</span> : null}
           </Link>
           <Link className="btn-blue" href="/eleves/nouveau">
-            <UserPlus size={16} /> Inscrire un élève
+            <UserPlus size={16} /> سجّل تلميذ جديد
           </Link>
         </div>
       </div>
@@ -80,7 +80,7 @@ export default async function StudentsPage({
       <GlobalStudentSearch />
 
       {levels.length === 0 ? (
-        <p className="muted">Aucun groupe pour l’instant.</p>
+        <p className="muted">ما كاين حتى كروب.</p>
       ) : (
         <div className="level-grid">
           {levels.map((level) => {
@@ -96,52 +96,51 @@ export default async function StudentsPage({
             const progress = stats.due > 0 ? Math.min(100, Math.round((stats.collected / stats.due) * 100)) : 0;
             return (
               <article key={level.id} className="level-card" style={{ ["--level" as string]: level.color }}>
-                <Link href={`/eleves/niveaux/${level.id}`} className="level-card-link" aria-label={`Ouvrir ${levelLabel(level.code)}`}>
+                <Link href={`/eleves/niveaux/${level.id}`} className="level-card-link" aria-label={`حل ${levelLabel(level.code)}`}>
                   <div className="level-card-top">
                     <LevelBadge code={level.code} color={level.color} />
                     <div className="level-card-title">
                       <strong>{levelLabel(level.code)}</strong>
-                      <span className="muted">{level.name}</span>
                     </div>
                   </div>
 
                   <div className="level-card-stats">
                     <div>
                       <span className="level-stat-value">{stats.students}</span>
-                      <span className="level-stat-label">élèves</span>
+                      <span className="level-stat-label">تلميذ</span>
                     </div>
                     <div>
                       <span className="level-stat-value">{formatDh(stats.collected)}</span>
-                      <span className="level-stat-label">encaissé</span>
+                      <span className="level-stat-label">تخلّص</span>
                     </div>
                     <div>
                       <span className={stats.remaining > 0 ? "level-stat-value is-warn" : "level-stat-value is-ok"}>
-                        {stats.remaining > 0 ? formatDh(stats.remaining) : "0 DH"}
+                        {stats.remaining > 0 ? formatDh(stats.remaining) : formatDh(0)}
                       </span>
-                      <span className="level-stat-label">reste</span>
+                      <span className="level-stat-label">باقي</span>
                     </div>
                   </div>
 
-                  <div className="level-progress" role="img" aria-label={`${progress} % encaissé`}>
+                  <div className="level-progress" role="img" aria-label={`${progress}٪ تخلصو`}>
                     <span style={{ width: `${progress}%` }} />
                   </div>
                   <div className="level-card-foot">
                     <span className="muted">
-                      {billed > 0 ? `${stats.paidStudents} / ${billed} payés` : "Aucune échéance ce mois"}
+                      {billed > 0 ? `${stats.paidStudents} من ${billed} خلصو` : "ما كاين والو هاد الشهر"}
                     </span>
                     {stats.unpaidStudents > 0 ? (
                       <span className="pill pill-overdue">
-                        {stats.unpaidStudents} impayé{stats.unpaidStudents > 1 ? "s" : ""}
+                        {stats.unpaidStudents} ما خلصوش
                       </span>
                     ) : billed > 0 ? (
-                      <span className="pill pill-paid">Tous payés</span>
+                      <span className="pill pill-paid">كلهم خلصو</span>
                     ) : null}
                   </div>
                 </Link>
                 <a
                   className="level-card-pdf"
                   href={`/api/reports/groupe?niveau=${level.id}&mois=${mois}`}
-                  title="Télécharger la liste en PDF"
+                  title="هبّط اللائحة PDF"
                   aria-label={`PDF ${levelLabel(level.code)}`}
                 >
                   <FileDown size={16} /> PDF

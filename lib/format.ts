@@ -1,17 +1,18 @@
 import type { InstallmentStatus, SharePolicy } from "@/lib/domain/billing";
 import { SHARE_POLICY_LABELS } from "@/lib/domain/billing";
 import { getMessages, type Locale } from "@/lib/i18n/core";
+import { darijaDbMessage } from "@/lib/db-errors";
 import type { Role } from "@/lib/roles";
 
-export function formatDh(amount: number, locale: Locale = "fr"): string {
+export function formatDh(amount: number, locale: Locale = "ar"): string {
   // fr-FR : milliers séparés par une espace (4 400 DH), comme partout dans l'appli.
-  const tag = locale === "ar" ? "ar-MA" : "fr-FR";
-  const formatted = new Intl.NumberFormat(tag, {
+  const formatted = new Intl.NumberFormat("fr-FR", {
     maximumFractionDigits: 0,
   })
     .format(Math.round(amount))
     .replace(/\u202f/g, "\u00a0");
-  return locale === "ar" ? `${formatted}\u00a0د.م.` : `${formatted}\u00a0DH`;
+  // Isolé de gauche à droite : le signe moins reste à gauche du nombre.
+  return locale === "ar" ? `${amount < 0 ? `\u2066${formatted}\u2069` : formatted}\u00a0درهم` : `${formatted}\u00a0DH`;
 }
 
 export function initials(firstName: string, lastName: string): string {
@@ -25,12 +26,12 @@ export function fullName(firstName: string, lastName: string): string {
 }
 
 /** Libellés des niveaux du centre. */
-export function levelLabel(code: string, locale: Locale = "fr"): string {
+export function levelLabel(code: string, locale: Locale = "ar"): string {
   const levels = getMessages(locale).levels as Record<string, string>;
   return levels[code] ?? code;
 }
 
-export function statusLabel(status: InstallmentStatus, locale: Locale = "fr"): string {
+export function statusLabel(status: InstallmentStatus, locale: Locale = "ar"): string {
   const m = getMessages(locale).status;
   switch (status) {
     case "paid":
@@ -43,16 +44,16 @@ export function statusLabel(status: InstallmentStatus, locale: Locale = "fr"): s
   }
 }
 
-export function roleLabel(role: Role, locale: Locale = "fr"): string {
+export function roleLabel(role: Role, locale: Locale = "ar"): string {
   return getMessages(locale).roles[role];
 }
 
-export function policyLabel(policy: SharePolicy, locale: Locale = "fr"): string {
+export function policyLabel(policy: SharePolicy, locale: Locale = "ar"): string {
   const translated = getMessages(locale).settings.policies[policy];
   return translated || SHARE_POLICY_LABELS[policy];
 }
 
-export function methodLabel(method: string, locale: Locale = "fr"): string {
+export function methodLabel(method: string, locale: Locale = "ar"): string {
   const m = getMessages(locale).methods;
   switch (method) {
     case "cash":
@@ -68,13 +69,15 @@ export function methodLabel(method: string, locale: Locale = "fr"): string {
 
 export function dbMessage(error: { message?: string } | null | undefined): string {
   const raw = error?.message?.trim() ?? "";
-  if (!raw) return "L'opération n'a pas abouti.";
+  if (!raw) return "ما نجحاتش العملية. عاود.";
   const line = raw.replace(/^.*ERROR:\s*/i, "").split("\n")[0].trim();
-  if (/42501|permission denied|row-level security/i.test(raw)) return "Accès refusé.";
+  if (/42501|permission denied|row-level security/i.test(raw)) return "ما عندكش الحق.";
+  const known = darijaDbMessage(line);
+  if (known) return known;
   if (line.length > 0 && line.length < 200 && !/syntax error|column |relation /i.test(line)) {
     return line;
   }
-  return "L'opération n'a pas abouti.";
+  return "ما نجحاتش العملية. عاود.";
 }
 
 const STUDENT_CODE_PREFIX: Record<string, string> = {

@@ -135,22 +135,22 @@ export function StudentSearchList({
   }, [students, query]);
 
   const statusMeta = (status: StudentRow["paymentStatus"]) => {
-    if (status === "paid") return { text: "Payé", cls: "paid" };
-    if (status === "overdue") return { text: "En retard", cls: "overdue" };
-    if (status === "partial") return { text: "Partiel", cls: "partial" };
-    return { text: "Non payé", cls: "pending" };
+    if (status === "paid") return { text: "خلّص", cls: "paid" };
+    if (status === "overdue") return { text: "معطل", cls: "overdue" };
+    if (status === "partial") return { text: "ناقص", cls: "partial" };
+    return { text: "ما خلّصش", cls: "pending" };
   };
 
   return (
     <div className="student-search-wrap">
       <div className="search-bar-row">
         <label className="search-box">
-          <span className="sr-only">Rechercher par nom, prénom ou téléphone</span>
+          <span className="sr-only">قلّب بالسمية ولا النمرة</span>
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Rechercher par nom, prénom ou téléphone…"
+            placeholder="قلّب بالسمية ولا النمرة…"
             autoComplete="off"
           />
           {query ? (
@@ -158,20 +158,20 @@ export function StudentSearchList({
               type="button"
               className="search-clear"
               onClick={() => setQuery("")}
-              aria-label="Effacer la recherche"
+              aria-label="مسح"
             >
               ×
             </button>
           ) : null}
         </label>
         <span className="muted search-count">
-          {filtered.length} / {students.length} élève{students.length > 1 ? "s" : ""}
+          {filtered.length} / {students.length} تلميذ
         </span>
       </div>
 
       {filtered.length === 0 ? (
         <p className="muted" style={{ padding: "14px 4px" }}>
-          {query ? `Aucun élève trouvé pour « ${query} ».` : "Aucun élève dans ce groupe."}
+          {query ? `ما لقينا حتى تلميذ بـ «${query}».` : "ما كاين حتى تلميذ فهاد الكروب."}
         </p>
       ) : (
         <div className="student-rows">
@@ -220,7 +220,7 @@ export function StudentSearchList({
                       className="btn-quiet student-row-edit"
                       onClick={savePosition}
                     >
-                      Modifier
+                      بدّل
                     </Link>
                   ) : null}
                   {admin ? (

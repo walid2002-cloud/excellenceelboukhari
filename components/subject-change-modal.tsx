@@ -35,18 +35,18 @@ export type SubjectChangeModalProps = {
 };
 
 const MONTHS_FR = [
-  { value: "01", label: "Janvier" },
-  { value: "02", label: "Février" },
-  { value: "03", label: "Mars" },
-  { value: "04", label: "Avril" },
-  { value: "05", label: "Mai" },
-  { value: "06", label: "Juin" },
-  { value: "07", label: "Juillet" },
-  { value: "08", label: "Août" },
-  { value: "09", label: "Septembre" },
-  { value: "10", label: "Octobre" },
-  { value: "11", label: "Novembre" },
-  { value: "12", label: "Décembre" },
+  { value: "01", label: "يناير" },
+  { value: "02", label: "فبراير" },
+  { value: "03", label: "مارس" },
+  { value: "04", label: "أبريل" },
+  { value: "05", label: "ماي" },
+  { value: "06", label: "يونيو" },
+  { value: "07", label: "يوليوز" },
+  { value: "08", label: "غشت" },
+  { value: "09", label: "شتنبر" },
+  { value: "10", label: "أكتوبر" },
+  { value: "11", label: "نونبر" },
+  { value: "12", label: "دجنبر" },
 ];
 
 type PreviewWithRule = {
@@ -247,12 +247,12 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     Boolean(subjectId) && !isPastMonth && Boolean(validPreview) && !pending;
 
   const primaryButtonLabel = pending
-    ? "Enregistrement…"
+    ? "كنسجلو…"
     : shouldCollect
-      ? `Encaisser ${formatDh(amountToCollect)}`
+      ? `خلّص ${formatDh(amountToCollect)}`
       : shouldRefund
-        ? `Retirer et rembourser ${formatDh(amountToRefund)}`
-        : "Confirmer";
+        ? `حيد ورجّع ${formatDh(amountToRefund)}`
+        : "أكّد";
 
   return (
     <div
@@ -268,14 +268,14 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
         <div className="modal-head">
           <h2 id="subject-change-modal-title">
             {mode === "add"
-              ? "Ajouter une matière"
-              : `Retirer ${targetSubject?.name ?? "une matière"}`}
+              ? "زيد مادة"
+              : `حيد ${targetSubject?.name ?? "مادة"}`}
           </h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label="سد"
             disabled={pending}
           >
             ×
@@ -307,12 +307,12 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           {mode === "add" ? (
             addableSubjects.length === 0 ? (
               <p className="muted">
-                Cet élève est déjà inscrit à toutes les matières disponibles pour son niveau.
+                هاد التلميذ كيقرا كاع المواد ديال المستوى ديالو.
               </p>
             ) : (
               <>
                 <label className="field">
-                  Matière à ajouter
+                  شمن مادة نزيدو؟
                   <select
                     value={subjectId}
                     onChange={(e) => setSubjectId(e.target.value)}
@@ -328,7 +328,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
                 {matchingGroups.length > 0 ? (
                   <label className="field">
-                    Professeur / cours
+                    الأستاذ
                     <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                       {matchingGroups.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -342,12 +342,12 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             )
           ) : (
             <p className="modal-subject-banner">
-              Matière concernée : <strong>{targetSubject?.name ?? "—"}</strong>
+              المادة: <strong>{targetSubject?.name ?? "—"}</strong>
             </p>
           )}
 
           <fieldset className="month-picker-fieldset">
-            <legend>À partir de quel mois ?</legend>
+            <legend>من شمن شهر؟</legend>
             <div className="month-choice-grid">
               <label
                 className={`month-choice-card${monthChoice === "current" ? " is-selected" : ""}`}
@@ -360,7 +360,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                   onChange={() => setMonthChoice("current")}
                 />
                 <span>
-                  <strong>Ce mois-ci</strong>
+                  <strong>هاد الشهر</strong>
                   <small>{formatMonth(currentMonth)}</small>
                 </span>
               </label>
@@ -376,7 +376,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                   onChange={() => setMonthChoice("next")}
                 />
                 <span>
-                  <strong>Le mois prochain</strong>
+                  <strong>الشهر الجاي</strong>
                   <small>{formatMonth(nextMonth)}</small>
                 </span>
               </label>
@@ -392,8 +392,8 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                   onChange={() => setMonthChoice("custom")}
                 />
                 <span>
-                  <strong>Choisir un autre mois</strong>
-                  <small>Ex. mars 2027</small>
+                  <strong>شهر آخر</strong>
+                  <small>مثلا مارس 2027</small>
                 </span>
               </label>
             </div>
@@ -401,7 +401,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             {monthChoice === "custom" ? (
               <div className="custom-month-row">
                 <label className="field">
-                  Mois
+                  الشهر
                   <select value={customMonth} onChange={(e) => setCustomMonth(e.target.value)}>
                     {MONTHS_FR.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -411,7 +411,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                   </select>
                 </label>
                 <label className="field">
-                  Année
+                  العام
                   <select value={customYear} onChange={(e) => setCustomYear(e.target.value)}>
                     {years.map((y) => (
                       <option key={y} value={String(y)}>
@@ -424,13 +424,13 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             ) : null}
 
             {isPastMonth ? (
-              <p className="form-err">Choisissez le mois en cours ou un mois futur.</p>
+              <p className="form-err">ختار هاد الشهر ولا شهر جاي.</p>
             ) : null}
           </fieldset>
 
           {mode === "add" && monthChoice === "current" ? (
             <label className="field">
-              Date d&apos;ajout de la matière
+              نهار زيادة المادة
               <input
                 type="date"
                 value={effectiveOn}
@@ -450,20 +450,19 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                 <span>{preview.dateRule.rule.label}</span>
               </div>
               <dl className="prorata-grid">
-                <div><dt>Date effective</dt><dd>{formatDay(effectiveOn)}</dd></div>
-                <div><dt>Tarif mensuel normal</dt><dd>{formatDh(preview.dateRule.added)}</dd></div>
-                <div><dt>Facturé pour cette matière</dt><dd>{formatDh(preview.dateRule.charge)}</dd></div>
-                <div><dt>Mois couverts</dt><dd>{preview.dateRule.coveredMonths.map((m) => formatMonth(m)).join(" + ")}</dd></div>
-                <div className="is-strong"><dt>À encaisser maintenant</dt><dd>{formatDh(preview.newRemaining)}</dd></div>
-                <div><dt>Reste à payer ensuite</dt><dd>{formatDh(0)}</dd></div>
+                <div><dt>النهار اللي غيبدا</dt><dd>{formatDay(effectiveOn)}</dd></div>
+                <div><dt>الثمن العادي فالشهر</dt><dd>{formatDh(preview.dateRule.added)}</dd></div>
+                <div><dt>ثمن هاد المادة</dt><dd>{formatDh(preview.dateRule.charge)}</dd></div>
+                <div><dt>على شمن شهورة</dt><dd>{preview.dateRule.coveredMonths.map((m) => formatMonth(m)).join(" + ")}</dd></div>
+                <div className="is-strong"><dt>خاصو يخلّص دابا</dt><dd>{formatDh(preview.newRemaining)}</dd></div>
+                <div><dt>شحال يبقى من بعد</dt><dd>{formatDh(0)}</dd></div>
               </dl>
               {preview.dateRule.rule.rule === "two_months" ? (
                 <p className="prorata-note">
-                  Rien n&apos;est facturé pour la fin de {formatMonth(currentMonth)}. En {formatMonth(preview.dateRule.rule.billedMonth)}, cette matière est déjà payée ;
-                  les autres matières ({formatDh(preview.dateRule.nextMonthOthers)}) restent dues à leur échéance normale.
+                  ما كيتحسب والو على آخر {formatMonth(currentMonth)}. ف {formatMonth(preview.dateRule.rule.billedMonth)}، هاد المادة مخلصة؛ المواد الآخرين ({formatDh(preview.dateRule.nextMonthOthers)}) كيتخلصو فالوقت ديالهم.
                 </p>
               ) : preview.dateRule.rule.rule === "half" ? (
-                <p className="prorata-note">À partir de {formatMonth(shiftMonth(currentMonth, 1))}, le tarif normal de {formatDh(preview.dateRule.added)} s&apos;applique.</p>
+                <p className="prorata-note">من {formatMonth(shiftMonth(currentMonth, 1))}، الثمن العادي {formatDh(preview.dateRule.added)} هو اللي كيتحسب.</p>
               ) : null}
             </div>
           ) : null}
@@ -471,45 +470,45 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           {/* Live confirmation preview */}
           {preview && "empty" in preview && preview.empty ? (
             <p className="form-err">
-              L&apos;élève doit conserver au moins une matière (ou archivez la fiche).
+              خاص التلميذ تبقى عندو مادة وحدة على الأقل (ولا خرّجو من السنتر).
             </p>
           ) : preview && "unsupported" in preview && preview.unsupported ? (
             <p className="form-err">
-              Aucun tarif n&apos;est configuré pour cette combinaison de matières.
+              ما كاينش ثمن لهاد المواد مجموعين.
             </p>
           ) : validPreview ? (
             <div className="preview-box">
               <div className="preview-row">
-                <span>Mois d&apos;application</span>
+                <span>من شهر</span>
                 <strong>{formatMonth(effectiveMonth)}</strong>
               </div>
               {effectiveMonth > currentMonth ? (
                 <p className="preview-note">
                   {mode === "remove"
-                    ? `${targetSubject?.name} reste active jusqu'en ${formatMonth(shiftMonth(effectiveMonth, -1))} et sera retirée à partir de ${formatMonth(effectiveMonth)}.`
-                    : `${targetSubject?.name} et le nouveau tarif s'appliqueront à partir de ${formatMonth(effectiveMonth)}.`}
+                    ? `${targetSubject?.name} غتبقى حتى ${formatMonth(shiftMonth(effectiveMonth, -1))} وغتحيد من ${formatMonth(effectiveMonth)}.`
+                    : `${targetSubject?.name} والثمن الجديد غيبداو من ${formatMonth(effectiveMonth)}.`}
                   {shouldCollect
-                    ? ` Le paiement reçu aujourd'hui sera rattaché à ${formatMonth(effectiveMonth)}.`
-                    : " Les paiements existants sont conservés."}
+                    ? ` اللي خلّص اليوم غيتحسب ف ${formatMonth(effectiveMonth)}.`
+                    : " اللي خلّص من قبل كيبقى."}
                 </p>
               ) : null}
               {canSeeMoney ? (
                 <>
                   <div className="preview-row">
-                    <span>Nouveau tarif mensuel ({validPreview.pricing.planLabel})</span>
+                    <span>الثمن الجديد فالشهر ({validPreview.pricing.planLabel})</span>
                     <strong className="money">{formatDh(validPreview.afterTotal)}</strong>
                   </div>
                   <div className="preview-payment-box">
                     <div className="preview-row">
-                      <span>Déjà payé ({formatMonth(effectiveMonth)})</span>
+                      <span>خلّص من قبل ({formatMonth(effectiveMonth)})</span>
                       <strong className="money">{formatDh(validPreview.paid)}</strong>
                     </div>
                     {validPreview.newOverpayment > 0 ? (
                       <div className="preview-row preview-highlight-over">
                         <span>
                           {mode === "remove"
-                            ? "À retirer des encaissements (remboursement)"
-                            : "Trop-perçu (paiements existants conservés)"}
+                            ? "خاصنا نرجعو ليه"
+                            : "خلّص كثر (كيبقى محفوظ)"}
                         </span>
                         <strong className="money">
                           {mode === "remove" ? `-${formatDh(validPreview.newOverpayment)}` : formatDh(validPreview.newOverpayment)}
@@ -517,13 +516,13 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                       </div>
                     ) : validPreview.newRemaining > 0 ? (
                       <div className="preview-row preview-highlight-due">
-                        <span>À encaisser maintenant</span>
+                        <span>خاصو يخلّص دابا</span>
                         <strong className="money">{formatDh(validPreview.newRemaining)}</strong>
                       </div>
                     ) : (
                       <div className="preview-row">
-                        <span>Solde du mois</span>
-                        <strong>Déjà réglé (0 DH)</strong>
+                        <span>حساب الشهر</span>
+                        <strong>مخلّص (0 درهم)</strong>
                       </div>
                     )}
                   </div>
@@ -534,7 +533,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
           {shouldCollect ? (
             <label className="field">
-              Mode de règlement
+              كيفاش خلّص
               <select
                 value={paymentMethod}
                 onChange={(e) =>
@@ -542,9 +541,9 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                 }
                 disabled={pending}
               >
-                <option value="cash">Espèces</option>
-                <option value="transfer">Virement</option>
-                <option value="check">Chèque</option>
+                <option value="cash">نقدا</option>
+                <option value="transfer">تحويل</option>
+                <option value="check">شيك</option>
               </select>
             </label>
           ) : null}
@@ -558,7 +557,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
               onClick={onClose}
               disabled={pending}
             >
-              Annuler
+              لغي
             </button>
             <button
               type="submit"

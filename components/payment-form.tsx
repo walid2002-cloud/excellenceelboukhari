@@ -54,45 +54,45 @@ export function PaymentForm({
     <StateForm action={recordPayment} className="form-grid">
       <span ref={anchorRef} hidden />
       <input type="hidden" name="idempotency_key" value={key} />
-      <label className="field">Élève
+      <label className="field">التلميذ
         <select value={studentId} onChange={(event) => { setStudentId(event.target.value); setInstallmentId(""); }}>
-          <option value="">Tous les élèves avec un reste</option>
+          <option value="">كاع اللي باقي ليهم</option>
           {students.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
-      <label className="field">Échéance
+      <label className="field">الشهر
         <select name="installment_id" value={selected?.id ?? ""} onChange={(event) => setInstallmentId(event.target.value)} required>
           {visible.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.studentName} · {formatMonth(item.periodMonth)} · {item.planName} · reste {formatDh(item.remaining)}
-              {item.status === "overdue" ? " · EN RETARD" : item.status === "paid" ? "" : " · impayé"}
+              {item.studentName} · {formatMonth(item.periodMonth)} · {item.planName} · باقي {formatDh(item.remaining)}
+              {item.status === "overdue" ? " · EN RETARD" : item.status === "paid" ? "" : " · ما تخلّصش"}
             </option>
           ))}
         </select>
       </label>
       {selected ? (
         <div className="card">
-          <p className="muted">Dû {formatDh(selected.amountDue)} · Encaissé {formatDh(selected.paid)} · Reste {formatDh(selected.remaining)}</p>
-          <p className="muted">Échéance {selected.dueDate} · {statusLabel(selected.status)}</p>
+          <p className="muted">خاصو {formatDh(selected.amountDue)} · خلّص {formatDh(selected.paid)} · باقي {formatDh(selected.remaining)}</p>
+          <p className="muted">الشهر {selected.dueDate} · {statusLabel(selected.status)}</p>
         </div>
-      ) : <p className="muted">Aucune échéance ouverte.</p>}
+      ) : <p className="muted">ما باقي والو.</p>}
       <div className="form-grid two">
-        <label className="field">Montant encaissé
+        <label className="field">شحال عطى
           <input name="amount" type="number" min={1} max={selected?.remaining ?? 1} required defaultValue={selected?.remaining ?? ""} key={selected?.id} />
         </label>
-        <label className="field">Date
+        <label className="field">النهار
           <input name="paid_on" type="date" defaultValue={todayInCasablanca()} max={todayInCasablanca()} required />
         </label>
-        <label className="field">Mode
+        <label className="field">كيفاش
           <select name="method" defaultValue="cash">
-            <option value="cash">Espèces</option>
-            <option value="transfer">Virement</option>
-            <option value="check">Chèque</option>
+            <option value="cash">نقدا</option>
+            <option value="transfer">تحويل</option>
+            <option value="check">شيك</option>
           </select>
         </label>
-        <label className="field">Note<textarea name="notes" /></label>
+        <label className="field">ملاحظة<textarea name="notes" /></label>
       </div>
-      <Submit variant="btn-rose">Encaisser</Submit>
+      <Submit variant="btn-rose">خلّص</Submit>
     </StateForm>
   );
 }

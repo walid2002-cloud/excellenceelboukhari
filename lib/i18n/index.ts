@@ -1,7 +1,5 @@
 export type { Locale, Messages } from "@/lib/i18n/messages";
 export {
-  LOCALE_COOKIE,
-  isLocale,
   messages,
 } from "@/lib/i18n/messages";
 export {

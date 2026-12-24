@@ -36,7 +36,7 @@ export function PhotoField({
         type="button"
         className="photo-preview"
         onClick={() => inputRef.current?.click()}
-        aria-label="Choisir une photo"
+        aria-label="ختار تصويرة"
       >
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -46,7 +46,7 @@ export function PhotoField({
         ) : (
           <span className="photo-placeholder">{initials(first || "?", last || "?")}</span>
         )}
-        <span className="photo-camera"><Camera size={16} /> Photo</span>
+        <span className="photo-camera"><Camera size={16} /> التصويرة</span>
       </button>
       <input
         ref={inputRef}
@@ -58,7 +58,7 @@ export function PhotoField({
         required={required && !hasPhoto && !preview}
         onChange={(event) => onPick(event.target.files?.[0] ?? null)}
       />
-      <p className="muted">Touchez pour prendre ou choisir une photo (JPEG, PNG, WebP).</p>
+      <p className="muted">كليكي باش تصوّر ولا تختار تصويرة.</p>
     </div>
   );
 }

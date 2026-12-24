@@ -1,3 +1,4 @@
+import { levelLabel } from "@/lib/format";
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { getGroupRoster, listGroups } from "@/lib/data";
@@ -108,7 +109,7 @@ export default async function AbsencesPage({
         }[]
       ).map((student) => {
         const name = `${student.first_name} ${student.last_name}`;
-        const message = `Salam, Excellence Elboukhari. Nous vous informons que ${name} était absent(e) au cours de ${group.subject.name} (${group.level.name}) le ${dayLabel}. Merci de nous contacter.`;
+        const message = `السلام، معاكم Excellence Elboukhari. كنخبروكم بلي ${name} غاب على حصة ${group.subject.name} (${group.level.name}) نهار ${dayLabel}. عافاكم تاصلو بينا.`;
         const monthHistory = historyByStudent.get(student.student_id) ?? [];
         return {
           studentId: student.student_id,
@@ -128,7 +129,7 @@ export default async function AbsencesPage({
       if (fallback) {
         rows = fallback.rows.map((student) => {
           const name = `${student.firstName} ${student.lastName}`;
-          const message = `Salam, Excellence Elboukhari. Nous vous informons que ${name} était absent(e) au cours de ${group.subject.name} (${group.level.name}) le ${dayLabel}. Merci de nous contacter.`;
+          const message = `السلام، معاكم Excellence Elboukhari. كنخبروكم بلي ${name} غاب على حصة ${group.subject.name} (${group.level.name}) نهار ${dayLabel}. عافاكم تاصلو بينا.`;
           const monthHistory = historyByStudent.get(student.studentId) ?? [];
           return {
             studentId: student.studentId,
@@ -150,9 +151,9 @@ export default async function AbsencesPage({
     <>
       <div className="page-head">
         <div>
-          <h1>Absences</h1>
+          <h1>الغياب</h1>
           <p className="lead">
-            {group ? `${group.level.name} · ${group.subject.name}` : "Aucune classe active"} · {formatDay(sessionDate)}
+            {group ? `${levelLabel(group.level.code)} · ${group.subject.name}` : "ما كاين حتى كروب خدام"} · {formatDay(sessionDate)}
           </p>
         </div>
         <div className="absence-head-actions">
@@ -164,7 +165,7 @@ export default async function AbsencesPage({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Exporter le mois (PDF)
+              هبّط الشهر (PDF)
             </a>
           ) : null}
         </div>
@@ -172,7 +173,7 @@ export default async function AbsencesPage({
 
       <section className="card absence-filter-card">
         <div className="absence-filter-group">
-          <span className="absence-filter-label">Classe</span>
+          <span className="absence-filter-label">الكروب</span>
           <div className="absence-chips">
             {levels.map((level) => {
               const active = selectedLevel?.id === level.id;
@@ -182,7 +183,7 @@ export default async function AbsencesPage({
                   href={`/absences?date=${sessionDate}&niveau=${level.id}`}
                   className={active ? "absence-chip is-active" : "absence-chip"}
                 >
-                  {level.code || level.name}
+                  {levelLabel(level.code)}
                 </Link>
               );
             })}
@@ -191,7 +192,7 @@ export default async function AbsencesPage({
 
         {levelGroups.length > 0 ? (
           <div className="absence-filter-group">
-            <span className="absence-filter-label">Matière</span>
+            <span className="absence-filter-label">المادة</span>
             <div className="absence-chips">
               {levelGroups.map((item) => {
                 const active = group?.id === item.id;
@@ -216,11 +217,11 @@ export default async function AbsencesPage({
           groupId={group.id}
           sessionDate={sessionDate}
           rows={rows}
-          monthLabel={`${group.level.code || group.level.name} · ${group.subject.name}`}
+          monthLabel={`${levelLabel(group.level.code)} · ${group.subject.name}`}
           levelCode={group.level.code}
         />
       ) : (
-        <p className="muted">Aucune classe active. Créez une classe dans Groupes.</p>
+        <p className="muted">ما كاين حتى كروب خدام. زيد كروب من «الكروبات».</p>
       )}
     </>
   );

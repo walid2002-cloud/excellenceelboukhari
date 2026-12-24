@@ -17,7 +17,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   ]);
   const chargeLines = new Map<string, number>();
   for (const row of expenses?.rows ?? []) {
-    const label = row.label?.trim() || row.categoryName || "Autre";
+    const label = row.label?.trim() || row.categoryName || "حاجة أخرى";
     chargeLines.set(label, (chargeLines.get(label) ?? 0) + row.amountDue);
   }
   const payroll = statement.payroll;
@@ -27,13 +27,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="page-head">
         <div>
-          <p className="kicker">Finances</p>
-          <h1>Bilan</h1>
-          <p className="lead">{formatMonth(month)} · solde {formatDh(cash.cashBalance)}</p>
+          <p className="kicker">الفلوس</p>
+          <h1>الحصيلة</h1>
+          <p className="lead">{formatMonth(month)} · باقي فالصندوق {formatDh(cash.cashBalance)}</p>
         </div>
       </div>
-      <MonthToolbar month={month} pdfHref={`/api/reports/bilan?mois=${mois}`} pdfLabel="Exporter le bilan">
-        <Link className="btn-ghost" href="/bilans/comparaison">Comparer deux mois</Link>
+      <MonthToolbar month={month} pdfHref={`/api/reports/bilan?mois=${mois}`} pdfLabel="هبّط الحصيلة">
+        <Link className="btn-ghost" href="/bilans/comparaison">قارن جوج شهورة</Link>
       </MonthToolbar>
 
       <MoneyBreakdown
@@ -46,34 +46,34 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <CollectionsChart series={series} focusMonth={month} />
 
-      <h2 className="tariff-section-title" style={{ marginTop: 18 }}>À venir</h2>
+      <h2 className="tariff-section-title" style={{ marginTop: 18 }}>جايين</h2>
       <section className="today-strip">
         <div className={statement.overdue.totalRemaining > 0 ? "today-card today-warn" : "today-card today-ok"}>
           <span className="today-text">
-            <span className="today-label">Impayés élèves</span>
+            <span className="today-label">اللي باقي عند التلامذ</span>
             <strong>{formatDh(statement.overdue.totalRemaining)}</strong>
-            <span className="today-sub">à encaisser</span>
+            <span className="today-sub">باقي يتخلّص</span>
           </span>
         </div>
         <div className="today-card">
           <span className="today-text">
-            <span className="today-label">Salaires restant à verser</span>
+            <span className="today-label">الخلصات اللي باقا تتعطى</span>
             <strong>{formatDh(payroll?.totals.remaining ?? 0)}</strong>
-            <span className="today-sub">versé {formatDh(cash.teacherPaid)}</span>
+            <span className="today-sub">تعطى {formatDh(cash.teacherPaid)}</span>
           </span>
         </div>
         <div className="today-card">
           <span className="today-text">
-            <span className="today-label">Charges restant à payer</span>
+            <span className="today-label">المصاريف اللي باقا تتخلّص</span>
             <strong>{formatDh(cash.chargesRemaining)}</strong>
-            <span className="today-sub">payé {formatDh(cash.chargesPaid)}</span>
+            <span className="today-sub">تخلّص {formatDh(cash.chargesPaid)}</span>
           </span>
         </div>
         <div className="today-card">
           <span className="today-text">
-            <span className="today-label">Élèves actifs</span>
+            <span className="today-label">التلامذ اللي كيقراو</span>
             <strong>{statement.dashboard.activeStudents}</strong>
-            <span className="today-sub">ce mois</span>
+            <span className="today-sub">هاد الشهر</span>
           </span>
         </div>
       </section>
@@ -81,11 +81,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {payroll ? (
         <section className="card" style={{ marginTop: 16 }}>
           <div className="lrd-head">
-            <h2>Parts professeurs</h2>
+            <h2>خلصة الأساتذة</h2>
             <span className="muted">{policyLabel(payroll.policy)}</span>
           </div>
           <p className="muted" style={{ margin: "0 0 12px" }}>
-            Calculé {formatDh(payroll.totals.calculated)} · payable {formatDh(payroll.totals.payable)} · versé {formatDh(payroll.totals.paid)}
+            محسوب {formatDh(payroll.totals.calculated)} · خاصو يتخلّص {formatDh(payroll.totals.payable)} · تعطى {formatDh(payroll.totals.paid)}
           </p>
           <ul className="share-list">
             {[...payroll.teachers]
@@ -99,7 +99,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <span className="share-figures">
                       <strong>{formatDh(teacher.calculated)}</strong>
                       <span className={teacher.remaining > 0 ? "share-rest is-warn" : "share-rest is-ok"}>
-                        {teacher.remaining > 0 ? `reste ${formatDh(teacher.remaining)}` : "tout versé"}
+                        {teacher.remaining > 0 ? `reste ${formatDh(teacher.remaining)}` : "تعطى كلشي"}
                       </span>
                     </span>
                   </li>

@@ -48,52 +48,52 @@ export function LevelStatsBanner({
   const subjects = subjectStats(students);
 
   return (
-    <section className="lsb" aria-label={`Statistiques ${title}`}>
+    <section className="lsb" aria-label={`أرقام ${title}`}>
       <div className="lsb-glow" aria-hidden />
       <div className="lsb-head">
         <div>
-          <p className="lsb-kicker">Statistiques du mois</p>
+          <p className="lsb-kicker">أرقام الشهر</p>
           <p className="lsb-title">{subtitle}</p>
         </div>
-        <div className="lsb-rate" title="Élèves ayant tout payé ce mois">
+        <div className="lsb-rate" title="التلامذ اللي خلصو كلشي هاد الشهر">
           <strong>{paidRate}%</strong>
-          <span>payés</span>
+          <span>خلصو</span>
         </div>
       </div>
 
       <div className="lsb-kpis">
         <div className="lsb-kpi">
-          <span>Élèves</span>
+          <span>التلامذ</span>
           <strong>{total}</strong>
         </div>
         <div className="lsb-kpi">
-          <span>Payés</span>
+          <span>خلصو</span>
           <strong>{paidCount}</strong>
         </div>
         <div className="lsb-kpi">
-          <span>Non payés</span>
+          <span>ما خلصوش</span>
           <strong>{unpaidCount}</strong>
         </div>
         {canSeeMoney ? (
           <>
             <div className="lsb-kpi">
-              <span>Encaissé</span>
+              <span>خلّص</span>
               <strong>{formatDh(collected)}</strong>
             </div>
             <div className="lsb-kpi">
-              <span>Reste à encaisser</span>
+              <span>باقي يتخلّص</span>
               <strong>{formatDh(remaining)}</strong>
             </div>
           </>
         ) : null}
       </div>
-      <div className="lsb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={paidRate} aria-label="Taux de paiement">
+      <div className="lsb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={paidRate} aria-label="شحال فالمية خلصو">
         <span style={{ width: `${paidRate}%` }} />
       </div>
 
       {subjects.length > 0 ? (
         <>
-          <p className="lsb-section">Élèves par matière</p>
+          <p className="lsb-section">شحال من تلميذ فكل مادة</p>
           <div className="lsb-subjects">
             {subjects.map((subject) => {
               const share = total > 0 ? Math.round((subject.students / total) * 100) : 0;
@@ -107,7 +107,7 @@ export function LevelStatsBanner({
                     <span style={{ width: `${share}%` }} />
                   </div>
                   <p className="lsb-subject-meta">
-                    {share}% du niveau · {subject.paid} payé{subject.paid > 1 ? "s" : ""}
+                    {share}٪ من المستوى · {subject.paid} تخلّص
                   </p>
                 </div>
               );

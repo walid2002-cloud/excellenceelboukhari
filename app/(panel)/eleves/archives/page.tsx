@@ -28,7 +28,7 @@ export default async function ArchivedStudentsPage({
     <>
       <div className="page-head">
         <div>
-          <Link className="back-link" href="/eleves">← {locale === "ar" ? "الأفواج" : "Groupes"}</Link>
+          <Link className="back-link" href="/eleves">← الكروبات</Link>
           <h1>{sf.archivedTitle}</h1>
           <p className="lead" style={{ fontSize: 16 }}>
             <strong className="text-brand">{students.length}</strong>
@@ -39,8 +39,8 @@ export default async function ArchivedStudentsPage({
             type="search"
             name="q"
             defaultValue={q ?? ""}
-            placeholder={locale === "ar" ? "بحث…" : "Rechercher…"}
-            aria-label={locale === "ar" ? "بحث" : "Rechercher"}
+            placeholder="قلّب…"
+            aria-label="قلّب"
             style={{ maxWidth: 240 }}
           />
         </form>

@@ -30,7 +30,7 @@ export function TeacherSalaryChart({
           <h3 className="kpi-label">{labels.title}</h3>
           <p className="kpi-foot">{labels.hint}</p>
         </div>
-        <p className="kpi-value"><bdi><CountUp value={total} duration={1400} whenVisible /> <small>DH</small></bdi></p>
+        <p className="kpi-value"><bdi><CountUp value={total} duration={1400} whenVisible /> <small>درهم</small></bdi></p>
       </div>
       <ul className="tsc-list">
         {paid.map((row, index) => (
@@ -38,7 +38,7 @@ export function TeacherSalaryChart({
             <Link href={`/professeurs/${row.id}`} className="tsc-row">
               <span className="tsc-avatar" aria-hidden="true">{initials(row.name)}</span>
               <span className="tsc-name">{row.name}</span>
-              <strong className="tsc-amount"><bdi><CountUp value={row.amount} duration={1100 + index * 120} whenVisible /> DH</bdi></strong>
+              <strong className="tsc-amount"><bdi><CountUp value={row.amount} duration={1100 + index * 120} whenVisible /> درهم</bdi></strong>
               {bar(row.amount)}
             </Link>
           </li>
@@ -48,7 +48,7 @@ export function TeacherSalaryChart({
             <Link href="/charges" className="tsc-row">
               <span className="tsc-avatar" aria-hidden="true">?</span>
               <span className="tsc-name">{labels.unassigned}</span>
-              <strong className="tsc-amount"><bdi><CountUp value={salaries.unassigned} whenVisible /> DH</bdi></strong>
+              <strong className="tsc-amount"><bdi><CountUp value={salaries.unassigned} whenVisible /> درهم</bdi></strong>
               {bar(salaries.unassigned)}
             </Link>
           </li>

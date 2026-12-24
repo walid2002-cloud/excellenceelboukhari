@@ -9,12 +9,12 @@ export function RemoveMonthButton({ studentId, month, label }: { studentId: stri
   const [confirming, setConfirming] = useState(false);
   const [state, formAction, pending] = useActionState(removeUnpaidStartMonthAction, {} as ActionState);
 
-  if (state.ok) return <span className="pill pill-paid">Retiré</span>;
+  if (state.ok) return <span className="pill pill-paid">تحيد</span>;
 
   if (!confirming) {
     return (
       <button type="button" className="btn-quiet remove-month-trigger" onClick={() => setConfirming(true)}>
-        Retirer ce mois
+        حيد هاد الشهر
       </button>
     );
   }
@@ -23,12 +23,12 @@ export function RemoveMonthButton({ studentId, month, label }: { studentId: stri
     <form action={formAction} className="remove-month-form">
       <input type="hidden" name="student_id" value={studentId} />
       <input type="hidden" name="month" value={month} />
-      <span className="muted">Retirer {label} (facturé par erreur) ?</span>
+      <span className="muted">حيد {label} (محسوب بالغلط)؟</span>
       <button type="submit" className="btn-rose" disabled={pending}>
-        {pending ? "…" : "Oui, retirer"}
+        {pending ? "…" : "آه، حيدو"}
       </button>
       <button type="button" className="btn-quiet" onClick={() => setConfirming(false)} disabled={pending}>
-        Non
+        لا
       </button>
       {state.error ? <p className="form-error">{state.error}</p> : null}
     </form>
