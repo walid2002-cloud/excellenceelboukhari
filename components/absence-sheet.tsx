@@ -9,6 +9,7 @@ import type { ActionState } from "@/lib/result";
 export type AbsenceSheetRow = {
   studentId: string;
   name: string;
+  photoUrl?: string | null;
   parentPhone: string | null;
   studentPhone: string | null;
   paid: boolean;
@@ -230,6 +231,7 @@ function AbsenceLine({
   onChange?: (absent: boolean) => void;
 }) {
   const router = useRouter();
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [absent, setAbsent] = useState(row.absent);
   const [editingPhones, setEditingPhones] = useState(false);
   const hasPhone = Boolean(row.parentPhone || row.studentPhone);
@@ -260,7 +262,12 @@ function AbsenceLine({
   return (
     <li className={absent ? "absence-line is-absent" : "absence-line"}>
       <div className="absence-main">
-        <span className="absence-avatar" aria-hidden="true">{initialsOf(row.name)}</span>
+        <span className="absence-avatar" aria-hidden="true">
+          {row.photoUrl && !photoBroken ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={row.photoUrl} alt="" loading="lazy" onError={() => setPhotoBroken(true)} />
+          ) : initialsOf(row.name)}
+        </span>
         <div className="absence-main-text">
           <strong className="absence-name">{row.name}</strong>
           <div className="absence-tags">

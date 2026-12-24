@@ -161,6 +161,15 @@ export default async function AbsencesPage({
         });
       }
     }
+    // Les photos sont réservées à l'admin et à la secrétaire, comme sur les fiches.
+    if (isStaff(profile.role) && rows.length > 0) {
+      const { data: photos } = await supabase.from("students").select("id, photo_path").in("id", rows.map((row) => row.studentId)).not("photo_path", "is", null);
+      const paths = new Map((photos ?? []).map((row) => [row.id as string, row.photo_path as string]));
+      rows = rows.map((row) => {
+        const path = paths.get(row.studentId);
+        return path ? { ...row, photoUrl: `/api/photos/${row.studentId}?size=thumb&v=${encodeURIComponent(path)}` } : row;
+      });
+    }
   }
 
   return (
