@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import { expect, it } from "vitest";
 import { splitRuns, teacherSheetPdf } from "./teacher-sheet-pdf";
 
@@ -22,4 +24,12 @@ it("tient sur plusieurs pages, avec des noms longs, arabes ou accentués", async
   const bytes = await teacherSheetPdf({ teacher, rows, today: "2026-12-24" });
   if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(process.env.PDF_OUT, bytes);
   expect(bytes.length).toBeGreaterThan(20000);
+
+  // Une photo pour un élève sur deux, dont une illisible : le PDF sort quand même.
+  const photo = new Uint8Array(await sharp(readFileSync("public/brand/logo-sm.png")).resize(120, 120).flatten({ background: "#fff" }).jpeg().toBuffer());
+  const photos = new Map(rows.filter((_, index) => index % 2 === 0).map((row) => [row.studentId, photo]));
+  photos.set("1", new Uint8Array([1, 2, 3]));
+  const illustrated = await teacherSheetPdf({ teacher, rows, today: "2026-12-24", photos });
+  if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(`${process.env.PDF_OUT}.photos.pdf`, illustrated);
+  expect(illustrated.length).toBeGreaterThan(bytes.length + photo.length);
 });
