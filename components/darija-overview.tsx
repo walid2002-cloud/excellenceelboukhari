@@ -1,12 +1,13 @@
-import { DayDetails } from "@/components/day-details";
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, LogOut } from "lucide-react";
+import { AlertTriangle, ArrowRight, Crown, LogOut } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
+import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import type { Locale } from "@/lib/i18n/core";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -74,18 +75,19 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
   );
 }
 
-/** Page unique en darija, lecture seule : gros chiffres, une couleur par sens, bouton pour écouter. */
-export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
+/** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
+export function DarijaOverview({ overview, day, today, yesterday, isAdmin, locale }: {
   overview: DailyOverview;
   day: string;
   today: string;
   yesterday: boolean;
   isAdmin: boolean;
+  /** Langue de la carte du jour ; le reste de la page est en darija. */
+  locale: Locale;
 }) {
   const { teachers, net, owner } = overview;
   const gain = combinedGain(teachers);
   const month = monthAfterSalaries(overview);
-  const dayName = yesterday ? "البارح" : "اليوم";
   const first = `${today.slice(0, 7)}-01`;
 
   return (
@@ -98,42 +100,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
         {isAdmin ? <Link href="/" className="ch-back"><ArrowRight size={20} aria-hidden="true" /> رجع</Link> : null}
       </header>
 
-      <section className="ch-hero" aria-labelledby="ch-day">
-        <Title id="ch-day" date={formatDay(day, "ar-MA")}>
-          {dayName}
-        </Title>
-        <nav className="ch-switch" aria-label="النهار">
-          <Link href="/chouf" scroll={false} aria-current={yesterday ? undefined : "true"}>اليوم</Link>
-          <Link href="/chouf?jour=hier" scroll={false} aria-current={yesterday ? "true" : undefined}>البارح</Link>
-        </nav>
-        <div className="ch-day-grid" key={day}>
-          <div className={`ch-big${resultTone(overview.day.left)}`}>
-            <span className="ch-name">بقاو</span>
-            <Money value={overview.day.left} />
-            <span className="ch-hint">دخلو ناقص خرجو</span>
-          </div>
-          <div className="ch-moves">
-            <DayDetails tone="in" title={`التلامذ اللي تسجلو ${dayName}`} date={formatDay(day, "ar-MA")}
-              action="شوف شكون تسجّل" empty="ما تسجّل حتى تلميذ فهاد النهار"
-              rows={overview.registrations.map(({ name, level }) => ({ label: name, detail: level }))}
-              total={`عدد التلامذ اللي تسجلو: ${overview.registrations.length}`}>
-              <span className="ch-icon" aria-hidden="true"><ArrowDown size={26} strokeWidth={3} /></span>
-              <span className="ch-name">دخلو</span>
-              <Money value={overview.day.in} />
-              <span className="ch-hint">اللي خلّصو التلامذ</span>
-            </DayDetails>
-            <DayDetails tone="out" title={`مصاريف ${dayName}`} date={formatDay(day, "ar-MA")}
-              action="شوف المصاريف" empty="ما كاين حتى مصروف فهاد النهار"
-              rows={overview.dailyCharges.map(({ label, amount, date }) => ({ label: label + " · " + formatDay(date, "ar-MA"), detail: `${amount.toLocaleString("fr-FR")} درهم` }))}
-              total={`المجموع: ${overview.day.out.toLocaleString("fr-FR")} درهم`}>
-              <span className="ch-icon" aria-hidden="true"><ArrowUp size={26} strokeWidth={3} /></span>
-              <span className="ch-name">خرجو</span>
-              <Money value={overview.day.out} />
-              <span className="ch-hint">مصاريف السنتر بلا خلصة الأساتذة</span>
-            </DayDetails>
-          </div>
-        </div>
-      </section>
+      <TodayCard overview={overview} day={day} yesterday={yesterday} locale={locale} />
 
       <section className="ch-block" aria-labelledby="ch-month">
         <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}>

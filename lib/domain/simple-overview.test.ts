@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedGain, gainForOwner, monthAfterSalaries, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { combinedGain, gainForOwner, monthAfterSalaries, paymentsOfDay, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
@@ -196,5 +196,48 @@ describe("bloc du mois : charges et salaires des profs, sauf El Boukhari", () =>
 
   it("le reste du mois est égal au total du propriétaire", () => {
     expect(monthAfterSalaries(overview).left).toBe(overview.owner.total);
+  });
+});
+
+describe("carte du jour : entré, sorti, reste", () => {
+  const card = (entries: { amount: number; paidOn: string }[], charges: { amount: number; paidOn: string; categoryCode?: string }[], day = "2026-12-24") =>
+    computeSimpleOverview({ ...base, day, monthTo: day, entries, expenses: charges.map((row) => ({ categoryCode: "other", ...row })) }).day;
+
+  it("aucun mouvement : 0, 0, 0", () => {
+    expect(card([], [])).toEqual({ in: 0, out: 0, left: 0 });
+  });
+
+  it("entrées 0 et dépenses 250 : -250", () => {
+    expect(card([], [{ amount: 250, paidOn: "2026-12-24" }])).toEqual({ in: 0, out: 250, left: -250 });
+  });
+
+  it("entrées 1 000 et dépenses 250 : 750", () => {
+    expect(card([{ amount: 1000, paidOn: "2026-12-24" }], [{ amount: 250, paidOn: "2026-12-24" }])).toEqual({ in: 1000, out: 250, left: 750 });
+  });
+
+  it("un salaire de prof saisi dans les charges n'est pas une dépense du jour", () => {
+    expect(card([], [{ amount: 900, paidOn: "2026-12-24", categoryCode: "salaries" }]).out).toBe(0);
+  });
+
+  it("paiements juste avant et juste après minuit : chacun dans sa journée", async () => {
+    const { todayInCasablanca } = await import("@/lib/dates");
+    const entries = [
+      { amount: 300, paidOn: todayInCasablanca(new Date("2026-12-23T23:59:59Z")) },
+      { amount: 500, paidOn: todayInCasablanca(new Date("2026-12-24T00:00:00Z")) },
+    ];
+    expect(card(entries, [], "2026-12-23").in).toBe(300);
+    expect(card(entries, [], "2026-12-24").in).toBe(500);
+  });
+
+  it("le détail a une ligne par élève et sa somme est le total entré", () => {
+    const rows = [
+      { studentId: "b", name: "Sara", level: "2BAC", amount: 250, paidOn: "2026-12-24" },
+      { studentId: "a", name: "Adam", level: "3AC", amount: 150, paidOn: "2026-12-24" },
+      { studentId: "b", name: "Sara", level: "2BAC", amount: 100, paidOn: "2026-12-24" },
+      { studentId: "a", name: "Adam", level: "3AC", amount: 999, paidOn: "2026-12-23" },
+    ];
+    const lines = paymentsOfDay(rows, "2026-12-24");
+    expect(lines).toEqual([{ name: "Adam", level: "3AC", amount: 150 }, { name: "Sara", level: "2BAC", amount: 350 }]);
+    expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(card(rows, []).in);
   });
 });

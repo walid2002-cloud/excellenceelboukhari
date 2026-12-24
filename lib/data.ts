@@ -9,7 +9,7 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance } from "@/lib/domain/cashflow";
-import { attributeRevenue, computeSimpleOverview, overviewCharges, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2357,7 +2357,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
   const [entries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
     allRows((a, b) =>
       db.from("payments")
-        .select("id, amount_dh, paid_on, student_id, installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
+        .select("id, amount_dh, paid_on, student_id, student:students(first_name, last_name, level:levels(name)), installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
         .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
@@ -2453,6 +2453,13 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
   });
   return {
     ...overview,
+    dailyPayments: paymentsOfDay(entries.map((row) => ({
+      studentId: row.student_id as string,
+      name: [row.student?.first_name, row.student?.last_name].filter(Boolean).join(" "),
+      level: (row.student?.level?.name as string) ?? "",
+      amount: row.amount_dh as number,
+      paidOn: row.paid_on as string,
+    })), day),
     dailyCharges: movements.filter((row) => row.paidOn === day).map(({ label, amount, paidOn }) => ({ label, amount, date: paidOn })),
     registrations: students.map((student) => ({
       name: [student.first_name, student.last_name].filter(Boolean).join(" "),

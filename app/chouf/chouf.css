@@ -41,26 +41,26 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #100d45; }
 .ch-switch a { display: grid; place-items: center; min-height: 50px; border-radius: 12px; color: #cfccf5; font-size: 19px; font-weight: 700; }
 .ch-switch a[aria-current] { background: #fff; color: var(--night); }
-.ch-day-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 24px; margin-top: 20px; }
-.ch-big { display: grid; gap: 4px; }
-.ch-big .ch-name { font-size: 24px; }
-.ch-big .ch-money { font-size: clamp(48px, 7.4vw, 78px); line-height: 1.1; color: #fff; }
-.ch-big .ch-money small { font-size: .34em; }
-.ch-big.is-pos .ch-money { color: #6fe3bf; }
-.ch-big.is-neg .ch-money { color: #ffa08c; }
-.ch-big .ch-hint { color: #cfccf5; }
+.ch-day-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.ch-day-head h2 { margin: 0; font-size: clamp(23px, 5vw, 30px); line-height: 1.3; }
+.ch-hero .lang-switch { flex: none; height: 48px; color: var(--ink); }
+.ch-hero .lang-opt { min-width: 44px; height: 40px; }
 
-.ch-moves { display: grid; gap: 10px; }
-.ch-move { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 14px; width: 100%; padding: 14px 16px; border: 0; border-radius: 18px; font-family: inherit; text-align: start; cursor: pointer; transition: transform .15s ease; }
+/* Trois chiffres : entré, sorti, puis le reste, le plus grand. */
+.ch-three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; margin-top: 16px; }
+.ch-move, .ch-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 18px; border: 0; border-radius: 18px; text-align: start; }
+.ch-move { width: 100%; font-family: inherit; cursor: pointer; transition: transform .15s ease; }
 .ch-move:active { transform: scale(.985); }
-.ch-move .ch-icon { grid-row: 1 / 3; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px 5px 16px 5px; color: #fff; }
-.ch-move .ch-money { grid-column: 3; font-size: clamp(25px, 4vw, 32px); line-height: 1.2; }
-.ch-move .ch-hint { grid-column: 2; }
-.ch-action { grid-column: 3; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.ch-three .ch-name svg { display: inline; vertical-align: -4px; }
+.ch-move .ch-money { font-size: clamp(30px, 3.7vw, 42px); line-height: 1.2; }
+.ch-action { display: inline-flex; align-items: center; gap: 2px; margin-top: auto; padding-top: 4px; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+[dir="ltr"] .ch-action svg { transform: scaleX(-1); }
 .ch-in { background: #e2f7ef; color: #075e49; }
-.ch-in .ch-icon { background: #0f8f6f; }
 .ch-out { background: #ffeae6; color: #a12a14; }
-.ch-out .ch-icon { background: #d9472b; }
+.ch-box { justify-content: center; background: #fff; color: var(--ink); }
+.ch-box .ch-name { font-size: 22px; }
+.ch-box .ch-money { font-size: clamp(50px, 6.4vw, 74px); line-height: 1.1; }
+.ch-box .ch-money small { font-size: .36em; }
 
 .ch-block { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 24px; background: #fff; }
 
@@ -124,12 +124,13 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-exit button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 17px; cursor: pointer; }
 
 /* Détail du jour */
-.ch-detail { margin: auto; padding: 0; border: 0; width: min(460px, 92vw); max-height: 80dvh; border-radius: 24px; background: #fff; color: #15133a; text-align: right; }
+.ch-detail { margin: auto; padding: 0; border: 0; width: min(460px, 92vw); max-height: 80dvh; border-radius: 24px; background: #fff; color: #15133a; text-align: start; }
 .ch-detail::backdrop { background: rgb(16 13 69 / 60%); }
 .ch-detail header, .ch-detail li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; }
 .ch-detail header, .ch-detail footer { position: sticky; background: #efeeff; }
 .ch-detail header { top: 0; }
 .ch-detail h3 { margin: 0; font-size: 21px; font-weight: 700; }
+.ch-detail h4 { margin: 0; padding: 16px 20px 6px; font-size: 18px; font-weight: 700; }
 .ch-detail header small { font-size: 16px; }
 .ch-detail button { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #fff; cursor: pointer; }
 .ch-detail ul { margin: 0; padding: 0; list-style: none; }
@@ -140,10 +141,11 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 
 @media (max-width: 760px) {
   .ch-hero, .ch-block { padding: 18px 16px; }
-  .ch-day-grid, .ch-win { grid-template-columns: minmax(0, 1fr); }
-  .ch-day-grid { gap: 18px; }
-  .ch-big { justify-items: center; text-align: center; }
-  .ch-big .ch-money { font-size: clamp(46px, 16vw, 72px); }
+  .ch-three, .ch-win { grid-template-columns: minmax(0, 1fr); }
+  .ch-three { gap: 10px; }
+  .ch-move, .ch-box { padding: 14px 16px; gap: 2px; }
+  .ch-move .ch-money { font-size: clamp(32px, 10.5vw, 44px); }
+  .ch-box .ch-money { font-size: clamp(44px, 15.5vw, 72px); }
   .ch-win { gap: 8px; }
   .ch-total .ch-money { font-size: clamp(38px, 12.5vw, 60px); }
   .ch-month { grid-template-columns: 1fr 1fr; align-items: start; }
@@ -156,9 +158,6 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 }
 @media (max-width: 480px) {
   .ch-logo { width: 60px; }
-  .ch-move { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }
-  .ch-move .ch-icon { grid-row: 1 / 5; align-self: center; }
-  .ch-move > :not(.ch-icon) { grid-column: 2; justify-content: flex-start; }
   /* Sur téléphone, le détail monte du bas de l'écran, près du pouce. */
   .ch-detail { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
 }

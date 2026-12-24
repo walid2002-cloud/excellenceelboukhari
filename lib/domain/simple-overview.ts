@@ -198,7 +198,22 @@ export function overviewCharges(rows: AdminCharge[]) {
   });
 }
 
+export type DayPayment = { name: string; level: string; amount: number };
+
+/** Paiements d'un jour, une ligne par élève : la somme des lignes est le total entré ce jour-là. */
+export function paymentsOfDay(rows: { studentId: string; name: string; level: string; amount: number; paidOn: string }[], day: string): DayPayment[] {
+  const students = new Map<string, DayPayment>();
+  for (const { studentId, name, level, amount, paidOn } of rows) {
+    if (paidOn !== day) continue;
+    const line = students.get(studentId) ?? { name, level, amount: 0 };
+    line.amount += amount;
+    students.set(studentId, line);
+  }
+  return [...students.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
 export type DailyOverview = SimpleOverview & {
+  dailyPayments: DayPayment[];
   registrations: { name: string; level: string }[];
   dailyCharges: { label: string; amount: number; date: string }[];
 };
