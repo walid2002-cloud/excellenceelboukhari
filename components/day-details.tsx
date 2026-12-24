@@ -11,10 +11,9 @@ const Lines = ({ rows }: { rows: Line[] }) => (
   ))}</ul>
 );
 
-export function DayDetails({ tone, title, date, action, children, rows, empty, total, extra, dir, close }: {
+export function DayDetails({ tone, title, date, action, children, rows, empty, total, extra }: {
   tone: "in" | "out"; title: string; date: string; action: string; children: ReactNode;
   rows: Line[]; empty: string; total: string; extra?: { title: string; rows: Line[] };
-  dir: "ltr" | "rtl"; close: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -25,11 +24,11 @@ export function DayDetails({ tone, title, date, action, children, rows, empty, t
         {children}
         <span className="ch-action">{action}<ChevronLeft size={16} aria-hidden="true" /></span>
       </button>
-      <dialog ref={dialog} className="ch-detail" aria-labelledby={heading} dir={dir}
+      <dialog ref={dialog} className="ch-detail" aria-labelledby={heading} dir="rtl"
         onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
         <header>
           <div><h3 id={heading}>{title}</h3><small>{date}</small></div>
-          <button type="button" aria-label={close} onClick={() => dialog.current?.close()}><X /></button>
+          <button type="button" aria-label="سدّ" onClick={() => dialog.current?.close()}><X /></button>
         </header>
         {rows.length ? <Lines rows={rows} /> : <p>{empty}</p>}
         {extra ? <><h4>{extra.title}</h4><Lines rows={extra.rows} /></> : null}

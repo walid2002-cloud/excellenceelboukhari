@@ -7,7 +7,6 @@ import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
 import { formatDay } from "@/lib/dates";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
-import type { Locale } from "@/lib/i18n/core";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -76,14 +75,12 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
 }
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
-export function DarijaOverview({ overview, day, today, yesterday, isAdmin, locale }: {
+export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
   overview: DailyOverview;
   day: string;
   today: string;
   yesterday: boolean;
   isAdmin: boolean;
-  /** Langue de la carte du jour ; le reste de la page est en darija. */
-  locale: Locale;
 }) {
   const { teachers, net, owner } = overview;
   const gain = combinedGain(teachers);
@@ -100,7 +97,7 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin, local
         {isAdmin ? <Link href="/" className="ch-back"><ArrowRight size={20} aria-hidden="true" /> رجع</Link> : null}
       </header>
 
-      <TodayCard overview={overview} day={day} yesterday={yesterday} locale={locale} />
+      <TodayCard overview={overview} day={day} yesterday={yesterday} />
 
       <section className="ch-block" aria-labelledby="ch-month">
         <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}>

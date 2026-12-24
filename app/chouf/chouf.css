@@ -41,10 +41,6 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #100d45; }
 .ch-switch a { display: grid; place-items: center; min-height: 50px; border-radius: 12px; color: #cfccf5; font-size: 19px; font-weight: 700; }
 .ch-switch a[aria-current] { background: #fff; color: var(--night); }
-.ch-day-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.ch-day-head h2 { margin: 0; font-size: clamp(23px, 5vw, 30px); line-height: 1.3; }
-.ch-hero .lang-switch { flex: none; height: 48px; color: var(--ink); }
-.ch-hero .lang-opt { min-width: 44px; height: 40px; }
 
 /* Trois chiffres : entré, sorti, puis le reste, le plus grand. */
 .ch-three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; margin-top: 16px; }
@@ -54,7 +50,6 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-three .ch-name svg { display: inline; vertical-align: -4px; }
 .ch-move .ch-money { font-size: clamp(30px, 3.7vw, 42px); line-height: 1.2; }
 .ch-action { display: inline-flex; align-items: center; gap: 2px; margin-top: auto; padding-top: 4px; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-[dir="ltr"] .ch-action svg { transform: scaleX(-1); }
 .ch-in { background: #e2f7ef; color: #075e49; }
 .ch-out { background: #ffeae6; color: #a12a14; }
 .ch-box { justify-content: center; background: #fff; color: var(--ink); }
