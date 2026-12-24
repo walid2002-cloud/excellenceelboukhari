@@ -104,33 +104,23 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
           هاد الشهر
         </Title>
         <dl className="ch-month">
-          <div className="t-in">
-            <dt>دخلو</dt>
+          <div className="ch-in">
+            <dt>ها شحال دخل</dt>
             <dd><Money value={month.in} /></dd>
           </div>
-          <div className="t-out">
-            <dt>مصاريف السنتر</dt>
+          <div className="ch-out">
+            <dt>ها شحال خرج</dt>
             <dd><Money value={month.charges} /></dd>
           </div>
-          <div className="t-pay">
+          <div className="ch-pay">
             <dt>خلصة الأساتذة <small>من غير البوخاري</small></dt>
             <dd><Money value={month.salaries} /></dd>
           </div>
-          <div className={`ch-month-left${resultTone(month.left)}`}>
-            <dt>بقاو <small>من بعد المصاريف والخلصة</small></dt>
+          <div className={month.left < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
+            <dt>ها شحال ربحت</dt>
             <dd><Money value={month.left} /></dd>
           </div>
         </dl>
-        {/* Toute la barre = l'argent entré : charges, puis salaires, puis ce qui reste. */}
-        {month.in > 0 ? (
-          <InView className="ch-flow">
-            <span className="ch-bar is-tall" aria-hidden="true">
-              <i className="is-out" style={{ flexGrow: month.charges }} />
-              <i className="is-pay" style={{ flexGrow: month.salaries }} />
-              <i style={{ flexGrow: Math.max(0, month.left) }} />
-            </span>
-          </InView>
-        ) : null}
       </section>
 
       <section className="ch-block" aria-labelledby="ch-all">
