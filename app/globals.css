@@ -929,7 +929,7 @@ html[dir="rtl"] .nav-section-title .chev.open {
 }
 @media (min-width: 960px) {
   /* dir=rtl place déjà la 1re colonne à droite : ne pas inverser les largeurs. */
-  .app-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+  .app-shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); }
   .sidebar { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
   .hide-desktop { display: none !important; }
   .page { padding: 22px 24px 40px; }
