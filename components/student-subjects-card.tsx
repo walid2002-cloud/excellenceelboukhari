@@ -107,7 +107,7 @@ export function StudentSubjectsCard({
             {resolvedPricing?.isPack ? (
               <span className="sf-pack-pill">
                 {resolvedPricing.packName}
-                {canSeeMoney ? ` · ${formatDh(currentMonthlyDue)} / mois` : ""}
+                {canSeeMoney ? ` · ${formatDh(currentMonthlyDue)} فالشهر` : ""}
               </span>
             ) : null}
           </div>

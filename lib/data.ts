@@ -142,6 +142,8 @@ export type StudentListItem = {
   monthly: number;
   paid: number;
   groups: string;
+  /** Groupe d'horaire choisi (SVT 2BAC), s'il y en a un. */
+  slotId: string | null;
   paymentStatus: InstallmentStatus | "none";
 };
 
@@ -167,7 +169,7 @@ export async function listStudents(
   let query = db
     .from("students")
     .select(
-      "id, first_name, last_name, photo_path, status, enrolled_on, parent_name, parent_phone, level:levels(id, code, name, color, sort_order), enrollments(monthly_amount_dh, start_month, end_month, plan:plans(name, plan_subjects(subject:subjects(name)))), group_members(left_on, group:groups(name, subject:subjects(name)))",
+      "id, first_name, last_name, photo_path, status, enrolled_on, parent_name, parent_phone, level:levels(id, code, name, color, sort_order), enrollments(monthly_amount_dh, start_month, end_month, plan:plans(name, plan_subjects(subject:subjects(name)))), group_members(left_on, group_id, group:groups(name, subject:subjects(name)))",
     )
     .order("last_name");
   if (filters.status === "archived" || filters.status === "active") query = query.eq("status", filters.status);
@@ -239,6 +241,7 @@ export async function listStudents(
       .map((member) => member.group?.subject?.name ?? member.group?.name)
       .filter(Boolean)
       .join(" · ");
+    const slotId = (list(row.group_members).find((member) => member.left_on == null && slotById(member.group_id))?.group_id as string | undefined) ?? null;
     const level = row.level as Level;
     const monthly = open.reduce((sum, enrollment) => sum + (enrollment.monthly_amount_dh as number), 0);
     const paid = paidByStudent.get(row.id as string) ?? 0;
@@ -260,6 +263,7 @@ export async function listStudents(
       subjects: subjectNames.join(" · ") || "—",
       monthly,
       paid,
+      slotId,
       groups: groups || "Sans groupe",
       paymentStatus,
     };

@@ -1081,7 +1081,7 @@ export async function applyStudentSubjectChange(
       recordedReceipts.length > 0 ? ` · الوصل ${recordedReceipts[recordedReceipts.length - 1]}` : "";
     const covered =
       rpcInfo?.billing_rule === "two_months"
-        ? ` · couvre ${formatMonth(effectiveMonth)} et ${formatMonth(collectMonth)}`
+        ? ` · على ${formatMonth(effectiveMonth)} و${formatMonth(collectMonth)}`
         : rpcInfo?.billing_rule === "half"
           ? " · نص الثمن هاد الشهر"
           : "";

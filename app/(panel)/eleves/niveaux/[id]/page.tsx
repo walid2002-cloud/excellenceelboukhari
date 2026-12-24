@@ -93,6 +93,7 @@ export default async function LevelGroupPage({
           hasPhoto: student.hasPhoto,
           photoPath: student.photoPath,
           formula: student.formula,
+          slotId: student.slotId,
           monthly: student.monthly,
           paid: student.paid,
           paymentStatus: student.paymentStatus,

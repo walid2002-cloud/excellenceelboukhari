@@ -1,5 +1,6 @@
 "use client";
 
+import { slotById } from "@/lib/domain/class-slots";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDh, matchesStudentCode, studentCode } from "@/lib/format";
@@ -19,6 +20,7 @@ export type StudentRow = {
   lastName: string;
   parentPhone: string | null;
   hasPhoto: boolean;
+  slotId: string | null;
   photoPath: string | null;
   formula: string;
   monthly: number;
@@ -177,6 +179,7 @@ export function StudentSearchList({
         <div className="student-rows">
           {filtered.map((student) => {
             const st = statusMeta(student.paymentStatus);
+            const slot = slotById(student.slotId);
             const photoSrc = student.hasPhoto
               ? `/api/photos/${student.id}?size=thumb&v=${encodeURIComponent(student.photoPath ?? "1")}`
               : null;
@@ -199,13 +202,14 @@ export function StudentSearchList({
                     <div className="student-row-name">
                       <span className="student-id-pill">{studentCode(student.id, levelCode)}</span>
                       <strong>{student.lastName} {student.firstName}</strong>
+                      {slot ? <span className="slot-badge">{slot.subjectCode} · الكروب {slot.number} · <bdi dir="ltr">{slot.start}</bdi></span> : null}
                       {student.parentPhone ? (
                         <span className="student-row-phone"><bdi dir="ltr">{student.parentPhone}</bdi></span>
                       ) : null}
                     </div>
                     <p className="muted student-row-sub">
                       {student.formula}
-                      {canSeeMoney ? ` · ${formatDh(student.monthly)} / mois` : ""}
+                      {canSeeMoney ? ` · ${formatDh(student.monthly)} فالشهر` : ""}
                     </p>
                   </div>
                 </Link>

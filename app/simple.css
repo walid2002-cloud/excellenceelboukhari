@@ -191,3 +191,4 @@ html[dir="rtl"] .tariff-switch input:checked + .tariff-switch-track span { trans
 .slot-msg.is-error { color: #c0264b; }
 .nf-slots { display: grid; gap: 14px; margin-top: 6px; }
 .nf-slots .slot-hint { margin: 0; }
+.slot-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #e7f8f1; color: #0f5e47; font-size: 14px; font-weight: 700; white-space: nowrap; }
