@@ -8,6 +8,9 @@ type Figures = { in: number; out: number; left: number };
 
 export type RevenuePayment = { amount: number; studentId: string; levelCode: string; subjects: string[]; periodMonth: string };
 
+/** Ce qu'un paiement rapporte pour une matière : « payment » est sa place dans la liste reçue. */
+export type RevenuePart = { payment: number; teacherId: string | null; amount: number };
+
 /** Partage un montant selon des poids, en dirhams entiers, sans perdre ni créer un dirham. */
 export function splitAmount(amount: number, weights: number[]): number[] {
   const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -33,13 +36,14 @@ export function attributeRevenue(input: {
   payments: RevenuePayment[];
   singlePrice: Map<string, number>;
   teacherFor: (studentId: string, subject: string, periodMonth: string, levelCode: string) => string | null;
-}): { byTeacher: Map<string, number>; unattributed: number } {
+}): { byTeacher: Map<string, number>; unattributed: number; parts: RevenuePart[] } {
+  const allParts: RevenuePart[] = [];
   const byTeacher = new Map<string, number>();
   let unattributed = 0;
-  for (const payment of input.payments) {
+  input.payments.forEach((payment, position) => {
     if (payment.subjects.length === 0) {
       unattributed += payment.amount;
-      continue;
+      return;
     }
     const weights = payment.subjects.map((subject) => input.singlePrice.get(`${payment.levelCode}:${subject}`) ?? 0);
     const parts = weights.some((weight) => weight <= 0)
@@ -47,11 +51,12 @@ export function attributeRevenue(input: {
       : splitAmount(payment.amount, weights);
     payment.subjects.forEach((subject, index) => {
       const teacher = input.teacherFor(payment.studentId, subject, payment.periodMonth, payment.levelCode);
+      allParts.push({ payment: position, teacherId: teacher, amount: parts[index] });
       if (teacher) byTeacher.set(teacher, (byTeacher.get(teacher) ?? 0) + parts[index]);
       else unattributed += parts[index];
     });
-  }
-  return { byTeacher, unattributed };
+  });
+  return { byTeacher, unattributed, parts: allParts };
 }
 
 export type TeacherInput = {
@@ -66,7 +71,21 @@ export type TeacherInput = {
   paidOut: number;
   /** Montant par élève selon les règles (DH). */
   rates: number[];
+  /** Le calcul du salaire : montant par élève × nombre d'élèves payés. */
+  salaryParts?: SalaryPart[];
 };
+
+export type SalaryPart = { rate: number; count: number };
+
+/** Regroupe les parts dues par montant : « 200 × 64 », ou « 100 × 18 + 75 × 10 » pour un prof à deux niveaux. */
+export function salaryBreakdown(lines: { studentId: string; payable: number }[]): SalaryPart[] {
+  // Un prof qui donne deux matières au même élève : une seule ligne pour cet élève.
+  const students = new Map<string, number>();
+  lines.forEach((line) => students.set(line.studentId, (students.get(line.studentId) ?? 0) + line.payable));
+  const counts = new Map<number, number>();
+  [...students.values()].filter((value) => value > 0).forEach((value) => counts.set(value, (counts.get(value) ?? 0) + 1));
+  return [...counts].map(([rate, count]) => ({ rate, count })).sort((a, b) => b.rate - a.rate);
+}
 
 export type SimpleTeacher = TeacherInput & {
   unpaidStudents: number;

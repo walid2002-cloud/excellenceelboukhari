@@ -106,6 +106,8 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-prof-name strong svg { display: inline; margin-inline-end: 6px; vertical-align: -3px; color: #a36a00; }
 .ch-prof-name em { display: inline-block; margin-inline-start: 6px; padding: 2px 10px; border-radius: 999px; background: var(--gold); color: var(--night); font-size: 15px; font-style: normal; }
 .ch-prof-name > span { display: block; font-size: 17px; color: var(--soft); }
+.ch-prof-name .ch-pdf { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 6px 16px; border-radius: 999px; background: #4338ca; color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; transition: background .15s; }
+.ch-prof-name .ch-pdf:hover { background: var(--night); }
 .ch-paid p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 6px 0 0; font-size: 16px; }
 .ch-gain { display: grid; justify-items: end; }
 .ch-gain > span:first-child { font-size: 16px; color: var(--soft); text-align: end; }

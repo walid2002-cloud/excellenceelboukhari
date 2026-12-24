@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Crown, LogOut } from "lucide-react";
+import { AlertTriangle, ArrowRight, Crown, FileDown, LogOut } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
@@ -46,6 +46,9 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
           {teacher.isOwner ? <em>مول السنتر</em> : null}
         </strong>
         <span>{studentsInDarija(teacher.students)}</span>
+        <a className="ch-pdf" href={`/chouf/pdf/${teacher.id}`} download aria-label={`هبّط PDF ديال التلامذ ديال ${teacher.name}`}>
+          <FileDown size={20} aria-hidden="true" /> <bdi>PDF</bdi> ديال التلامذ
+        </a>
       </div>
       <div className="ch-paid">
         <span className="ch-bar" aria-hidden="true"><i style={{ width: `${share(teacher.paidStudents, teacher.students)}%` }} /></span>
@@ -67,7 +70,12 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
               <dd><Money value={teacher.revenue} /></dd>
             </div>
             <div className="ch-pay">
-              <dt>الخلصة ديالو</dt>
+              <dt>
+                الخلصة ديالو
+                {teacher.salaryParts?.map((part) => (
+                  <small key={part.rate}><bdi dir="ltr">{part.rate}</bdi> درهم × <bdi dir="ltr">{part.count}</bdi> {part.count > 10 ? "تلميذ" : "تلامذ"}</small>
+                ))}
+              </dt>
               <dd><Money value={teacher.salary} /></dd>
             </div>
             <div className={gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>

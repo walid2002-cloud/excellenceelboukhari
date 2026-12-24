@@ -27,7 +27,7 @@ const MUTED = rgb(92 / 255, 88 / 255, 138 / 255);
 
 type Column = { title: string; width: number; align?: "left" | "right" };
 
-function asset(relative: string): Buffer {
+export function asset(relative: string): Buffer {
   const roots = [process.cwd(), path.resolve(process.cwd(), ".."), "/var/task"];
   const found = roots.map((root) => path.join(root, relative)).find((candidate) => existsSync(candidate));
   if (!found) throw new Error(`Fichier manquant pour le PDF : ${relative}`);

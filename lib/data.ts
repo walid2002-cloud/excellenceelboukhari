@@ -10,7 +10,8 @@ import {
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
-import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
+import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { teacherSheetRows, type SheetRow } from "@/lib/domain/teacher-sheet";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2368,6 +2369,17 @@ export type TeacherFollowUp = {
 
 /** Lecture serveur réservée à requireViewer : détail limité au jour choisi. */
 export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview> {
+  return (await loadSimpleOverview(db, day, today)).overview;
+}
+
+/** Les élèves d'un prof ce mois-ci : mêmes données et mêmes règles que la page, pour que les totaux soient identiques. */
+export async function getTeacherSheet(db: Db, teacherId: string, today: string): Promise<{ teacher: SimpleTeacher; rows: SheetRow[] } | null> {
+  const { overview, lines, payments, parts } = await loadSimpleOverview(db, today, today);
+  const teacher = overview.teachers.find((item) => item.id === teacherId);
+  return teacher ? { teacher, rows: teacherSheetRows({ teacherId, lines, payments, parts }) } : null;
+}
+
+async function loadSimpleOverview(db: Db, day: string, today: string) {
   const month = `${today.slice(0, 7)}-01`;
   const from = day < month ? day : month;
   const [entries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
@@ -2414,14 +2426,16 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
     return (hit?.group.teacher_id as string) ?? null;
   };
   const monthPayments = entries.filter((row) => row.paid_on >= month);
-  const revenue = attributeRevenue({
-    payments: monthPayments.map((row) => ({
+  const payments = monthPayments.map((row) => ({
+      name: [row.student?.last_name, row.student?.first_name].filter(Boolean).join(" "),
       amount: row.amount_dh as number,
       studentId: row.student_id as string,
       levelCode: (row.installment?.enrollment?.plan?.level?.code as string) ?? "",
       subjects: list(row.installment?.enrollment?.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
       periodMonth: (row.installment?.period_month as string) ?? month,
-    })),
+  }));
+  const revenue = attributeRevenue({
+    payments,
     singlePrice,
     teacherFor,
   });
@@ -2448,6 +2462,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
       revenue: revenue.byTeacher.get(id) ?? 0,
       salary: own.reduce((sum, line) => sum + line.payable, 0),
       paidOut: payouts + (charges.get(id) ?? 0),
+      salaryParts: salaryBreakdown(own),
       rates: [...new Set(own.map((line) => line.calculated))].sort((a, b) => b - a),
     };
   });
@@ -2467,7 +2482,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
       ...report.lines.filter(line => line.unassigned).map(line => `${line.levelCode} ${line.subjectName} (الأستاذ ما تحددش)`),
     ])],
   });
-  return {
+  const daily: DailyOverview = {
     ...overview,
     dailyPayments: paymentsOfDay(entries.map((row) => ({
       studentId: row.student_id as string,
@@ -2482,6 +2497,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
       level: student.level?.name ?? "",
     })),
   };
+  return { overview: daily, lines: report.lines, payments, parts: revenue.parts };
 }
 
 export async function getTeacherFollowUp(db: Db, month: string): Promise<TeacherFollowUp[]> {

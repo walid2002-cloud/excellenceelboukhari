@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
     "/api/reports/[kind]": ["./assets/fonts/**", "./public/brand/logo.png"],
+    "/chouf/pdf/[id]": ["./assets/fonts/**", "./public/brand/logo.png"],
   },
   turbopack: {
     root: process.cwd(),
