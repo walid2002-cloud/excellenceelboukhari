@@ -7,6 +7,8 @@ import { formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { firstMonthAmount, prorationFor } from "@/lib/domain/proration";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { GroupItem, Level, Plan } from "@/lib/data";
+import { SlotButtons } from "@/components/slot-picker";
+import { slotsFor } from "@/lib/domain/class-slots";
 import { PhotoField } from "@/components/photo-field";
 import { StateForm, Submit } from "@/components/ui";
 
@@ -28,6 +30,7 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
   const [levelId, setLevelId] = useState(levels.some((level) => level.id === defaultLevelId) ? defaultLevelId! : "");
   const [selected, setSelected] = useState<string[]>([]);
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
+  const [slotId, setSlotId] = useState<string | null>(null);
   const [enrolledOn, setEnrolledOn] = useState(defaultEnrolledOn ?? todayInCasablanca());
 
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
@@ -35,6 +38,7 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
   const chosen = levelPlans.filter((plan) => selected.includes(plan.id));
   const subjectIds = [...new Set(chosen.flatMap((plan) => plan.subjects.map((subject) => subject.id)))];
+  const slots = slotsFor(levels.find((level) => level.id === levelId)?.code ?? "", chosen.flatMap((plan) => plan.subjects.map((subject) => subject.code)));
   const groupsOf = (subjectId: string) =>
     groups.filter((group) => group.active && group.level.id === levelId && group.subject.id === subjectId);
   // Un groupe par matière choisie : le seul qui existe, ou celui choisi dans la liste.
@@ -112,6 +116,14 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
               </select>
             </label>
           ))}
+          {slots.length > 0 ? (
+            <div className="nf-slots">
+              <h3>شمن كروب ديال <bdi>{slots[0].subjectCode}</bdi>؟</h3>
+              <SlotButtons slots={slots} value={slotId} onPick={(id) => setSlotId((now) => (now === id ? null : id))} />
+              <p className="slot-hint">إلا ما عارفش دابا، يقدر يختار من بعد.</p>
+              {slotId ? <input type="hidden" name="slot_id" value={slotId} /> : null}
+            </div>
+          ) : null}
           {chosen.map((plan) => <input key={plan.id} type="hidden" name="plan_id" value={plan.id} />)}
           {subjectIds.map((id) => groupFor(id)).filter(Boolean).map((id) => <input key={id} type="hidden" name="group_id" value={id} />)}
         </section>

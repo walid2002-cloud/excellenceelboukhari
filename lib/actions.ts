@@ -13,6 +13,7 @@ import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teacher
 import { dbMessage, formatDh } from "@/lib/format";
 import type { ActionState } from "@/lib/result";
 import { one } from "@/lib/result";
+import { placeInSlot } from "@/lib/class-slots";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { serviceKey } from "@/lib/supabase/env";
@@ -143,8 +144,20 @@ async function savePhoto(studentId: string, formData: FormData, previousPath: st
   return null;
 }
 
+/** Groupe d'horaire choisi ou changé sur la fiche de l'élève. */
+export async function saveStudentSlot(studentId: string, slotId: string): Promise<ActionState> {
+  const { profile } = await requireRoles(["admin", "secretary"]);
+  if (!UUID_RE.test(studentId)) return { error: "ما لقيناش التلميذ." };
+  const result = await placeInSlot(createAdminClient(), studentId, slotId, profile.id);
+  if (result.ok) {
+    revalidatePath(`/eleves/${studentId}`);
+    revalidatePath("/absences");
+  }
+  return result;
+}
+
 export async function createStudent(_state: ActionState, formData: FormData): Promise<ActionState> {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const planIds = formData.getAll("plan_id").map(String).filter(Boolean);
   const groupIds = formData.getAll("group_id").map(String).filter(Boolean);
   const { data, error } = await supabase.rpc("create_student", {
@@ -167,6 +180,9 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     });
     if (assigned.error) return { error: dbMessage(assigned.error), id: studentId };
   }
+  const slotId = String(formData.get("slot_id") ?? "");
+  // L'élève est déjà créé : si son groupe échoue, on ouvre sa fiche où il se choisit aussi.
+  if (slotId) await placeInSlot(createAdminClient(), studentId, slotId, profile.id).catch(() => null);
   // « Seulement ce mois » : on retire les mois suivants créés automatiquement (du plus récent au plus ancien).
   let onlyMonth = String(formData.get("only_month") ?? "");
   // Inscription après le 25 : la facturation démarre le mois suivant (qui couvre aussi la fin du mois).

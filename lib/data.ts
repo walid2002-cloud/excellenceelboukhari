@@ -9,6 +9,7 @@ import {
   type SharePolicy,
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
+import { mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { teacherSheetRows, type SheetRow } from "@/lib/domain/teacher-sheet";
@@ -565,7 +566,7 @@ export async function listLevelGroups(db: Db, levelId: string): Promise<GroupIte
         .order("start_time"),
     ),
   );
-  return groups.map((group) => ({
+  return groups.filter((group) => !slotById(group.id)).map((group) => ({
     id: group.id as string,
     name: group.name as string,
     weekday: group.weekday as number,
@@ -592,7 +593,8 @@ export type GroupItem = {
   count: number;
 };
 
-export async function listGroups(db: Db): Promise<GroupItem[]> {
+/** Les groupes d'horaire comptent dans leur groupe principal ; « withSlots » les montre à part (feuille d'absences). */
+export async function listGroups(db: Db, withSlots = false): Promise<GroupItem[]> {
   const [groups, members] = await Promise.all([
     must(
       db
@@ -603,10 +605,12 @@ export async function listGroups(db: Db): Promise<GroupItem[]> {
     must(db.from("group_members").select("group_id").is("left_on", null)),
   ]);
   const counts = new Map<string, number>();
+  const refs = list(groups).filter((group) => group.active).map((group) => ({ id: group.id as string, levelCode: group.level?.code as string, subjectCode: group.subject?.code as string }));
   list(members).forEach((member) => {
-    counts.set(member.group_id, (counts.get(member.group_id) ?? 0) + 1);
+    const id = withSlots ? (member.group_id as string) : mainGroupId(member.group_id, refs);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
   });
-  return list(groups).map((group) => ({
+  return list(groups).filter((group) => withSlots || !slotById(group.id)).map((group) => ({
     id: group.id as string,
     name: group.name as string,
     weekday: group.weekday as number,
@@ -966,7 +970,7 @@ export async function getTeacherRoster(
   ]);
   if (!teacherRow) return null;
 
-  let activeGroups = list(groups).filter((group) => group.level?.id && group.subject?.id);
+  let activeGroups = list(groups).filter((group) => !slotById(group.id) && group.level?.id && group.subject?.id);
   if (filter?.groupId) activeGroups = activeGroups.filter((group) => group.id === filter.groupId);
   if (filter?.levelId) activeGroups = activeGroups.filter((group) => group.level.id === filter.levelId);
   if (activeGroups.length === 0) {
@@ -1204,7 +1208,7 @@ export async function getTeacherReport(
     })
     .filter((enrollment): enrollment is NonNullable<typeof enrollment> => enrollment != null);
 
-  const candidates = groups.filter(g => g.teacher?.id && g.teacher.active && g.subject?.code)
+  const candidates = groups.filter(g => !slotById(g.id) && g.teacher?.id && g.teacher.active && g.subject?.code)
     .map(g => ({
       groupId: g.id as string, groupName: g.name as string,
       teacherId: g.teacher.id as string, teacherName: g.teacher.full_name as string,
@@ -1212,7 +1216,8 @@ export async function getTeacherReport(
     }));
   const byGroup = new Map(candidates.map(g => [g.groupId, g]));
   const explicit = members.flatMap(member => {
-    const group = byGroup.get(member.group_id);
+    // Un groupe d'horaire compte comme le groupe principal : même prof, même paie, même après un changement.
+    const group = byGroup.get(mainGroupId(member.group_id, candidates.map(g => ({ ...g, id: g.groupId }))));
     return group ? [{ ...group, studentId: member.student_id as string }] : [];
   });
   const assignments = resolveAssignments(shareEnrollments, explicit, candidates);

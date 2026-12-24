@@ -35,6 +35,7 @@ const AUDIT_LABELS: Record<string, string> = {
   plan_updated: "ثمن تبدل",
   settings_saved: "الإعدادات تسجلو",
   share_rule_saved: "حصة أستاذ تبدلات",
+  student_slot_chosen: "التلميذ ختار الكروب",
 };
 
 export default async function SettingsPage() {

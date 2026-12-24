@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireKiosk } from "@/lib/auth";
+import { placeInSlot, studentSlots } from "@/lib/class-slots";
+import type { ClassSlot } from "@/lib/domain/class-slots";
 import { studentCode } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -149,4 +151,22 @@ export async function kioskSavePhones(studentId: string, studentPhone: string, p
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/retards");
   return { ok: saved > 1 ? "النمر تسجلو." : "النمرة تسجلات." };
+}
+
+/** Les groupes d'horaire que cet élève peut choisir (vide s'il n'est pas concerné). */
+export async function kioskSlots(studentId: string): Promise<{ slots: ClassSlot[]; current: string | null }> {
+  await requireKiosk();
+  if (!UUID.test(studentId)) return { slots: [], current: null };
+  return studentSlots(createAdminClient(), studentId);
+}
+
+export async function kioskSaveSlot(studentId: string, slotId: string): Promise<KioskResult> {
+  const { profile } = await requireKiosk();
+  if (!UUID.test(studentId)) return { error: "ما لقيناش التلميذ." };
+  const result = await placeInSlot(createAdminClient(), studentId, String(slotId), profile.id);
+  if (result.ok) {
+    revalidatePath(`/eleves/${studentId}`);
+    revalidatePath("/absences");
+  }
+  return result;
 }

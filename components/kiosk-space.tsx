@@ -3,7 +3,9 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Camera, Check, Phone, ImageUp, LogOut, Search, UserRound, Users, X } from "lucide-react";
-import { kioskContact, kioskLevelStudents, kioskSaveName, kioskSavePhones, kioskSavePhoto, kioskSearch, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
+import { SlotButtons } from "@/components/slot-picker";
+import type { ClassSlot } from "@/lib/domain/class-slots";
+import { kioskContact, kioskLevelStudents, kioskSaveName, kioskSavePhones, kioskSavePhoto, kioskSaveSlot, kioskSearch, kioskSlots, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
 
 const IDLE_RESET_MS = 120_000;
 const MAX_SIDE = 900;
@@ -125,6 +127,9 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [savingPhoto, startSavePhoto] = useTransition();
+  const [slotInfo, setSlotInfo] = useState<{ studentId: string; slots: ClassSlot[]; current: string | null } | null>(null);
+  const [slotMsg, setSlotMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [savingSlot, startSaveSlot] = useTransition();
   const [camera, setCamera] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastActivity = useRef(Date.now());
@@ -220,6 +225,9 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
     setPhoneMsg(null);
     setMasked({ parent: null, student: null });
     void kioskContact(s.id).then(setMasked);
+    setSlotInfo(null);
+    setSlotMsg(null);
+    void kioskSlots(s.id).then((info) => setSlotInfo({ studentId: s.id, ...info }));
     setStudent(s);
     setFirstName(s.firstName);
     setLastName(s.lastName);
@@ -272,6 +280,14 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
         photoSaved.current = true;
         setStudent((cur) => (cur ? { ...cur, hasPhoto: true } : cur));
       }
+    });
+
+  const saveSlot = (slotId: string) =>
+    startSaveSlot(async () => {
+      if (!student) return;
+      const res = await kioskSaveSlot(student.id, slotId);
+      setSlotMsg(res);
+      if (res.ok) setSlotInfo((info) => (info?.studentId === student.id ? { ...info, current: slotId } : info));
     });
 
   const savePhones = () =>
@@ -402,6 +418,17 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
             <button type="button" className="btn-ghost" onClick={backToList}><X size={16} /> ماشي أنا</button>
           </section>
 
+          {slotInfo?.studentId === student.id && slotInfo.slots.length > 0 ? (
+            <section className="ks-card">
+              <h3>شمن كروب كتقرا فيه <bdi>{slotInfo.slots[0].subjectCode}</bdi>؟</h3>
+              <p className="ks-lead">كليكي على الوقت اللي كتقرا فيه.</p>
+              <SlotButtons slots={slotInfo.slots} value={slotInfo.current} onPick={saveSlot} disabled={savingSlot} />
+              {savingSlot ? <p className="ks-hint">كنسجلو…</p> : null}
+              {!savingSlot && slotMsg?.ok ? <p className="ks-ok"><Check size={16} /> {slotMsg.ok}</p> : null}
+              {!savingSlot && slotMsg?.error ? <p className="ks-error">{slotMsg.error}</p> : null}
+            </section>
+          ) : null}
+
           <section className="ks-card">
             <h3>1. سميتي</h3>
             <p className="ks-lead">صحح سميتك إلا كانت مكتوبة غلط.</p>
@@ -481,7 +508,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
           </section>
 
           {finishMsg ? <p className="ks-error ks-finish-msg">{finishMsg}</p> : null}
-          <button type="button" className="btn-blue ks-done" onClick={finish} disabled={finishing || savingPhoto}>
+          <button type="button" className="btn-blue ks-done" onClick={finish} disabled={finishing || savingPhoto || savingSlot}>
             <Check size={18} /> {finishing || savingPhoto ? "كنسجلو…" : "ساليت"}
           </button>
         </>

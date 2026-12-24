@@ -2,6 +2,7 @@ import { levelLabel } from "@/lib/format";
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { getGroupRoster, listGroups } from "@/lib/data";
+import { CLASS_SLOTS, slotById } from "@/lib/domain/class-slots";
 import { formatDay, monthEnd, todayInCasablanca } from "@/lib/dates";
 import { whatsappLink } from "@/lib/whatsapp";
 import { isStaff } from "@/lib/roles";
@@ -25,7 +26,14 @@ export default async function AbsencesPage({
   const sessionDate = validDate(params.date) ?? todayInCasablanca();
   const month = `${sessionDate.slice(0, 7)}-01`;
 
-  const groups = (await listGroups(supabase)).filter((g) => g.active);
+  const groups = (await listGroups(supabase, true)).filter((g) => g.active);
+
+  // Les deux groupes d'horaire s'affichent toujours, même avant le premier choix d'un élève.
+  for (const slot of CLASS_SLOTS) {
+    if (groups.some((g) => g.id === slot.id)) continue;
+    const main = groups.find((g) => !slotById(g.id) && g.level.code === slot.levelCode && g.subject.code === slot.subjectCode);
+    if (main) groups.push({ ...main, id: slot.id, name: `${main.name} Groupe ${slot.number}`, count: 0 });
+  }
 
   // Niveaux (classes) triés par ordre pédagogique, en privilégiant ceux qui ont des élèves
   const levelsMap = new Map<
@@ -51,6 +59,14 @@ export default async function AbsencesPage({
   const levels = [...levelsMap.values()].sort(
     (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, "fr"),
   );
+
+  // Matière partagée en groupes d'horaire : le groupe principal garde ceux qui n'ont pas encore choisi.
+  const sameClass = (g: { id: string; subject: { id: string } }) => levelGroups.filter((item) => item.subject.id === g.subject.id);
+  const groupLabel = (g: { id: string; subject: { id: string; name: string } }) => {
+    const slot = slotById(g.id);
+    if (slot) return `${g.subject.name} · الكروب ${slot.number} · ${slot.days} ${slot.start}`;
+    return sameClass(g).some((item) => slotById(item.id)) ? `${g.subject.name} · ما ختاروش الكروب` : g.subject.name;
+  };
 
   // Déterminer le groupe actif : ?groupe=..., sinon ?niveau=..., sinon premier groupe avec des élèves
   const byGroupParam = params.groupe ? groups.find((g) => g.id === params.groupe) ?? null : null;
@@ -80,7 +96,7 @@ export default async function AbsencesPage({
       supabase
         .from("absences")
         .select("student_id, session_date")
-        .eq("group_id", group.id)
+        .in("group_id", sameClass(group).map((item) => item.id))
         .gte("session_date", month)
         .lte("session_date", monthEnd(month))
         .order("session_date"),
@@ -153,7 +169,7 @@ export default async function AbsencesPage({
         <div>
           <h1>الغياب</h1>
           <p className="lead">
-            {group ? `${levelLabel(group.level.code)} · ${group.subject.name}` : "ما كاين حتى كروب خدام"} · {formatDay(sessionDate)}
+            {group ? `${levelLabel(group.level.code)} · ${groupLabel(group)}` : "ما كاين حتى كروب خدام"} · {formatDay(sessionDate)}
           </p>
         </div>
         <div className="absence-head-actions">
@@ -202,7 +218,7 @@ export default async function AbsencesPage({
                     href={`/absences?date=${sessionDate}&groupe=${item.id}`}
                     className={active ? "absence-chip is-active" : "absence-chip"}
                   >
-                    {item.subject.name} ({item.count})
+                    {groupLabel(item)} ({item.count})
                   </Link>
                 );
               })}
@@ -217,7 +233,7 @@ export default async function AbsencesPage({
           groupId={group.id}
           sessionDate={sessionDate}
           rows={rows}
-          monthLabel={`${levelLabel(group.level.code)} · ${group.subject.name}`}
+          monthLabel={`${levelLabel(group.level.code)} · ${groupLabel(group)}`}
           levelCode={group.level.code}
         />
       ) : (

@@ -14,6 +14,8 @@ import { StudentEditForm } from "@/components/student-edit-form";
 import { RemoveMonthButton } from "@/components/remove-month-button";
 import { QuickPayMonths, type QuickPayMonth } from "@/components/quick-pay-months";
 import { StudentSubjectsCard } from "@/components/student-subjects-card";
+import { StudentSlotCard } from "@/components/slot-picker";
+import { slotById, slotsFor } from "@/lib/domain/class-slots";
 import type { LevelGroupOption } from "@/components/subject-change-modal";
 
 const GROUP_LABEL: Record<string, string> = {
@@ -76,6 +78,8 @@ export default async function StudentFilePage({
   const currentSubjectIds = [
     ...new Set(student.formula.flatMap((f) => f.subjectDetails.map((s) => s.id))),
   ];
+  const slots = student.status === "active" ? slotsFor(student.level.code, student.formula.flatMap((f) => f.subjectDetails.map((s) => s.code))) : [];
+  const currentSlot = student.courses.find((course) => slotById(course.groupId))?.groupId ?? null;
   const catalogTotal = student.formula.reduce((sum, f) => sum + f.planPrice, 0);
   const monthlyDue = student.formula.reduce((sum, f) => sum + f.amount, 0);
   const currentReductionDh = Math.max(0, catalogTotal - monthlyDue);
@@ -269,6 +273,7 @@ export default async function StudentFilePage({
       {/* 2. Two-column grid: Subjects (main ~2/3) + Payment of the Month (right ~1/3) */}
       <div className="sf-grid">
         <div className="sf-main-col">
+          {slots.length > 0 ? <StudentSlotCard key={currentSlot} studentId={student.id} slots={slots} current={currentSlot} /> : null}
           <StudentSubjectsCard
             student={student}
             currentMonth={currMonth}
