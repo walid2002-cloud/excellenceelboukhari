@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Crown, FileDown, LogOut } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, FileDown, GraduationCap, LogOut, Wallet } from "lucide-react";
+import { PartyCard } from "@/components/chouf-motion";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
+import { MoneyRing } from "@/components/money-ring";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
@@ -36,10 +38,25 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
+/** Initiales du prof dans un cercle qui se remplit selon le nombre d'élèves qui ont payé. */
+function PaidRing({ teacher, index }: { teacher: SimpleTeacher; index: number }) {
+  const initials = teacher.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  return (
+    <span className="ch-face" data-tone={index % 4} aria-hidden="true">
+      <svg viewBox="0 0 72 72">
+        <circle className="is-track" cx="36" cy="36" r="32" />
+        {teacher.paidStudents > 0 ? <circle className="is-paid" cx="36" cy="36" r="32" pathLength={100} style={{ "--len": share(teacher.paidStudents, teacher.students) } as React.CSSProperties} /> : null}
+      </svg>
+      <b>{initials}</b>
+    </span>
+  );
+}
+
+function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number }) {
   const gain = gainForOwner(teacher);
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
+      <PaidRing teacher={teacher} index={index} />
       <div className="ch-prof-name">
         <strong>
           {teacher.isOwner ? <Crown size={20} aria-hidden="true" /> : null}
@@ -113,51 +130,58 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
   const first = `${today.slice(0, 7)}-01`;
 
   return (
-    <main className="ch-page" dir="rtl" lang="ar-MA">
+    <main className="ch-page ch-show" dir="rtl" lang="ar-MA">
+      <div className="ch-sky" aria-hidden="true"><i /><i /><i /><i /><i /></div>
       <RefreshOnReturn today={today} />
       <header className="ch-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-dark.png" alt="Excellence Elboukhari" className="ch-logo" width={150} height={150} />
-        <h1>السلام خويا، ميسي ديال SVT 👋</h1>
+        <h1>السلام خويا، ميسي ديال SVT <span className="ch-wave">👋</span></h1>
         {isAdmin ? <Link href="/" className="ch-back"><ArrowRight size={20} aria-hidden="true" /> رجع</Link> : null}
       </header>
 
-      <TodayCard overview={overview} day={day} yesterday={yesterday} />
+      <TodayCard overview={overview} day={day} yesterday={yesterday} show />
 
+      <InView className="ch-reveal">
       <section className="ch-block" aria-labelledby="ch-month">
         <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}>
           هاد الشهر
         </Title>
+        <div className="ch-flow">
+        <MoneyRing income={month.in} charges={month.charges} salaries={month.salaries} left={month.left} />
         <dl className="ch-month">
           <div className="ch-in">
-            <dt>ها شحال دخل</dt>
+            <dt><ArrowDown aria-hidden="true" />ها شحال دخل</dt>
             <dd><Money value={month.in} /></dd>
           </div>
           <div className="ch-out">
-            <dt>ها شحال خرج</dt>
+            <dt><ArrowUp aria-hidden="true" />ها شحال خرج</dt>
             <dd><Money value={month.charges} /></dd>
           </div>
           <div className="ch-pay">
-            <dt>خلصة الأساتذة <small>من غير البوخاري</small></dt>
+            <dt><GraduationCap aria-hidden="true" /><span>خلصة الأساتذة <small>من غير البوخاري</small></span></dt>
             <dd><Money value={month.salaries} /></dd>
           </div>
           <div className={month.left < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
-            <dt>ها شحال ربحت</dt>
+            <dt><Wallet aria-hidden="true" />ها شحال ربحت</dt>
             <dd><Money value={month.left} /></dd>
           </div>
         </dl>
+        </div>
       </section>
+      </InView>
 
+      <InView className="ch-reveal">
       <section className="ch-block" aria-labelledby="ch-all">
         <Title id="ch-all">
           شحال ربحتي هاد الشهر؟
         </Title>
         <div className="ch-win">
-          <div className="ch-total">
+          <PartyCard className={`ch-total${owner.total < 0 ? " is-loss" : ""}`} party={owner.total > 0}>
             <span className="ch-name"><Crown size={24} aria-hidden="true" /> المجموع ديالك</span>
             <Money value={owner.total} />
             <span className="ch-hint">الصافي ديال السنتر مع خلصتك</span>
-          </div>
+          </PartyCard>
           <dl className="ch-parts">
             <div className={resultTone(net.profit).trim() || undefined}>
               <dt>الصافي ديال السنتر <small>من بعد مصاريف السنتر وخلصة كاع الأساتذة</small></dt>
@@ -193,14 +217,15 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
         ) : null}
         </details>
       </section>
+      </InView>
 
-      <section className="ch-block" aria-labelledby="ch-profs">
+      <section className="ch-block ch-team" aria-labelledby="ch-profs">
         <Title id="ch-profs">
           شحال ربحتي مع كل أستاذ؟
         </Title>
         {teachers.length === 0 ? <p className="ch-date">ما كاين حتى أستاذ هاد الشهر.</p> : null}
         <ul className="ch-profs">
-          {teachers.map((teacher) => <li key={teacher.id}><TeacherCard teacher={teacher} /></li>)}
+          {teachers.map((teacher, index) => <li key={teacher.id} className={teacher.isOwner ? "is-owner" : undefined}><TeacherCard teacher={teacher} index={index} /></li>)}
         </ul>
       </section>
 

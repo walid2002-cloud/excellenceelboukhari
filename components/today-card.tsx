@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { Leaves } from "@/components/chouf-motion";
 import { CountUp } from "@/components/count-up";
 import { DayDetails } from "@/components/day-details";
 import { formatDay } from "@/lib/dates";
@@ -13,18 +14,19 @@ const Money = ({ value }: { value: number }) => (
 );
 
 /** La journée en trois chiffres : entré, sorti, reste dans la caisse. */
-export function TodayCard({ overview, day, yesterday }: { overview: DailyOverview; day: string; yesterday: boolean }) {
+export function TodayCard({ overview, day, yesterday, show = false }: { overview: DailyOverview; day: string; yesterday: boolean; show?: boolean }) {
   const dayName = yesterday ? "البارح" : "اليوم";
   const date = formatDay(day, "ar-MA");
   const { in: entered, out, left } = overview.day;
 
   return (
     <section className="ch-hero" aria-labelledby="ch-day">
+      {show ? <Leaves /> : null}
       <div className="ch-title">
         <h2 id="ch-day">{dayName}</h2>
         <p className="ch-date">{date}</p>
       </div>
-      <nav className="ch-switch" aria-label="النهار">
+      <nav className="ch-switch" aria-label="النهار" data-day={yesterday ? "hier" : "auj"}>
         <Link href="/chouf" scroll={false} aria-current={yesterday ? undefined : "true"}>اليوم</Link>
         <Link href="/chouf?jour=hier" scroll={false} aria-current={yesterday ? "true" : undefined}>البارح</Link>
       </nav>
