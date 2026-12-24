@@ -54,21 +54,37 @@ function TeacherCard({ teacher }: { teacher: SimpleTeacher }) {
           <span className={teacher.unpaidStudents > 0 ? "t-out" : undefined}>مازال ما خلصوش <b>{teacher.unpaidStudents}</b></span>
         </p>
       </div>
-      <div className={`ch-gain${resultTone(gain)}`}>
-        <span>{teacher.isOwner ? "فلوس تلامذك كاملة ليك (100٪)" : "شحال ربحتي معاه"}</span>
-        <Money value={gain} />
-      </div>
-      {!teacher.isOwner && (
-        <details className="ch-calc">
-          <summary>كيفاش تحسبات؟</summary>
-          <dl className="ch-rows">
-            <Row label="نصيب المواد ديالو من المداخيل" value={<Money value={teacher.revenue} />} />
-            <Row label="الخلصة المستحقة اللي نقصنا" value={<Money value={teacher.salary} />} />
-            <Row label="اللي تخلّص الأستاذ" value={<Money value={teacher.paidOut} />} />
-            <Row label="اللي باقي ليه" value={<Money value={teacher.remaining} />} />
+      {teacher.isOwner ? (
+        <div className={`ch-gain${resultTone(gain)}`}>
+          <span>فلوس تلامذك كاملة ليك (100٪)</span>
+          <Money value={gain} />
+        </div>
+      ) : (
+        <>
+          <dl className="ch-month ch-split">
+            <div className="ch-in">
+              <dt>شحال دخّل للسنتر</dt>
+              <dd><Money value={teacher.revenue} /></dd>
+            </div>
+            <div className="ch-pay">
+              <dt>الخلصة ديالو</dt>
+              <dd><Money value={teacher.salary} /></dd>
+            </div>
+            <div className={gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
+              <dt>شحال بقا للسنتر</dt>
+              <dd><Money value={gain} /></dd>
+            </div>
           </dl>
-          {teacher.overpaid > 0 && <p className="ch-note">تخلّص كثر من حقو بـ {teacher.overpaid.toLocaleString("fr-FR")} درهم.</p>}
-        </details>
+          {teacher.salary === 0 && teacher.revenue > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
+          <details className="ch-calc">
+            <summary>واش تخلّص؟</summary>
+            <dl className="ch-rows">
+              <Row label="اللي تخلّص الأستاذ" value={<Money value={teacher.paidOut} />} />
+              <Row label="اللي باقي ليه" value={<Money value={teacher.remaining} />} />
+            </dl>
+            {teacher.overpaid > 0 && <p className="ch-note">تخلّص كثر من حقو بـ {teacher.overpaid.toLocaleString("fr-FR")} درهم.</p>}
+          </details>
+        </>
       )}
     </InView>
   );

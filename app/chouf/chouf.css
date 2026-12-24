@@ -110,7 +110,12 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
 .ch-gain { display: grid; justify-items: end; }
 .ch-gain > span:first-child { font-size: 16px; color: var(--soft); text-align: end; }
 .ch-gain .ch-money { font-size: 28px; line-height: 1.2; }
-.ch-prof .ch-calc { grid-column: 1 / -1; margin-top: 0; }
+.ch-prof .ch-split, .ch-prof .ch-calc, .ch-prof .ch-note { grid-column: 1 / -1; }
+.ch-prof .ch-calc { margin-top: 0; }
+/* Entré grâce au prof, son salaire, reste pour le centre. */
+.ch-split { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+.ch-split > div { gap: 6px; padding: 14px 16px; }
+.ch-split dt { font-size: 19px; }
 
 .ch-exit { display: grid; place-items: center; }
 .ch-exit button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 0; background: none; color: var(--soft); font: inherit; font-size: 17px; cursor: pointer; }
@@ -145,6 +150,10 @@ html[data-theme="dark"] .ch-hero h2 { color: #fff; }
   .ch-month dt { font-size: 19px; }
   .ch-month dd { font-size: clamp(25px, 8vw, 34px); }
   .ch-prof { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+  .ch-split { gap: 8px; margin-top: 0; }
+  .ch-split > div { gap: 10px; padding: 10px 14px; }
+  .ch-split dt { font-size: 18px; }
+  .ch-split dd { font-size: clamp(23px, 7vw, 30px); }
   .ch-gain { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .ch-gain > span:first-child { text-align: start; }
 }
