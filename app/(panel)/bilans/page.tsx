@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
-import { getCollectionsSeries, getMonthlyStatement, listCenterExpenses } from "@/lib/data";
+import { getCollectionsSeries, getMonthlyStatement, getSalaryCharges, listCenterExpenses } from "@/lib/data";
 import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { SALARY_CATEGORY_CODE } from "@/lib/domain/caisse";
 import { formatDh, policyLabel } from "@/lib/format";
 import { CollectionsChart } from "@/components/collections-chart";
 import { MonthToolbar } from "@/components/toolbar";
@@ -10,17 +11,26 @@ import { MoneyBreakdown } from "@/components/money-breakdown";
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireRoles(["admin", "associate"]);
   const month = parseMonth((await searchParams).mois);
-  const [statement, series, expenses] = await Promise.all([
+  const [statement, series, expenses, salaryCharges] = await Promise.all([
     getMonthlyStatement(supabase, month, profile.role),
     getCollectionsSeries(supabase, 12, month),
     listCenterExpenses(supabase, { month }).catch(() => null),
+    getSalaryCharges(supabase, month),
   ]);
   const chargeLines = new Map<string, number>();
   for (const row of expenses?.rows ?? []) {
+    if (row.categoryCode === SALARY_CATEGORY_CODE) continue; // déjà dans la paie des profs
     const label = row.label?.trim() || row.categoryName || "حاجة أخرى";
     chargeLines.set(label, (chargeLines.get(label) ?? 0) + row.amountDue);
   }
   const payroll = statement.payroll;
+  // Versements + salaires saisis dans les charges, comme sur la page des salaires.
+  const teachers = (payroll?.teachers ?? []).map((teacher) => {
+    const given = teacher.paid + (salaryCharges.byTeacher.get(teacher.id) ?? 0);
+    return { ...teacher, given, left: Math.max(0, teacher.payable - given) };
+  }).sort((a, b) => b.calculated - a.calculated);
+  const salariesGiven = teachers.reduce((sum, teacher) => sum + teacher.given, 0);
+  const salariesLeft = teachers.reduce((sum, teacher) => sum + teacher.left, 0);
   const cash = statement.cash;
   const mois = monthInputValue(month);
   return (
@@ -39,7 +49,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <MoneyBreakdown
         monthLabel={formatMonth(month)}
         collected={cash.collected}
-        salaries={payroll?.totals.calculated ?? 0}
+        salaries={(payroll?.totals.calculated ?? 0) + salaryCharges.unassigned}
         charges={[...chargeLines.entries()].map(([label, amount]) => ({ label, amount }))}
         cashBalance={cash.cashBalance}
       />
@@ -58,8 +68,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <div className="today-card">
           <span className="today-text">
             <span className="today-label">الخلصات اللي باقا تتعطى</span>
-            <strong>{formatDh(payroll?.totals.remaining ?? 0)}</strong>
-            <span className="today-sub">تعطى {formatDh(cash.teacherPaid)}</span>
+            <strong>{formatDh(salariesLeft)}</strong>
+            <span className="today-sub">تعطى {formatDh(salariesGiven)}</span>
           </span>
         </div>
         <div className="today-card">
@@ -85,21 +95,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <span className="muted">{policyLabel(payroll.policy)}</span>
           </div>
           <p className="muted" style={{ margin: "0 0 12px" }}>
-            محسوب {formatDh(payroll.totals.calculated)} · خاصو يتخلّص {formatDh(payroll.totals.payable)} · تعطى {formatDh(payroll.totals.paid)}
+            محسوب {formatDh(payroll.totals.calculated)} · خاصو يتخلّص {formatDh(payroll.totals.payable)} · تعطى {formatDh(salariesGiven)}
           </p>
           <ul className="share-list">
-            {[...payroll.teachers]
-              .sort((a, b) => b.calculated - a.calculated)
+            {teachers
               .map((teacher) => {
-                const ratio = teacher.calculated > 0 ? Math.min(100, Math.round((teacher.paid / teacher.calculated) * 100)) : 0;
+                const ratio = teacher.calculated > 0 ? Math.min(100, Math.round((teacher.given / teacher.calculated) * 100)) : 0;
                 return (
                   <li key={teacher.id} className="share-row">
                     <span className="share-name">{teacher.name}</span>
                     <span className="share-bar" aria-hidden="true"><span style={{ width: `${ratio}%` }} /></span>
                     <span className="share-figures">
                       <strong>{formatDh(teacher.calculated)}</strong>
-                      <span className={teacher.remaining > 0 ? "share-rest is-warn" : "share-rest is-ok"}>
-                        {teacher.remaining > 0 ? `reste ${formatDh(teacher.remaining)}` : "تعطى كلشي"}
+                      <span className={teacher.left > 0 ? "share-rest is-warn" : "share-rest is-ok"}>
+                        {teacher.left > 0 ? `باقي ${formatDh(teacher.left)}` : "تعطى كلشي"}
                       </span>
                     </span>
                   </li>

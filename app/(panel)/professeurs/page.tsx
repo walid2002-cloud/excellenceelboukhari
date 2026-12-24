@@ -1,5 +1,5 @@
 import { requireRoles } from "@/lib/auth";
-import { getSalaryChargesByTeacher, getTeacherReport } from "@/lib/data";
+import { getSalaryCharges, getTeacherReport } from "@/lib/data";
 import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
 import { levelLabel } from "@/lib/format";
 import { getMessages, localeTag } from "@/lib/i18n/core";
@@ -34,9 +34,9 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
   ]);
   const m = getMessages(locale);
   const month = parseMonth((await searchParams).mois);
-  const [report, charges] = await Promise.all([
+  const [report, { byTeacher: charges }] = await Promise.all([
     getTeacherReport(supabase, month),
-    getSalaryChargesByTeacher(supabase, month),
+    getSalaryCharges(supabase, month),
   ]);
   // Un salaire saisi dans les charges du mois est déjà payé : on ne le propose pas une deuxième fois.
   const { data: payouts } = await supabase.from("teacher_payouts").select("id, teacher_id, amount_dh, paid_on")

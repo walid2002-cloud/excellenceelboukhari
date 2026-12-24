@@ -9,7 +9,7 @@ import {
   type SharePolicy,
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
-import { cashBalance } from "@/lib/domain/cashflow";
+import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, type DailyOverview } from "@/lib/domain/simple-overview";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
@@ -1474,6 +1474,7 @@ export type ExpenseItem = {
   id: string;
   label: string;
   categoryId: string;
+  categoryCode?: string;
   categoryName: string;
   amountDue: number;
   paid: number;
@@ -1516,7 +1517,7 @@ export async function listCenterExpenses(
   let query = db
     .from("center_expenses")
     .select(
-      "id, label, category_id, amount_due_dh, period_month, due_date, notes, attachment_path, voided_at, category:expense_categories(name), payments:expense_payments(id, amount_dh, paid_on, method, notes, voided_at)",
+      "id, label, category_id, amount_due_dh, period_month, due_date, notes, attachment_path, voided_at, category:expense_categories(code, name), payments:expense_payments(id, amount_dh, paid_on, method, notes, voided_at)",
     )
     .is("voided_at", null)
     .order("due_date", { ascending: false });
@@ -1539,6 +1540,7 @@ export async function listCenterExpenses(
       id: row.id as string,
       label: row.label as string,
       categoryId: row.category_id as string,
+      categoryCode: row.category?.code as string | undefined,
       categoryName: (row.category?.name as string) ?? "Charge",
       amountDue,
       paid,
@@ -2118,25 +2120,25 @@ async function loadSalaryTeachers(db: Db): Promise<SalaryTeacher[]> {
 }
 
 /** Charges « Salaires profs » du mois, reliées à leur prof quand le libellé le permet. */
-async function salaryChargesOfMonth(db: Db, month: string): Promise<TeacherSalaries> {
+async function salaryChargesOfMonth(db: Db, month: string): Promise<TeacherSalaries & { due: number }> {
   const [teachers, rows] = await Promise.all([
     loadSalaryTeachers(db),
     must(
       db.from("center_expenses")
-        .select("label, category:expense_categories!inner(code), payments:expense_payments(amount_dh, voided_at)")
+        .select("label, amount_due_dh, category:expense_categories!inner(code), payments:expense_payments(amount_dh, voided_at)")
         .eq("category.code", SALARY_CATEGORY_CODE)
         .eq("period_month", month)
         .is("voided_at", null),
     ).then(list),
   ]);
   const charges = rows.map((row) => ({ label: row.label as string, amount: paidAmount(row.payments) }));
-  return salariesByTeacher(teachers, [], charges);
+  return { ...salariesByTeacher(teachers, [], charges), due: rows.reduce((sum, row) => sum + Number(row.amount_due_dh), 0) };
 }
 
 /** Salaires réglés via les charges du mois, par prof (évite de payer deux fois). */
-export async function getSalaryChargesByTeacher(db: Db, month: string): Promise<Map<string, number>> {
-  const { rows } = await salaryChargesOfMonth(db, month);
-  return new Map(rows.map((row) => [row.id, row.amount]));
+export async function getSalaryCharges(db: Db, month: string): Promise<{ byTeacher: Map<string, number>; unassigned: number }> {
+  const { rows, unassigned } = await salaryChargesOfMonth(db, month);
+  return { byTeacher: new Map(rows.map((row) => [row.id, row.amount])), unassigned };
 }
 
 /** Page Caisse : calculée depuis les encaissements, règlements de charges et versements déjà saisis. */
@@ -2628,13 +2630,20 @@ async function paidStudentsCount(db: Db, month: string): Promise<number> {
 }
 
 export async function getMonthKpis(db: Db, month: string, role: Role): Promise<MonthKpis> {
-  const [cash, report, elevesPayes] = await Promise.all([
+  const [cash, report, elevesPayes, salaryCharges] = await Promise.all([
     getCashMovement(db, month, role),
     getTeacherReport(db, month).catch(() => null),
     paidStudentsCount(db, month),
+    salaryChargesOfMonth(db, month),
   ]);
-  const recettes = cash.collected;
-  const salaires = report?.totals.calculated ?? 0;
-  const charges = cash.chargesDue;
-  return { recettes, salaires, charges, net: recettes - salaires - charges, elevesPayes };
+  return {
+    ...monthResult({
+      collected: cash.collected,
+      salaries: report?.totals.calculated ?? 0,
+      allCharges: cash.chargesDue,
+      salaryCharges: salaryCharges.due,
+      unassignedSalaries: salaryCharges.unassigned,
+    }),
+    elevesPayes,
+  };
 }

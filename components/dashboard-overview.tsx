@@ -81,7 +81,7 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
         {kpis ? (
           <div className="ch-month">
             <Box tone="ch-in" title="ها شحال دخل" href={payments}><Money value={kpis.recettes} /></Box>
-            <Box tone="ch-out" title="ها شحال خرج" hint="المصاريف" href={`/charges?mois=${mois}`}><Money value={kpis.charges} /></Box>
+            <Box tone="ch-out" title="ها شحال خرج" hint="المصاريف بلا الخلصات" href={`/charges?mois=${mois}`}><Money value={kpis.charges} /></Box>
             <Box tone="ch-pay" title="خلصة الأساتذة" hint="كاملين" href={`/professeurs?mois=${mois}`}><Money value={kpis.salaires} /></Box>
             <Box tone={kpis.net < 0 ? "ch-win-box ch-out" : "ch-win-box"} title="ها شحال بقا للسنتر"><Money value={kpis.net} /></Box>
           </div>
