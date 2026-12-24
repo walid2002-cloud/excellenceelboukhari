@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { computeTeacherShares, resolveAssignments } from "./billing";
-import { CLASS_SLOTS, mainGroupId, slotsFor } from "./class-slots";
+import { CLASS_SLOTS, mainGroupId, missingSlotSubject, slotsFor } from "./class-slots";
 
 const main = { id: "svt", groupId: "svt", groupName: "SVT", teacherId: "el", teacherName: "El", levelCode: "2BAC", subjectCode: "SVT" };
 
@@ -20,4 +20,10 @@ it("ne change pas la paie du prof, même si l'élève change de groupe dans le m
   const enrollment = { enrollmentId: "e", studentId: "s", studentName: "S", levelCode: "2BAC", planName: "SVT", subjects: [{ code: "SVT", name: "SVT" }], amountDue: 250, amountPaid: 250 };
   const lines = computeTeacherShares([enrollment], resolveAssignments([enrollment], explicit, [main, other]), [{ levelCode: "2BAC", subjectCode: "SVT", amount: 150, configured: true }], "on_full_payment");
   expect(lines.map((line) => [line.teacherId, line.payable])).toEqual([["el", 150]]);
+});
+
+it("dit à l'élève de 2BAC sans SVT pourquoi il n'a pas de groupe", () => {
+  expect(missingSlotSubject("2BAC", ["MATH", "PC"])).toBe("SVT");
+  expect(missingSlotSubject("2BAC", ["SVT"])).toBeNull();
+  expect(missingSlotSubject("1BAC", ["FR"])).toBeNull();
 });

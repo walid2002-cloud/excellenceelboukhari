@@ -2,29 +2,35 @@ import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { currentMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
-import { slotById, slotsFor, type ClassSlot } from "@/lib/domain/class-slots";
+import { missingSlotSubject, slotById, slotsFor, type ClassSlot } from "@/lib/domain/class-slots";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** Les groupes d'horaire proposés à cet élève (ses matières en cours), et celui qu'il a déjà. */
-export async function studentSlots(admin: Admin, studentId: string): Promise<{ slots: ClassSlot[]; current: string | null }> {
+export type StudentSlots = { slots: ClassSlot[]; current: string | null; missingSubject: string | null };
+
+/** Les groupes d'horaire proposés à cet élève (ses matières en cours), et celui qu'il a déjà. Une panne lève une erreur. */
+export async function studentSlots(admin: Admin, studentId: string): Promise<StudentSlots> {
   const month = currentMonth();
   const today = todayInCasablanca();
-  const [{ data: student }, { data: enrollments }, { data: members }] = await Promise.all([
+  const [studentRow, enrollmentRows, memberRows] = await Promise.all([
     admin.from("students").select("status, level:levels(code)").eq("id", studentId).maybeSingle(),
     admin.from("enrollments").select("start_month, end_month, effective_on, plan:plans(plan_subjects(subject:subjects(code)))").eq("student_id", studentId),
     admin.from("group_members").select("group_id").eq("student_id", studentId).is("left_on", null),
   ]);
-  if ((student as Row | null)?.status !== "active") return { slots: [], current: null };
+  const failure = studentRow.error ?? enrollmentRows.error ?? memberRows.error;
+  if (failure) throw new Error(failure.message);
+  const [student, enrollments, members] = [studentRow.data, enrollmentRows.data, memberRows.data];
+  if ((student as Row | null)?.status !== "active") return { slots: [], current: null, missingSubject: null };
   const subjects = ((enrollments ?? []) as Row[])
     // Même règle que la base : un inscrit après le 25 suit déjà les cours, facturés le mois suivant.
     .filter((row) => (!row.end_month || row.end_month >= month)
       && (row.start_month <= month || (row.effective_on && row.effective_on <= today && row.start_month === shiftMonth(`${row.effective_on.slice(0, 7)}-01`, 1))))
     .flatMap((row) => ((row.plan?.plan_subjects ?? []) as Row[]).map((item) => item.subject?.code as string));
-  const slots = slotsFor((student as Row).level?.code ?? "", subjects);
+  const levelCode = (student as Row).level?.code ?? "";
+  const slots = slotsFor(levelCode, subjects);
   const ids = new Set(((members ?? []) as Row[]).map((row) => row.group_id as string));
-  return { slots, current: slots.find((slot) => ids.has(slot.id))?.id ?? null };
+  return { slots, current: slots.find((slot) => ids.has(slot.id))?.id ?? null, missingSubject: missingSlotSubject(levelCode, subjects) };
 }
 
 /** Place l'élève dans son groupe d'horaire et le retire des autres groupes de la même matière. */
@@ -32,7 +38,9 @@ export async function placeInSlot(admin: Admin, studentId: string, slotId: strin
   const failed = { error: "الكروب ما تسجلش. عاود." };
   const slot = slotById(slotId);
   if (!slot) return { error: "ما لقيناش هاد الكروب." };
-  const { slots, current } = await studentSlots(admin, studentId);
+  const info = await studentSlots(admin, studentId).catch(() => null);
+  if (!info) return failed;
+  const { slots, current } = info;
   if (!slots.some((item) => item.id === slot.id)) return { error: `هاد التلميذ ما كيقراش ${slot.subjectCode}.` };
   const ok = { ok: `تسجل فالكروب ${slot.number}.` };
 

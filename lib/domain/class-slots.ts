@@ -16,6 +16,10 @@ export const slotById = (id: string | null | undefined): ClassSlot | null => CLA
 export const slotsFor = (levelCode: string, subjectCodes: string[]): ClassSlot[] =>
   CLASS_SLOTS.filter((slot) => slot.levelCode === levelCode && subjectCodes.includes(slot.subjectCode));
 
+/** La matière à groupes de ce niveau que l'élève ne suit pas : il n'a alors rien à choisir. */
+export const missingSlotSubject = (levelCode: string, subjectCodes: string[]): string | null =>
+  CLASS_SLOTS.find((slot) => slot.levelCode === levelCode && !subjectCodes.includes(slot.subjectCode))?.subjectCode ?? null;
+
 type Grouped = { id: string; levelCode: string; subjectCode: string };
 
 /** Le groupe principal d'un groupe d'horaire ; un groupe ordinaire est son propre groupe principal. */

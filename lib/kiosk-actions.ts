@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireKiosk } from "@/lib/auth";
-import { placeInSlot, studentSlots } from "@/lib/class-slots";
-import type { ClassSlot } from "@/lib/domain/class-slots";
+import { placeInSlot, studentSlots, type StudentSlots } from "@/lib/class-slots";
 import { studentCode } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -123,13 +122,19 @@ export async function kioskSavePhoto(formData: FormData): Promise<KioskResult> {
   return { ok: "التصويرة تسجلات." };
 }
 
-/** Numéros déjà enregistrés, masqués (ex. « 06 •• •• •• 78 »). */
-export async function kioskContact(studentId: string): Promise<{ parent: string | null; student: string | null }> {
+export type KioskInfo = StudentSlots & { parentPhone: string | null; studentPhone: string | null };
+
+/** Ce que l'élève a déjà rempli : numéros masqués (« 06 •• •• •• 78 ») et groupe. « null » si la lecture échoue. */
+export async function kioskInfo(studentId: string): Promise<KioskInfo | null> {
   const { supabase } = await requireKiosk();
-  if (!UUID.test(studentId)) return { parent: null, student: null };
-  const { data } = await supabase.rpc("kiosk_student_contact", { p_student_id: studentId });
-  const row = Array.isArray(data) ? data[0] : null;
-  return { parent: row?.parent_phone_masked ?? null, student: row?.student_phone_masked ?? null };
+  if (!UUID.test(studentId)) return null;
+  const [contact, slots] = await Promise.all([
+    supabase.rpc("kiosk_student_contact", { p_student_id: studentId }),
+    studentSlots(createAdminClient(), studentId).catch(() => null),
+  ]);
+  if (contact.error || !slots) return null;
+  const row = Array.isArray(contact.data) ? contact.data[0] : null;
+  return { ...slots, parentPhone: row?.parent_phone_masked || null, studentPhone: row?.student_phone_masked || null };
 }
 
 /** Enregistre le numéro de l'élève et/ou d'un parent (les champs vides sont ignorés). */
@@ -151,13 +156,6 @@ export async function kioskSavePhones(studentId: string, studentPhone: string, p
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/retards");
   return { ok: saved > 1 ? "النمر تسجلو." : "النمرة تسجلات." };
-}
-
-/** Les groupes d'horaire que cet élève peut choisir (vide s'il n'est pas concerné). */
-export async function kioskSlots(studentId: string): Promise<{ slots: ClassSlot[]; current: string | null }> {
-  await requireKiosk();
-  if (!UUID.test(studentId)) return { slots: [], current: null };
-  return studentSlots(createAdminClient(), studentId);
 }
 
 export async function kioskSaveSlot(studentId: string, slotId: string): Promise<KioskResult> {

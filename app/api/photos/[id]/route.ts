@@ -1,3 +1,4 @@
+import { studentPhotoResponse } from "@/lib/student-photo";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -17,28 +18,5 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const { data: student } = await supabase.from("students").select("photo_path").eq("id", id).maybeSingle();
   if (!student?.photo_path) return new Response("ما كايناش التصويرة", { status: 404 });
 
-  let file = isThumb
-    ? await supabase.storage.from("student-photos").download(student.photo_path, {
-        transform: { width: 96, height: 96, resize: "cover", quality: 75 },
-      })
-    : await supabase.storage.from("student-photos").download(student.photo_path);
-
-  if ((file.error || !file.data) && isThumb) {
-    // Graceful fallback if Supabase image transformations are not enabled on the plan
-    file = await supabase.storage.from("student-photos").download(student.photo_path);
-  }
-  if (file.error || !file.data) return new Response("ما عندكش الحق", { status: 403 });
-
-  const type = student.photo_path.endsWith(".png")
-    ? "image/png"
-    : student.photo_path.endsWith(".webp")
-      ? "image/webp"
-      : "image/jpeg";
-
-  return new Response(file.data, {
-    headers: {
-      "Content-Type": type,
-      "Cache-Control": "private, max-age=300, stale-while-revalidate=3600",
-    },
-  });
+  return studentPhotoResponse(supabase, student.photo_path as string, isThumb);
 }

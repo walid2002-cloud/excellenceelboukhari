@@ -4,8 +4,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Camera, Check, Phone, ImageUp, LogOut, Search, UserRound, Users, X } from "lucide-react";
 import { SlotButtons } from "@/components/slot-picker";
-import type { ClassSlot } from "@/lib/domain/class-slots";
-import { kioskContact, kioskLevelStudents, kioskSaveName, kioskSavePhones, kioskSavePhoto, kioskSaveSlot, kioskSearch, kioskSlots, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
+import { kioskInfo, kioskLevelStudents, kioskSaveName, kioskSavePhones, kioskSavePhoto, kioskSaveSlot, kioskSearch, type KioskInfo, type KioskLevel, type KioskStudent } from "@/lib/kiosk-actions";
 
 const IDLE_RESET_MS = 120_000;
 const MAX_SIDE = 900;
@@ -105,6 +104,21 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+/** La photo de l'élève, ou un dessin s'il n'en a pas (ou si elle ne s'ouvre pas). */
+function Avatar({ src, big }: { src: string | null; big?: boolean }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <span className={big ? "ks-avatar is-big" : "ks-avatar"}>
+      {src && src !== broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading={big ? "eager" : "lazy"} onError={() => setBroken(src)} />
+      ) : <UserRound size={big ? 44 : 22} aria-hidden="true" />}
+    </span>
+  );
+}
+
+const Todo = () => <span className="ks-badge is-missing">باقي</span>;
+
 export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promise<void>; levels: KioskLevel[] }) {
   const [level, setLevel] = useState<KioskLevel | null>(null);
   const [roster, setRoster] = useState<KioskStudent[]>([]);
@@ -112,7 +126,11 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
   const [filter, setFilter] = useState("");
   const [myPhone, setMyPhone] = useState("");
   const [parentPhone, setParentPhone] = useState("");
-  const [masked, setMasked] = useState<{ parent: string | null; student: string | null }>({ parent: null, student: null });
+  const [info, setInfo] = useState<(KioskInfo & { studentId: string }) | null>(null);
+  const [infoFailed, setInfoFailed] = useState<string | null>(null);
+  const [changing, setChanging] = useState<{ student?: boolean; parent?: boolean }>({});
+  // Change après chaque nouvelle photo, pour ne jamais montrer l'ancienne.
+  const [photoVersion, setPhotoVersion] = useState(() => Date.now());
   const [phoneMsg, setPhoneMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [savingPhones, startSavePhones] = useTransition();
   const [query, setQuery] = useState("");
@@ -127,7 +145,6 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoMsg, setPhotoMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [savingPhoto, startSavePhoto] = useTransition();
-  const [slotInfo, setSlotInfo] = useState<{ studentId: string; slots: ClassSlot[]; current: string | null } | null>(null);
   const [slotMsg, setSlotMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [savingSlot, startSaveSlot] = useTransition();
   const [camera, setCamera] = useState(false);
@@ -192,10 +209,13 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
     ? roster.filter((s) => normalize(`${s.lastName} ${s.firstName} ${s.firstName} ${s.lastName} ${s.code}`).includes(normalize(filter.trim())))
     : roster;
 
+  const photoSrc = (s: KioskStudent, thumb: boolean) =>
+    s.hasPhoto ? `/espace-eleves/photo/${s.id}?${thumb ? "size=thumb&" : ""}v=${photoVersion}` : null;
+
   const studentButton = (s: KioskStudent) => (
     <li key={s.id}>
       <button type="button" className="ks-result" onClick={() => choose(s)}>
-        <span className="ks-avatar"><UserRound size={20} /></span>
+        <Avatar src={photoSrc(s, true)} />
         <span className="ks-result-text">
           <strong>{s.lastName} {s.firstName}</strong>
           <span>{s.code}</span>
@@ -219,15 +239,22 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
     if (level) startRoster(async () => setRoster(await kioskLevelStudents(level.id)));
   };
 
+  const loadInfo = async (id: string) => {
+    setInfoFailed(null);
+    const next = await kioskInfo(id).catch(() => null);
+    if (next) setInfo({ ...next, studentId: id });
+    else setInfoFailed(id);
+  };
+
   const choose = (s: KioskStudent) => {
     setMyPhone("");
     setParentPhone("");
     setPhoneMsg(null);
-    setMasked({ parent: null, student: null });
-    void kioskContact(s.id).then(setMasked);
-    setSlotInfo(null);
+    setChanging({});
     setSlotMsg(null);
-    void kioskSlots(s.id).then((info) => setSlotInfo({ studentId: s.id, ...info }));
+    setFinishMsg(null);
+    setInfo(null);
+    void loadInfo(s.id);
     setStudent(s);
     setFirstName(s.firstName);
     setLastName(s.lastName);
@@ -278,6 +305,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       setPhotoMsg(res);
       if (res.ok) {
         photoSaved.current = true;
+        setPhotoVersion(Date.now());
         setStudent((cur) => (cur ? { ...cur, hasPhoto: true } : cur));
       }
     });
@@ -287,7 +315,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       if (!student) return;
       const res = await kioskSaveSlot(student.id, slotId);
       setSlotMsg(res);
-      if (res.ok) setSlotInfo((info) => (info?.studentId === student.id ? { ...info, current: slotId } : info));
+      if (res.ok) setInfo((now) => (now?.studentId === student.id ? { ...now, current: slotId } : now));
     });
 
   const savePhones = () =>
@@ -298,7 +326,8 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       if (res.ok) {
         setMyPhone("");
         setParentPhone("");
-        setMasked(await kioskContact(student.id));
+        setChanging({});
+        await loadInfo(student.id);
       }
     });
 
@@ -339,6 +368,19 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
       reset();
     });
 
+  const mine = info && info.studentId === student?.id ? info : null;
+  const phoneField = (kind: "student" | "parent", label: string, saved: string | null, value: string, set: (v: string) => void) =>
+    saved && !changing[kind] ? (
+      <div className="ks-saved">
+        <span><Check size={18} aria-hidden="true" /> {label} <bdi dir="ltr">{saved}</bdi></span>
+        <button type="button" className="btn-ghost" onClick={() => setChanging((now) => ({ ...now, [kind]: true }))}>بدّل</button>
+      </div>
+    ) : (
+      <label className="field">
+        {label}
+        <input type="tel" inputMode="tel" dir="ltr" autoComplete="off" placeholder="06 12 34 56 78" value={value} onChange={(e) => set(e.target.value)} maxLength={20} />
+      </label>
+    );
   const nameChanged = student && (firstName.trim() !== student.firstName || lastName.trim() !== student.lastName);
 
   return (
@@ -411,52 +453,61 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
             <ArrowLeft size={18} /> {level ? `رجع للائحة ${LEVEL_LABEL[level.code] ?? level.name}` : "رجع للمستويات"}
           </button>
           <section className="ks-card ks-who">
-            <div>
+            <Avatar big src={photoUrl ?? photoSrc(student, false)} />
+            <div className="ks-who-text">
               <p className="ks-code">{student.code}</p>
               <h2>{student.lastName} {student.firstName}</h2>
             </div>
             <button type="button" className="btn-ghost" onClick={backToList}><X size={16} /> ماشي أنا</button>
           </section>
 
-          {slotInfo?.studentId === student.id && slotInfo.slots.length > 0 ? (
+          {infoFailed === student.id ? (
             <section className="ks-card">
-              <h3>شمن كروب كتقرا فيه <bdi>{slotInfo.slots[0].subjectCode}</bdi>؟</h3>
+              <p className="ks-error">الكروب والنمر ما بانوش.</p>
+              <button type="button" className="btn-blue" onClick={() => void loadInfo(student.id)}>عاود</button>
+            </section>
+          ) : !mine ? <section className="ks-card"><p className="ks-hint">صبر شوية…</p></section> : null}
+
+          {mine && mine.slots.length > 0 ? (
+            <section className="ks-card">
+              <h3>شمن كروب كتقرا فيه <bdi>{mine.slots[0].subjectCode}</bdi>؟ {!mine.current ? <Todo /> : null}</h3>
               <p className="ks-lead">كليكي على الوقت اللي كتقرا فيه.</p>
-              <SlotButtons slots={slotInfo.slots} value={slotInfo.current} onPick={saveSlot} disabled={savingSlot} />
+              <SlotButtons slots={mine.slots} value={mine.current} onPick={saveSlot} disabled={savingSlot} />
               {savingSlot ? <p className="ks-hint">كنسجلو…</p> : null}
               {!savingSlot && slotMsg?.ok ? <p className="ks-ok"><Check size={16} /> {slotMsg.ok}</p> : null}
               {!savingSlot && slotMsg?.error ? <p className="ks-error">{slotMsg.error}</p> : null}
             </section>
+          ) : mine?.missingSubject ? (
+            <section className="ks-card">
+              <h3>الكروب ديال <bdi>{mine.missingSubject}</bdi></h3>
+              <p className="ks-lead">نتا ما مسجلش فـ <bdi>{mine.missingSubject}</bdi>. إلا كتقراها، قولها للاستقبال باش يزيدوها ليك.</p>
+            </section>
+          ) : null}
+
+          {mine ? (
+          <section className="ks-card">
+            <h3>النمر ديالي {!mine.studentPhone || !mine.parentPhone ? <Todo /> : null}</h3>
+            <p className="ks-lead">باش السنتر يقدر يعيط ليك ولا للوالدين.</p>
+            {phoneField("student", "نمرتي", mine.studentPhone, myPhone, setMyPhone)}
+            {phoneField("parent", "نمرة الوالدين", mine.parentPhone, parentPhone, setParentPhone)}
+            <div className="ks-row">
+              {!mine.studentPhone || !mine.parentPhone || changing.student || changing.parent ? (
+                <button type="button" className="btn-blue" disabled={savingPhones || (!myPhone.trim() && !parentPhone.trim())} onClick={savePhones}>
+                  <Phone size={16} /> {savingPhones ? "كنسجلو…" : "سجّل النمر"}
+                </button>
+              ) : null}
+              {phoneMsg?.ok ? <span className="ks-ok"><Check size={16} /> {phoneMsg.ok}</span> : null}
+              {phoneMsg?.error ? <span className="ks-error">{phoneMsg.error}</span> : null}
+            </div>
+          </section>
           ) : null}
 
           <section className="ks-card">
-            <h3>1. سميتي</h3>
-            <p className="ks-lead">صحح سميتك إلا كانت مكتوبة غلط.</p>
-            <div className="ks-name-grid">
-              <label className="field">السمية<input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={50} /></label>
-              <label className="field">السمية العائلية<input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={50} /></label>
-            </div>
-            <div className="ks-row">
-              <button type="button" className="btn-blue" disabled={!nameChanged || savingName} onClick={saveName}>
-                {savingName ? "كنسجلو…" : "سجّل سميتي"}
-              </button>
-              {nameMsg?.ok ? <span className="ks-ok"><Check size={16} /> {nameMsg.ok}</span> : null}
-              {nameMsg?.error ? <span className="ks-error">{nameMsg.error}</span> : null}
-            </div>
-          </section>
-
-          <section className="ks-card">
-            <h3>2. تصويرتي</h3>
+            <h3>تصويرتي {!student.hasPhoto ? <Todo /> : null}</h3>
             <p className="ks-lead">الوجه باين مزيان وبلا نضاضر الشمس.</p>
-            {photoUrl ? (
-              <div className="ks-preview">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photoUrl} alt="تصويرتي" />
-              </div>
-            ) : null}
             <div className="ks-photo-choices">
               <button type="button" className="ks-choice" onClick={openCamera}>
-                <Camera size={26} /> <strong>{photoUrl ? "عاود تصوّر" : "تصوّر"}</strong>
+                <Camera size={26} /> <strong>{student.hasPhoto ? "بدّل التصويرة" : photoUrl ? "عاود تصوّر" : "تصوّر"}</strong>
                 <span>بالكاميرا دابا</span>
               </button>
               <button type="button" className="ks-choice" onClick={() => fileRef.current?.click()}>
@@ -484,26 +535,18 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
           </section>
 
           <section className="ks-card">
-            <h3>3. النمر ديالي</h3>
-            <p className="ks-lead">باش السنتر يقدر يعيط ليك ولا للوالدين.</p>
+            <h3>سميتي</h3>
+            <p className="ks-lead">صحح سميتك إلا كانت مكتوبة غلط.</p>
             <div className="ks-name-grid">
-              <label className="field">
-                نمرتي
-                <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={myPhone} onChange={(e) => setMyPhone(e.target.value)} maxLength={20} />
-                {masked.student ? <small className="ks-hint">مسجلة من قبل: {masked.student}</small> : null}
-              </label>
-              <label className="field">
-                نمرة الوالدين
-                <input type="tel" inputMode="tel" autoComplete="off" placeholder="06 12 34 56 78" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} maxLength={20} />
-                {masked.parent ? <small className="ks-hint">مسجلة من قبل: {masked.parent}</small> : null}
-              </label>
+              <label className="field">السمية<input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={50} /></label>
+              <label className="field">السمية العائلية<input value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={50} /></label>
             </div>
             <div className="ks-row">
-              <button type="button" className="btn-blue" disabled={savingPhones || (!myPhone.trim() && !parentPhone.trim())} onClick={savePhones}>
-                <Phone size={16} /> {savingPhones ? "كنسجلو…" : "سجّل النمر"}
+              <button type="button" className="btn-blue" disabled={!nameChanged || savingName} onClick={saveName}>
+                {savingName ? "كنسجلو…" : "سجّل سميتي"}
               </button>
-              {phoneMsg?.ok ? <span className="ks-ok"><Check size={16} /> {phoneMsg.ok}</span> : null}
-              {phoneMsg?.error ? <span className="ks-error">{phoneMsg.error}</span> : null}
+              {nameMsg?.ok ? <span className="ks-ok"><Check size={16} /> {nameMsg.ok}</span> : null}
+              {nameMsg?.error ? <span className="ks-error">{nameMsg.error}</span> : null}
             </div>
           </section>
 
