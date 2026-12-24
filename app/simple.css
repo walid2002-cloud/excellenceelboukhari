@@ -4,8 +4,21 @@
 .nav-section > summary[hidden] { display: none; }
 .nav-section > summary::after { content: "+"; margin-inline-start: 8px; font-weight: 700; }
 .nav-section[open] > summary::after { content: "−"; }
-body.locale-ar .nav-link { font-size: 17px; }
-body.locale-ar .nav-section > summary { font-size: 16px; }
+.side-nav, .drawer nav.side-nav { align-content: start; gap: 14px; }
+.nav-sub { gap: 8px; }
+.nav-link { gap: 14px; min-height: 50px; padding: 0 14px; border-radius: 14px; }
+.nav-link .nav-icon { width: 21px; height: 21px; }
+.nav-count { min-width: 28px; height: 26px; font-size: 14px; line-height: 26px; }
+body.locale-ar .nav-link { font-size: 18px; }
+body.locale-ar .nav-section > summary { min-height: 46px; padding: 0 14px; font-size: 17px; }
+/* La police arabe se pose un peu haut : on la recentre face à l'icône. */
+body.locale-ar .nav-label { padding-top: .22em; }
+.brand-lockup.brand-compact { margin-bottom: 22px; }
+@media (max-height: 760px) {
+  .nav-sub { gap: 4px; }
+  .nav-link { min-height: 44px; }
+  .brand-lockup.brand-compact { margin-bottom: 12px; }
+}
 
 /* Inscription */
 .nf { display: grid; gap: 16px; max-width: 860px; margin-top: 16px; }
