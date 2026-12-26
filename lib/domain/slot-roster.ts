@@ -1,0 +1,87 @@
+import { CLASS_SLOTS, type ClassSlot } from "@/lib/domain/class-slots";
+
+/** « next » : inscrit en fin de mois, son premier mois à payer est le suivant. */
+export type SlotStatus = "paid" | "partial" | "unpaid" | "next";
+
+export type SlotStudent = {
+  id: string;
+  name: string;
+  phone: string | null;
+  parentPhone: string | null;
+  hasPhoto: boolean;
+  status: SlotStatus;
+  /** Il ne suit plus ce cours : il reste dans la liste, marqué non payé. */
+  gone: boolean;
+};
+
+export type SlotRoster = { slot: ClassSlot; students: SlotStudent[]; paid: number; unpaid: number };
+
+type Input = {
+  month: string;
+  students: { id: string; name: string; phone: string | null; parentPhone: string | null; hasPhoto: boolean; active: boolean }[];
+  members: { studentId: string; groupId: string; joinedOn: string; leftOn: string | null }[];
+  enrollments: { studentId: string; levelCode: string; subjects: string[]; startMonth: string; endMonth: string | null }[];
+  /** Mois en cours et suivants. */
+  installments: { studentId: string; month: string; due: number; paid: number }[];
+};
+
+/** Premier jour de l'année scolaire (1er septembre) du mois donné. */
+export const schoolYearStart = (month: string): string => {
+  const year = Number(month.slice(0, 4));
+  return `${Number(month.slice(5, 7)) >= 9 ? year : year - 1}-09-01`;
+};
+
+/**
+ * Les élèves de chaque groupe d'horaire, avec leur paiement du mois.
+ * Un élève parti garde sa place dans son dernier groupe jusqu'à la fin de l'année scolaire.
+ */
+export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot: number } {
+  const { month } = input;
+  const yearStart = schoolYearStart(month);
+  const slotIds = new Set(CLASS_SLOTS.map((slot) => slot.id));
+
+  // Un seul groupe par élève : celui qu'il a maintenant, sinon le dernier qu'il a quitté.
+  const last = new Map<string, Input["members"][number]>();
+  const rank = (row: Input["members"][number]) => `${row.leftOn ?? "9999-12-31"}|${row.joinedOn}`;
+  for (const row of input.members) {
+    if (!slotIds.has(row.groupId) || (row.leftOn && row.leftOn < yearStart)) continue;
+    const known = last.get(row.studentId);
+    if (!known || rank(row) > rank(known)) last.set(row.studentId, row);
+  }
+
+  const follows = (studentId: string, slot: ClassSlot, when: (row: Input["enrollments"][number]) => boolean) =>
+    input.enrollments.some((row) => row.studentId === studentId && row.levelCode === slot.levelCode && row.subjects.includes(slot.subjectCode) && when(row));
+  const now = (row: Input["enrollments"][number]) => row.startMonth <= month && (!row.endMonth || row.endMonth >= month);
+  const later = (row: Input["enrollments"][number]) => row.startMonth > month;
+
+  const statusOf = (studentId: string, slot: ClassSlot): SlotStatus => {
+    const all = input.installments.filter((row) => row.studentId === studentId);
+    if (follows(studentId, slot, now)) {
+      // Même règle que le reste de l'app : « payé » seulement si tout le mois est réglé.
+      const due = all.filter((row) => row.month === month);
+      if (due.length > 0 && due.every((row) => row.paid >= row.due)) return "paid";
+      return due.some((row) => row.paid > 0) ? "partial" : "unpaid";
+    }
+    if (!follows(studentId, slot, later)) return "unpaid";
+    const first = all.filter((row) => row.month > month);
+    return first.length > 0 && first.every((row) => row.paid >= row.due) ? "paid" : "next";
+  };
+
+  const rosters = CLASS_SLOTS.map((slot) => {
+    const students = input.students
+      .filter((student) => last.get(student.id)?.groupId === slot.id)
+      .map(({ active, ...student }): SlotStudent => ({
+        ...student,
+        status: statusOf(student.id, slot),
+        gone: !active || !(follows(student.id, slot, now) || follows(student.id, slot, later)),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    const paid = students.filter((student) => student.status === "paid").length;
+    const unpaid = students.filter((student) => student.status === "unpaid" || student.status === "partial").length;
+    return { slot, students, paid, unpaid };
+  });
+
+  const withoutSlot = input.students.filter((student) =>
+    student.active && !last.has(student.id) && CLASS_SLOTS.some((slot) => follows(student.id, slot, now) || follows(student.id, slot, later))).length;
+  return { rosters, withoutSlot };
+}

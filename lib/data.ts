@@ -9,7 +9,8 @@ import {
   type SharePolicy,
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
-import { mainGroupId, slotById } from "@/lib/domain/class-slots";
+import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
+import { slotRosters } from "@/lib/domain/slot-roster";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { teacherSheetRows, type SheetRow } from "@/lib/domain/teacher-sheet";
@@ -2386,6 +2387,32 @@ export async function getTeacherSheet(db: Db, teacherId: string, today: string):
   const { overview, lines, payments, parts } = await loadSimpleOverview(db, today, today);
   const teacher = overview.teachers.find((item) => item.id === teacherId);
   return teacher ? { teacher, rows: teacherSheetRows({ teacherId, lines, payments, parts }) } : null;
+}
+
+/** Les groupes d'horaire (SVT 2BAC), avec le paiement du mois de chaque élève. */
+export async function getSlotRosters(db: Db, today: string): Promise<ReturnType<typeof slotRosters>> {
+  const month = `${today.slice(0, 7)}-01`;
+  const [students, members, enrollments, installments] = await Promise.all([
+    allRows((a, b) => db.from("students").select("id, first_name, last_name, student_phone, parent_phone, photo_path, status").order("id").range(a, b)),
+    allRows((a, b) => db.from("group_members").select("id, student_id, group_id, joined_on, left_on").in("group_id", CLASS_SLOTS.map((slot) => slot.id)).order("id").range(a, b)),
+    allRows((a, b) => db.from("enrollments")
+      .select("id, student_id, start_month, end_month, plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))")
+      .or(`end_month.is.null,end_month.gte.${month}`).order("id").range(a, b)),
+    allRows((a, b) => db.from("installments").select("id, student_id, period_month, amount_due_dh, payments(amount_dh, voided_at)").gte("period_month", month).order("id").range(a, b)),
+  ]);
+  return slotRosters({
+    month,
+    students: students.map((row) => ({
+      id: row.id, name: [row.last_name, row.first_name].filter(Boolean).join(" "), phone: row.student_phone || null, parentPhone: row.parent_phone || null,
+      hasPhoto: Boolean(row.photo_path), active: row.status === "active",
+    })),
+    members: members.map((row) => ({ studentId: row.student_id, groupId: row.group_id, joinedOn: row.joined_on, leftOn: row.left_on })),
+    enrollments: enrollments.map((row) => ({
+      studentId: row.student_id, levelCode: row.plan?.level?.code ?? "", startMonth: row.start_month, endMonth: row.end_month,
+      subjects: list(row.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
+    })),
+    installments: installments.map((row) => ({ studentId: row.student_id, month: row.period_month, due: row.amount_due_dh, paid: paidAmount(row.payments) })),
+  });
 }
 
 async function loadSimpleOverview(db: Db, day: string, today: string) {

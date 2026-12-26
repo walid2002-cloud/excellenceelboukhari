@@ -5,9 +5,11 @@ import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
 import { MoneyRing } from "@/components/money-ring";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
+import { SlotGroups } from "@/components/slot-groups";
 import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
-import { formatDay } from "@/lib/dates";
+import { formatDay, formatMonth } from "@/lib/dates";
+import type { SlotRoster } from "@/lib/domain/slot-roster";
 import { levelLabel } from "@/lib/format";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
@@ -117,8 +119,9 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
 }
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
-export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
+export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmin }: {
   overview: DailyOverview;
+  groups: { rosters: SlotRoster[]; withoutSlot: number } | null;
   day: string;
   today: string;
   yesterday: boolean;
@@ -216,6 +219,15 @@ export function DarijaOverview({ overview, day, today, yesterday, isAdmin }: {
           <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> خاص تراجع التوزيع ولا الخلصة ديال: <bdi>{overview.missingRules.join("، ")}</bdi>.</p>
         ) : null}
         </details>
+      </section>
+      </InView>
+
+      <InView className="ch-reveal">
+      <section className="ch-block" aria-labelledby="ch-slots">
+        <Title id="ch-slots" date={`شكون خلّص شهر ${formatMonth(first, "ar-MA")}`}>
+          الكروبات ديال SVT
+        </Title>
+        {groups ? <SlotGroups rosters={groups.rosters} withoutSlot={groups.withoutSlot} /> : <p className="ch-note">ما قدرناش نجيبو الكروبات دابا. عاود من بعد.</p>}
       </section>
       </InView>
 

@@ -26,9 +26,9 @@ function allowed(role: Role, pathname: string): boolean {
   if (pathname.startsWith("/espace-eleves")) {
     return role === "admin";
   }
-  // Compte « voir seulement » en darija : une seule page et ses PDF, rien d'autre.
+  // Compte « voir seulement » en darija : une seule page, ses PDF et ses photos, rien d'autre.
   if (role === "viewer") {
-    return pathname === "/chouf" || pathname.startsWith("/chouf/pdf/");
+    return pathname === "/chouf" || pathname.startsWith("/chouf/pdf/") || pathname.startsWith("/chouf/photo/");
   }
   if (pathname.startsWith("/chouf")) {
     return role === "admin";
