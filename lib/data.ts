@@ -16,6 +16,7 @@ import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import { teacherSheetRows, type SheetRow } from "@/lib/domain/teacher-sheet";
+import { teacherStory, type TeacherStory } from "@/lib/domain/teacher-story";
 import { salariesByTeacher, type SalaryTeacher, type TeacherSalaries } from "@/lib/domain/teacher-salaries";
 import {
   currentMonth,
@@ -2137,8 +2138,10 @@ export type TeacherFollowUp = {
 };
 
 /** Lecture serveur réservée à requireViewer : détail limité au jour choisi. */
-export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview> {
-  return (await loadSimpleOverview(db, day, today)).overview;
+export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview & { stories: Record<string, TeacherStory> }> {
+  const { overview, lines, payments, parts } = await loadSimpleOverview(db, day, today);
+  const stories = Object.fromEntries(overview.teachers.map(({ id }) => [id, teacherStory(id, teacherSheetRows({ teacherId: id, lines, payments, parts }), lines)]));
+  return { ...overview, stories };
 }
 
 /** Les élèves d'un prof ce mois-ci : mêmes données et mêmes règles que la page, pour que les totaux soient identiques. */

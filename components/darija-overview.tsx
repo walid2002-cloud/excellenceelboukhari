@@ -4,6 +4,7 @@ import { PartyCard } from "@/components/chouf-motion";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
 import { MoneyRing } from "@/components/money-ring";
+import { MoneyStory } from "@/components/money-story";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { SlotGroups } from "@/components/slot-groups";
 import { TodayCard } from "@/components/today-card";
@@ -12,6 +13,7 @@ import { formatDay, formatMonth } from "@/lib/dates";
 import type { SlotRoster } from "@/lib/domain/slot-roster";
 import { levelLabel } from "@/lib/format";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { storyText, type TeacherStory } from "@/lib/domain/teacher-story";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -54,8 +56,9 @@ function PaidRing({ teacher, index }: { teacher: SimpleTeacher; index: number })
   );
 }
 
-function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number }) {
+function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher; index: number; story?: TeacherStory; month: string }) {
   const gain = gainForOwner(teacher);
+  const origin = story && teacher.revenue > 0 ? <MoneyStory parts={story.parts} total={teacher.revenue} text={storyText(teacher, story, month)} /> : null;
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
       <PaidRing teacher={teacher} index={index} />
@@ -78,10 +81,13 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
         </p>
       </div>
       {teacher.isOwner ? (
-        <div className={`ch-gain${resultTone(gain)}`}>
-          <span>فلوس تلامذك كاملة ليك (100٪)</span>
-          <Money value={gain} />
-        </div>
+        <>
+          <div className={`ch-gain${resultTone(gain)}`}>
+            <span>فلوس تلامذك كاملة ليك (100٪)</span>
+            <Money value={gain} />
+          </div>
+          {origin}
+        </>
       ) : (
         <>
           <dl className="ch-month ch-split">
@@ -104,6 +110,7 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
             </div>
           </dl>
           {teacher.salary === 0 && teacher.revenue > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
+          {origin}
           <details className="ch-calc">
             <summary>واش تخلّص؟</summary>
             <dl className="ch-rows">
@@ -120,7 +127,7 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
 export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmin }: {
-  overview: DailyOverview;
+  overview: DailyOverview & { stories: Record<string, TeacherStory> };
   groups: { rosters: SlotRoster[]; withoutSlot: number } | null;
   day: string;
   today: string;
@@ -237,7 +244,7 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
         </Title>
         {teachers.length === 0 ? <p className="ch-date">ما كاين حتى أستاذ هاد الشهر.</p> : null}
         <ul className="ch-profs">
-          {teachers.map((teacher, index) => <li key={teacher.id} className={teacher.isOwner ? "is-owner" : undefined}><TeacherCard teacher={teacher} index={index} /></li>)}
+          {teachers.map((teacher, index) => <li key={teacher.id} className={teacher.isOwner ? "is-owner" : undefined}><TeacherCard teacher={teacher} index={index} story={overview.stories[teacher.id]} month={formatMonth(first)} /></li>)}
         </ul>
       </section>
 
