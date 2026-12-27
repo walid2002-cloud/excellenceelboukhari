@@ -12,7 +12,7 @@ import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary }
 import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { slotRosters } from "@/lib/domain/slot-roster";
 import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
-import { doubleStudents, type DoubleStudent } from "@/lib/domain/doubles";
+import { doubleStudents, type DoubleStudent, type PaidRecord } from "@/lib/domain/doubles";
 import { startsLateIn } from "@/lib/domain/late-start";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
@@ -1742,22 +1742,24 @@ export async function getLevelRevenueBreakdown(
 }
 
 /** Argent du mois par groupe (niveau) : encaissé / dû / reste. */
+const asPaidRecord = (row: any): PaidRecord => ({
+  studentId: row.student.id as string,
+  name: `${row.student.first_name} ${row.student.last_name}`,
+  levelId: (row.student.level?.id as string) ?? "",
+  levelCode: (row.student.level?.code as string) ?? "",
+  active: row.student.status === "active",
+  createdAt: String(row.student.created_at ?? ""),
+  paymentId: row.id as string,
+  amount: Number(row.amount_dh),
+  paidOn: row.paid_on as string,
+});
+
 /** Élèves inscrits plusieurs fois et payés plusieurs fois ce mois-ci (administrateur). */
 export async function getDoubleStudents(db: Db, month: string): Promise<DoubleStudent[]> {
   const rows = await allRows((from, to) =>
     db.from("payments").select("id, amount_dh, paid_on, student:students(id, first_name, last_name, status, created_at, level:levels(id, code))")
       .is("voided_at", null).gte("paid_on", month).lte("paid_on", monthEnd(month)).order("id").range(from, to));
-  return doubleStudents(rows.filter((row) => row.student).map((row) => ({
-    studentId: row.student.id as string,
-    name: `${row.student.first_name} ${row.student.last_name}`,
-    levelId: (row.student.level?.id as string) ?? "",
-    levelCode: (row.student.level?.code as string) ?? "",
-    active: row.student.status === "active",
-    createdAt: String(row.student.created_at ?? ""),
-    paymentId: row.id as string,
-    amount: Number(row.amount_dh),
-    paidOn: row.paid_on as string,
-  })));
+  return doubleStudents(rows.filter((row) => row.student).map(asPaidRecord));
 }
 
 export type NoPhotoStudent = {
@@ -2240,10 +2242,10 @@ export async function getSlotRosters(db: Db, today: string): Promise<ReturnType<
 async function loadSimpleOverview(db: Db, day: string, today: string) {
   const month = `${today.slice(0, 7)}-01`;
   const from = day < month ? day : month;
-  const [entries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
+  const [allEntries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
     allRows((a, b) =>
       db.from("payments")
-        .select("id, amount_dh, paid_on, student_id, student:students(first_name, last_name, level:levels(name)), installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
+        .select("id, amount_dh, paid_on, student_id, student:students(id, first_name, last_name, status, created_at, level:levels(id, code, name)), installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
         .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
@@ -2263,6 +2265,10 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
         .eq("enrolled_on", day).eq("status", "active").order("last_name").order("id").range(a, b),
     ),
   ]);
+
+  // Un élève inscrit plusieurs fois par erreur ne compte qu'une fois, même avant que l'admin annule les paiements en trop.
+  const extras = new Set(doubleStudents(allEntries.filter((row) => row.student).map(asPaidRecord)).flatMap((item) => item.extras.flatMap((extra) => extra.paymentIds)));
+  const entries = allEntries.filter((row) => !extras.has(row.id));
 
   const levelCode = new Map(levels.map((level) => [level.id, level.code]));
   const singlePrice = new Map<string, number>();
