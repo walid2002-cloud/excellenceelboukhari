@@ -116,8 +116,9 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     todayIso.slice(0, 7) === currentMonth.slice(0, 7) ? todayIso : currentMonth,
   );
   const [idempotencyKey] = useState<string>(() => crypto.randomUUID());
-  // « بدّل » corrige une erreur : l'argent ne bouge que si on coche la case.
-  const [settleGap, setSettleGap] = useState(false);
+  // « بدّل » corrige une erreur : le mois prend le vrai prix, la case montre l'argent qui bouge.
+  const [settleGap, setSettleGap] = useState(true);
+  const [keepReduction, setKeepReduction] = useState(false);
   const submittedRef = useRef(false);
 
   useEffect(() => {
@@ -155,7 +156,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     const pricing = resolveSubjectPricing({
       levelPlans,
       subjectIds: nextSubjectIds,
-      reductionDh: currentReductionDh,
+      reductionDh: mode === "change" && !keepReduction ? 0 : currentReductionDh,
     });
     if (!pricing) return { unsupported: true as const };
 
@@ -209,6 +210,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     currentSubjectIds,
     levelPlans,
     currentReductionDh,
+    keepReduction,
     monthTotals,
     effectiveMonth,
     currentMonthlyDue,
@@ -257,7 +259,11 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   const primaryButtonLabel = pending
     ? "كنسجلو…"
     : mode === "change"
-      ? "بدّل المادة"
+      ? shouldCollect
+        ? `بدّل وخلّص ${formatDh(amountToCollect)}`
+        : shouldRefund
+          ? `بدّل ورجّع ${formatDh(amountToRefund)}`
+          : "بدّل المادة"
     : shouldCollect
       ? `خلّص ${formatDh(amountToCollect)}`
       : shouldRefund
@@ -324,7 +330,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                 {addableSubjects.length === 0 ? <p className="muted">ما بقات حتى مادة أخرى فهاد المستوى.</p> : null}
                 {addableSubjects.map((s) => (
                   <label key={s.id} className={subjectId === s.id ? "is-selected" : ""}>
-                    <input type="radio" name="new_subject_ui" checked={subjectId === s.id} onChange={() => { setSubjectId(s.id); setSettleGap(false); }} />
+                    <input type="radio" name="new_subject_ui" checked={subjectId === s.id} onChange={() => { setSubjectId(s.id); setSettleGap(true); }} />
                     {s.name}
                   </label>
                 ))}
@@ -347,12 +353,20 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
                     : <>الثمن كان {formatDh(validPreview.beforeTotal)}، دابا ولّى <strong>{formatDh(validPreview.afterTotal)}</strong> فالشهر.</>}
                 </p>
               ) : null}
+              {canSeeMoney && targetSubject && currentReductionDh > 0 ? (
+                <label className="swap-gap">
+                  <input type="checkbox" checked={keepReduction} onChange={(e) => setKeepReduction(e.target.checked)} />
+                  خلي ليه الريدكسيون ديالو: {formatDh(currentReductionDh)}
+                </label>
+              ) : null}
+              <input type="hidden" name="keep_reduction" value={keepReduction ? "1" : "0"} />
               {gapToPay > 0 || gapToReturn > 0 ? (
                 <label className="swap-gap">
                   <input type="checkbox" checked={settleGap} onChange={(e) => setSettleGap(e.target.checked)} />
                   {gapToPay > 0 ? `عطانا الفرق دابا: ${formatDh(gapToPay)}` : `رجعنا ليه الفرق: ${formatDh(gapToReturn)}`}
                 </label>
               ) : null}
+              {gapToPay > 0 && !settleGap ? <p className="swap-price">إلا ما عطاش الفرق، هاد الشهر كيتحسب ليه ريدكسيون {formatDh(gapToPay)}.</p> : null}
             </>
           ) : mode === "add" ? (
             addableSubjects.length === 0 ? (

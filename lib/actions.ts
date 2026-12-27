@@ -488,7 +488,9 @@ export async function applyStudentSubjectChange(
   // Preserve current reduction if any
   const currentCatalog = effectiveEnrollments.reduce((sum, e) => sum + (Number(e.plan?.price_dh) || 0), 0);
   const currentDue = effectiveEnrollments.reduce((sum, e) => sum + Number(e.monthly_amount_dh || 0), 0);
-  const currentReduction = Math.max(0, currentCatalog - currentDue);
+  // « بدّل » : la nouvelle matière prend son vrai prix ; une ancienne réduction ne reste que si on le demande.
+  const dropReduction = kind === "change" && formData.get("keep_reduction") !== "1";
+  const currentReduction = dropReduction ? 0 : Math.max(0, currentCatalog - currentDue);
 
   const pricing = resolveSubjectPricing({
     levelPlans,
