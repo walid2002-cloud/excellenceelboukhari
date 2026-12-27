@@ -1,5 +1,6 @@
 "use server";
 
+import { getDoubleStudents } from "@/lib/data";
 import { timingSafeEqual } from "node:crypto";
 import { prorationFor } from "@/lib/domain/proration";
 import { revalidatePath } from "next/cache";
@@ -1368,6 +1369,33 @@ export async function undoPayNow(studentId: string, ids: string[]): Promise<Acti
   }
   refreshPayments(studentId);
   return { ok: "رجع" };
+}
+
+/** « خليه غير مرة وحدة » : annule les paiements des fiches en double et ferme celles qui sont encore ouvertes. */
+export async function keepOneStudent(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin"]);
+  const paidOn = String(formData.get("paid_on") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return { error: "النهار غالط." };
+  // La liste est relue dans la base : on n'annule que ce qui est vraiment en double.
+  const found = (await getDoubleStudents(supabase, `${paidOn.slice(0, 7)}-01`)).find((item) =>
+    item.keepId === String(formData.get("keep_id") ?? "") && item.paidOn === paidOn && item.amount === Number(formData.get("amount")));
+  if (!found) return { error: "هادشي تصلح من قبل. عاود حل الصفحة." };
+  let failed: string | null = null;
+  for (const extra of found.extras) {
+    for (const id of extra.paymentIds) {
+      const { error } = await supabase.rpc("void_payment", { p_payment_id: id, p_reason: "مقيد كثر من مرة" });
+      if (error) failed = dbMessage(error);
+    }
+    if (extra.active && !failed) {
+      const { error } = await supabase.rpc("archive_student", { p_student_id: extra.studentId, p_on: todayInCasablanca() });
+      if (error) failed = dbMessage(error);
+    }
+    if (failed) break;
+  }
+  revalidatePath("/eleves", "layout");
+  revalidatePath("/chouf");
+  refreshPayments(found.keepId);
+  return failed ? { error: failed } : { ok: `صافي، ${found.name} بقى مقيد غير مرة وحدة، ونقصو ${formatDh(found.extra)}.` };
 }
 
 /** Garde pour les mois suivants la réduction d'un élève qui a déjà payé moins que son prix. */

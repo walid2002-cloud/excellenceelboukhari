@@ -12,6 +12,7 @@ import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary }
 import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { slotRosters } from "@/lib/domain/slot-roster";
 import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
+import { doubleStudents, type DoubleStudent } from "@/lib/domain/doubles";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -1700,6 +1701,24 @@ export async function getLevelRevenueBreakdown(
 }
 
 /** Argent du mois par groupe (niveau) : encaissé / dû / reste. */
+/** Élèves inscrits plusieurs fois et payés plusieurs fois ce mois-ci (administrateur). */
+export async function getDoubleStudents(db: Db, month: string): Promise<DoubleStudent[]> {
+  const rows = await allRows((from, to) =>
+    db.from("payments").select("id, amount_dh, paid_on, student:students(id, first_name, last_name, status, created_at, level:levels(id, code))")
+      .is("voided_at", null).gte("paid_on", month).lte("paid_on", monthEnd(month)).order("id").range(from, to));
+  return doubleStudents(rows.filter((row) => row.student).map((row) => ({
+    studentId: row.student.id as string,
+    name: `${row.student.first_name} ${row.student.last_name}`,
+    levelId: (row.student.level?.id as string) ?? "",
+    levelCode: (row.student.level?.code as string) ?? "",
+    active: row.student.status === "active",
+    createdAt: String(row.student.created_at ?? ""),
+    paymentId: row.id as string,
+    amount: Number(row.amount_dh),
+    paidOn: row.paid_on as string,
+  })));
+}
+
 export type NoPhotoStudent = {
   id: string;
   name: string;

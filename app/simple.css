@@ -216,3 +216,14 @@ html[dir="rtl"] .tariff-switch input:checked + .tariff-switch-track span { trans
 .sp-pdf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 52px; padding: 10px 16px; border-radius: 14px; background: #eeecff; color: #3730a3; font-size: 18px; font-weight: 700; text-decoration: none; transition: background .2s, transform .2s; }
 .sp-pdf:hover { background: #e0ddff; }
 .sp-pdf:active { transform: scale(.98); }
+
+/* Élève inscrit plusieurs fois */
+.dbl { display: grid; gap: 10px; margin-bottom: 18px; }
+.dbl-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 16px 18px; border-radius: 18px; background: #ffe4de; color: #8f2413; animation: s-rise .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.dbl-item strong { font-size: 20px; overflow-wrap: anywhere; }
+.dbl-item p { margin: 2px 0 0; font-size: 17px; }
+.dbl-act { display: flex; gap: 8px; }
+.dbl-act button { min-height: 50px; font-size: 18px; font-weight: 700; }
+.dbl-ok { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 18px; border-radius: 18px; background: #e2f7ef; color: #075e49; font-size: 18px; font-weight: 700; }
+@media (max-width: 760px) { .dbl-act { grid-column: 1 / -1; } .dbl-act button:first-child { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .dbl-item { animation: none; } }
