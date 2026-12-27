@@ -27,7 +27,7 @@ export function StudentEditForm({
   student: StudentFile;
   levelLabel: string;
   currentMonth: string;
-  currentMonthSummary: { due: number; paid: number; remaining: number; overpayment: number };
+  currentMonthSummary: { due: number; paid: number; remaining: number; overpayment: number; discount: number };
   lastPayment: StudentFile["payments"][number] | null;
   levelPlans: PricingPlan[];
   levelGroups: LevelGroupOption[];
@@ -241,7 +241,7 @@ export function StudentEditForm({
                     isMonthPaid ? "sf-status-pill sf-status-paid" : "sf-status-pill sf-status-due"
                   }
                 >
-                  {isMonthPaid ? "خلّص" : "باقي ليه"}
+                  {isMonthPaid ? "خلّص" : "ما خلّصش"}
                 </span>
               </div>
 
@@ -254,31 +254,15 @@ export function StudentEditForm({
 
               <dl className="sf-money-rows">
                 <div className="sf-money-row">
-                  <dt>خاصو يخلّص</dt>
-                  <dd className="money">{formatDh(currentMonthSummary.due)}</dd>
-                </div>
-                <div className="sf-money-row">
-                  <dt>خلّص من قبل</dt>
-                  <dd className="money sf-money-paid">{formatDh(currentMonthSummary.paid)}</dd>
-                </div>
-                <div className="sf-money-row sf-money-row-total">
-                  <dt>باقي ليه</dt>
-                  <dd
-                    className={
-                      currentMonthSummary.remaining > 0
-                        ? "money sf-money-remaining"
-                        : "money sf-money-settled"
-                    }
-                  >
-                    {formatDh(currentMonthSummary.remaining)}
+                  <dt>{isMonthPaid ? "شحال خلّص" : "خاصو يخلّص"}</dt>
+                  <dd className={isMonthPaid ? "money sf-money-paid" : "money sf-money-remaining"}>
+                    {formatDh(isMonthPaid ? currentMonthSummary.paid : currentMonthSummary.remaining)}
                   </dd>
                 </div>
-                {currentMonthSummary.overpayment > 0 ? (
+                {currentReductionDh + currentMonthSummary.discount > 0 ? (
                   <div className="sf-money-row">
-                    <dt>خلّص كثر</dt>
-                    <dd className="money sf-money-over">
-                      {formatDh(currentMonthSummary.overpayment)}
-                    </dd>
+                    <dt>ريدكسيون</dt>
+                    <dd className="money">{formatDh(currentReductionDh + currentMonthSummary.discount)}</dd>
                   </div>
                 ) : null}
               </dl>
@@ -288,7 +272,7 @@ export function StudentEditForm({
                   <input type="hidden" name="student_id" value={student.id} />
                   <input type="hidden" name="enrollment_id" value={primaryEnrollment.id} />
                   <label className="field">
-                    التخفيض فالشهر (درهم)
+                    ريدكسيون فالشهر (درهم)
                     <div className="sf-reduction-row">
                       <input
                         type="number"
@@ -304,7 +288,7 @@ export function StudentEditForm({
                         className="sf-btn-secondary sf-btn-compact"
                         disabled={reductionPending}
                       >
-                        {reductionPending ? "…" : "زيد التخفيض"}
+                        {reductionPending ? "…" : "سجّل ريدكسيون"}
                       </button>
                     </div>
                   </label>
@@ -313,7 +297,7 @@ export function StudentEditForm({
                 </form>
               ) : currentReductionDh > 0 ? (
                 <p className="sf-reduction-note">
-                  التخفيض: <strong>{formatDh(currentReductionDh)}</strong>
+                  ريدكسيون: <strong>{formatDh(currentReductionDh)}</strong>
                 </p>
               ) : null}
 
@@ -356,7 +340,7 @@ export function StudentEditForm({
                             <div>
                               <span className="sf-history-month">{formatMonth(periodMonth)}</span>
                               <span className="sf-history-detail">
-                                {formatDh(agg.paid)} / {formatDh(agg.due)}
+                                {formatDh(paid ? agg.paid : agg.remaining)}
                               </span>
                             </div>
                             <span
@@ -366,7 +350,7 @@ export function StudentEditForm({
                                   : "sf-status-pill sf-status-due sf-status-sm"
                               }
                             >
-                              {paid ? "خلّص" : `باقي ${formatDh(agg.remaining)}`}
+                              {paid ? "خلّص" : "ما خلّصش"}
                             </span>
                           </div>
                         );

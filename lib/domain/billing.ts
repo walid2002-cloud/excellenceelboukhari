@@ -49,6 +49,8 @@ export type ShareEnrollment = {
   subjects: ShareSubject[];
   amountDue: number;
   amountPaid: number;
+  /** L'élève a payé son mois, avec ou sans réduction : la part du prof ne baisse jamais. */
+  settled?: boolean;
 };
 
 export type ShareAssignment = {
@@ -118,6 +120,9 @@ export function computeTeacherShares(
   policy: SharePolicy,
 ): ShareLine[] {
   const lines: ShareLine[] = [];
+  const settledStudents = new Set(enrollments.filter((row) => row.settled).map((row) => row.studentId));
+  const share = (studentId: string, calculated: number, due: number, paid: number) =>
+    settledStudents.has(studentId) ? calculated : payableShare(calculated, due, paid, policy);
   for (const enrollment of enrollments) {
     for (const subject of enrollment.subjects) {
       const rule = rules.find(
@@ -144,7 +149,7 @@ export function computeTeacherShares(
         calculated,
         payable: missingRule
           ? 0
-          : payableShare(calculated, enrollment.amountDue, enrollment.amountPaid, policy),
+          : share(enrollment.studentId, calculated, enrollment.amountDue, enrollment.amountPaid),
         amountDue: enrollment.amountDue,
         amountPaid: enrollment.amountPaid,
         missingRule,
@@ -162,7 +167,7 @@ export function computeTeacherShares(
       previous.amountDue += line.amountDue;
       previous.amountPaid += line.amountPaid;
       previous.planName += " · " + line.planName;
-      previous.payable = payableShare(previous.calculated, previous.amountDue, previous.amountPaid, policy);
+      previous.payable = share(previous.studentId, previous.calculated, previous.amountDue, previous.amountPaid);
     }
   }
   return [...unique.values()];

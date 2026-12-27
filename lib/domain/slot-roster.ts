@@ -1,7 +1,7 @@
 import { CLASS_SLOTS, type ClassSlot } from "@/lib/domain/class-slots";
 
 /** « next » : inscrit en fin de mois, son premier mois à payer est le suivant. */
-export type SlotStatus = "paid" | "partial" | "unpaid" | "next";
+export type SlotStatus = "paid" | "unpaid" | "next";
 
 export type SlotStudent = {
   id: string;
@@ -22,7 +22,7 @@ type Input = {
   members: { studentId: string; groupId: string; joinedOn: string; leftOn: string | null }[];
   enrollments: { studentId: string; levelCode: string; subjects: string[]; startMonth: string; endMonth: string | null }[];
   /** Mois en cours et suivants. */
-  installments: { studentId: string; month: string; due: number; paid: number }[];
+  installments: { studentId: string; month: string; due: number; paid: number; paidInMonth?: boolean }[];
 };
 
 /** Premier jour de l'année scolaire (1er septembre) du mois donné. */
@@ -57,10 +57,10 @@ export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot:
   const statusOf = (studentId: string, slot: ClassSlot): SlotStatus => {
     const all = input.installments.filter((row) => row.studentId === studentId);
     if (follows(studentId, slot, now)) {
-      // Même règle que le reste de l'app : « payé » seulement si tout le mois est réglé.
+      // Même règle que le reste de l'app : dès qu'il a payé, le mois est réglé.
       const due = all.filter((row) => row.month === month);
-      if (due.length > 0 && due.every((row) => row.paid >= row.due)) return "paid";
-      return due.some((row) => row.paid > 0) ? "partial" : "unpaid";
+      const settled = due.length > 0 && due.every((row) => row.paid >= row.due);
+      return settled || due.some((row) => row.paid > 0 && row.paidInMonth !== false) ? "paid" : "unpaid";
     }
     if (!follows(studentId, slot, later)) return "unpaid";
     const first = all.filter((row) => row.month > month);
@@ -77,7 +77,7 @@ export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot:
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "fr"));
     const paid = students.filter((student) => student.status === "paid").length;
-    const unpaid = students.filter((student) => student.status === "unpaid" || student.status === "partial").length;
+    const unpaid = students.filter((student) => student.status === "unpaid").length;
     return { slot, students, paid, unpaid };
   });
 

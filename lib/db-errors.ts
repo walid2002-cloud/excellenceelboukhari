@@ -34,7 +34,7 @@ const DARIJA: [string, string][] = [
   ["La date d'encaissement", "ما يمكنش تختار نهار مازال ما جا."],
   ["La formule ne correspond pas", "هاد العرض ماشي ديال هاد المستوى."],
   ["La même matière", "نفس المادة مختارة جوج مرات."],
-  ["La réduction doit", "التخفيض خاصو يكون قل من الثمن."],
+  ["La réduction doit", "ريدكسيون خاصها تكون قل من الثمن."],
   ["Le dernier administrateur", "ما يمكنش يتحيد آخر مدير."],
   ["Le jour d'échéance", "النهار خاصو يكون بين 1 و 28."],
   ["Le mois d'application", "ما يمكنش تختار شهر فات."],

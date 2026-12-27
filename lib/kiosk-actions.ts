@@ -155,6 +155,7 @@ export async function kioskSavePhones(studentId: string, studentPhone: string, p
   if (!saved) return { error: "كتب نمرة وحدة على الأقل." };
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/retards");
+  revalidatePath("/partis");
   return { ok: saved > 1 ? "النمر تسجلو." : "النمرة تسجلات." };
 }
 

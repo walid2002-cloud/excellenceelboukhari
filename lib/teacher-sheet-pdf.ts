@@ -1,3 +1,4 @@
+import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, appendBezierCurve, clip, closePath, endPath, moveTo, popGraphicsState, pushGraphicsState, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { formatDay, formatMonth } from "@/lib/dates";
@@ -9,7 +10,6 @@ import { asset } from "@/lib/pdf";
 const hex = (value: string) => rgb(parseInt(value.slice(0, 2), 16) / 255, parseInt(value.slice(2, 4), 16) / 255, parseInt(value.slice(4, 6), 16) / 255);
 const NIGHT = hex("1b1764"), WHITE = hex("ffffff"), SOFT = hex("555178"), LINE = hex("dfddf2"), MIST = hex("f6f5ff"), RED = hex("a62b14"), GREEN = hex("0b5c43"), BLUE = hex("1d4ed8"), GOLD = hex("fdb944");
 
-const SUBJECTS: Record<string, string> = { MATH: "الماط", PC: "الفيزيك", FR: "الفرنسية", SVT: "SVT", HG: "الاجتماعيات", EI: "الإسلامية" };
 const NOTES: Record<SheetRow["status"], string> = {
   paid: "",
   early: "خلّص قبل هاد الشهر",
@@ -153,7 +153,7 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: She
     const middle = y + 16 - ROW / 2, text = middle - 3;
     if (index % 2) page.drawRectangle({ x: M, y: y + 16 - ROW, width: R - M, height: ROW, color: MIST });
     await face(row.studentId, starts[1] - 6 - RADIUS, middle);
-    const subjects = row.subjects.length >= 3 ? `باك ديال ${row.subjects.length} مواد` : row.subjects.map((code) => SUBJECTS[code] ?? code).join(" + ");
+    const subjects = row.subjects.length >= 3 ? `باك ديال ${row.subjects.length} مواد` : row.subjects.map((code) => SUBJECT_NAMES[code] ?? code).join(" + ");
     const cells = [
       String(index + 1), row.name, row.levels.map((code) => levelLabel(code)).join(" + "), subjects,
       amount(row.paid), amount(row.counted), ...(owner ? [] : [amount(row.salary)]),

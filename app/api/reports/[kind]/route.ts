@@ -5,6 +5,7 @@ import {
   getLevels,
   getMonthlyStatement,
   getOverdue,
+  getPaymentBoard,
   getReceipt,
   getSettings,
   getTeacherReport,
@@ -12,7 +13,7 @@ import {
   listCenterExpenses,
   listStudents,
 } from "@/lib/data";
-import { monthEnd, parseMonth } from "@/lib/dates";
+import { currentMonth, monthEnd, parseMonth, todayInCasablanca } from "@/lib/dates";
 import { fullName, studentCode } from "@/lib/format";
 import { formatDay, formatDh, formatMonth, levelLabel } from "@/lib/print-format";
 import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf, teacherRosterPdf } from "@/lib/pdf";
@@ -163,6 +164,27 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
       totalValue: String(absences.length),
     });
     return pdfResponse(bytes, `absences-${groupResult.data.name}-${monthValue ?? "mois"}.pdf`);
+  }
+
+  const wanted = url.searchParams.get("liste");
+  if (kind === "retards" && (wanted === "late" || wanted === "gone")) {
+    const rows = (await getPaymentBoard(supabase, currentMonth(), profile.role))[wanted];
+    const bytes = await tablePdf({
+      title: wanted === "gone" ? "Ne viennent plus" : "Retards",
+      period: formatDay(todayInCasablanca()),
+      whatsapp: settings.whatsapp,
+      columns: [
+        { title: "Élève", width: 170 },
+        { title: "Niveau", width: 55 },
+        { title: "Téléphone", width: 110 },
+        { title: "Jours de retard", width: 90, align: "right" },
+        { title: "Montant", width: 90, align: "right" },
+      ],
+      rows: rows.map((row) => [row.name, row.levelCode, row.parentPhone || row.studentPhone || "—", String(row.daysLate), formatDh(row.remaining)]),
+      totalLabel: "Total",
+      totalValue: formatDh(rows.reduce((sum, row) => sum + row.remaining, 0)),
+    });
+    return pdfResponse(bytes, `${wanted === "gone" ? "ne-viennent-plus" : "retards"}.pdf`);
   }
 
   if (kind === "retards") {

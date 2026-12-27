@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   AlertCircle,
+  PhoneCall,
   ArrowLeft,
   BarChart3,
   Banknote,
@@ -35,7 +36,7 @@ import type { Profile } from "@/lib/auth";
 import { getMessages, type Locale, type Messages } from "@/lib/i18n/core";
 import { isStaff, type Role } from "@/lib/roles";
 import { CommandPalette, openCommandPalette } from "@/components/command-palette";
-import { getOverdueStudentCount } from "@/lib/overdue-actions";
+import { getOverdueCounts } from "@/lib/overdue-actions";
 import { Logo } from "@/components/ui";
 import { MotionEffects } from "@/components/motion-effects";
 
@@ -85,6 +86,7 @@ function buildSections(m: Messages, role: Role): NavSection[] {
         },
         { id: "payments", href: "/paiements", label: m.nav.payments, icon: Receipt, roles: ["admin", "secretary"] },
         { id: "overdue", href: "/retards", label: m.nav.overdue, icon: AlertCircle, roles: ["admin", "secretary", "associate"] },
+        { id: "gone", href: "/partis", label: m.nav.gone, icon: PhoneCall, roles: ["admin", "secretary", "associate"] },
         { id: "charges", href: "/charges", label: m.nav.charges, icon: Wallet, roles: ["admin", "associate"] },
         { id: "absences", href: "/absences", label: m.nav.absences, icon: CalendarX, roles: ["admin", "secretary", "absences"] },
       ],
@@ -158,11 +160,12 @@ function roleLabel(role: Role, m: Messages) {
   return m.roles[role];
 }
 
-const OVERDUE_CACHE_KEY = "ee:overdue-count";
+type OverdueCounts = { overdue: number; gone: number };
+const OVERDUE_CACHE_KEY = "ee:overdue-counts";
 
 /** Nombre d'élèves en retard, chargé après l'affichage pour ne pas ralentir la page. */
 function useOverdueCount(enabled: boolean, pathname: string) {
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<OverdueCounts | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick((value) => value + 1);
@@ -172,19 +175,19 @@ function useOverdueCount(enabled: boolean, pathname: string) {
   useEffect(() => {
     if (!enabled) return;
     try {
-      const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: number; at: number } | null;
+      const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: OverdueCounts; at: number } | null;
       if (cached) setCount(cached.n);
       // Sur Retards / Encaissements / fiche élève, on recompte toujours (un paiement vient peut-être d'être fait).
-      const fresh = pathname.startsWith("/retards");
+      const fresh = pathname.startsWith("/retards") || pathname.startsWith("/partis") || pathname.startsWith("/paiements");
       if (cached && !fresh && Date.now() - cached.at < 3 * 60 * 1000) return;
     } catch {
       // stockage indisponible
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      getOverdueStudentCount()
+      getOverdueCounts()
         .then((n) => {
-          if (cancelled || typeof n !== "number") return;
+          if (cancelled || !n) return;
           setCount(n);
           try {
             sessionStorage.setItem(OVERDUE_CACHE_KEY, JSON.stringify({ n, at: Date.now() }));
@@ -214,7 +217,7 @@ function SideNav({
   onNavigate?: () => void;
   pendingHref?: string | null;
   onSelectHref?: (href: string) => void;
-  overdueCount: number | null;
+  overdueCount: OverdueCounts | null;
   m: Messages;
 }) {
   const pathname = usePathname();
@@ -245,9 +248,9 @@ function SideNav({
                     >
                       <Icon size={17} strokeWidth={2} className="nav-icon" aria-hidden="true" />
                       <span className="nav-label">{item.label}</span>
-                      {item.id === "overdue" && overdueCount ? (
-                        <span className="nav-count" aria-label={`${overdueCount} تلميذ ما خلصوش`}>
-                          {overdueCount > 99 ? "99+" : overdueCount}
+                      {(item.id === "overdue" || item.id === "gone") && overdueCount?.[item.id] ? (
+                        <span className="nav-count" aria-label={`${overdueCount[item.id]} تلميذ`}>
+                          {overdueCount[item.id] > 99 ? "99+" : overdueCount[item.id]}
                         </span>
                       ) : null}
                     </Link>

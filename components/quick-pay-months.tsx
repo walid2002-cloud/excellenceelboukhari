@@ -19,7 +19,7 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
   useEffect(() => {
     if (!state.ok) return;
     try {
-      sessionStorage.removeItem("ee:overdue-count");
+      sessionStorage.removeItem("ee:overdue-counts");
     } catch {
       // stockage indisponible
     }
@@ -41,7 +41,7 @@ function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth 
       <div className="qp-line">
         <div className="qp-info">
           <span className="qp-month">{item.label}</span>
-          <span className={item.past ? "qp-left is-late" : "qp-left"}>باقي {money(item.remaining)}</span>
+          <span className={item.past ? "qp-left is-late" : "qp-left"}>{money(item.remaining)}</span>
         </div>
         {!open ? (
           <button type="button" className="btn-blue qp-btn" onClick={() => setOpen(true)}>
@@ -99,7 +99,7 @@ export function QuickPayMonths({ studentId, months }: { studentId: string; month
     <div className="qp-box">
       <p className="qp-title">خاصو يخلّص</p>
       {months.map((item) => <MonthRow key={item.month} studentId={studentId} item={item} />)}
-      <Link className="qp-detail" href={`/paiements?eleve=${studentId}&nouveau=1`}>خلّص مبلغ آخر ←</Link>
+      <Link className="qp-detail" href={`/paiements?eleve=${studentId}&nouveau=1`}>عطى قل من هاد الثمن؟ (ريدكسيون) ←</Link>
     </div>
   );
 }

@@ -95,6 +95,7 @@ export default async function StudentFilePage({
     paid: 0,
     remaining: monthlyDue,
     overpayment: 0,
+    discount: 0,
   };
   const isMonthPaid = currentMonthSummary.remaining <= 0 && currentMonthSummary.due > 0;
   const payMonths: QuickPayMonth[] = Object.entries(student.monthTotals)
@@ -299,7 +300,7 @@ export default async function StudentFilePage({
                     isMonthPaid ? "sf-status-pill sf-status-paid" : "sf-status-pill sf-status-due"
                   }
                 >
-                  {isMonthPaid ? "خلّص" : "باقي ليه"}
+                  {isMonthPaid ? "خلّص" : "ما خلّصش"}
                 </span>
               </div>
 
@@ -312,31 +313,15 @@ export default async function StudentFilePage({
 
               <dl className="sf-money-rows">
                 <div className="sf-money-row">
-                  <dt>خاصو يخلّص</dt>
-                  <dd className="money">{formatDh(currentMonthSummary.due)}</dd>
-                </div>
-                <div className="sf-money-row">
-                  <dt>خلّص من قبل</dt>
-                  <dd className="money sf-money-paid">{formatDh(currentMonthSummary.paid)}</dd>
-                </div>
-                <div className="sf-money-row sf-money-row-total">
-                  <dt>باقي ليه</dt>
-                  <dd
-                    className={
-                      currentMonthSummary.remaining > 0
-                        ? "money sf-money-remaining"
-                        : "money sf-money-settled"
-                    }
-                  >
-                    {formatDh(currentMonthSummary.remaining)}
+                  <dt>{isMonthPaid ? "شحال خلّص" : "خاصو يخلّص"}</dt>
+                  <dd className={isMonthPaid ? "money sf-money-paid" : "money sf-money-remaining"}>
+                    {formatDh(isMonthPaid ? currentMonthSummary.paid : currentMonthSummary.remaining)}
                   </dd>
                 </div>
-                {currentMonthSummary.overpayment > 0 ? (
+                {currentReductionDh + currentMonthSummary.discount > 0 ? (
                   <div className="sf-money-row">
-                    <dt>خلّص كثر</dt>
-                    <dd className="money sf-money-over">
-                      {formatDh(currentMonthSummary.overpayment)}
-                    </dd>
+                    <dt>ريدكسيون</dt>
+                    <dd className="money">{formatDh(currentReductionDh + currentMonthSummary.discount)}</dd>
                   </div>
                 ) : null}
               </dl>
@@ -380,7 +365,7 @@ export default async function StudentFilePage({
                             <div>
                               <span className="sf-history-month">{formatMonth(periodMonth)}</span>
                               <span className="sf-history-detail">
-                                {formatDh(agg.paid)} / {formatDh(agg.due)}
+                                {formatDh(paid ? agg.paid : agg.remaining)}
                               </span>
                             </div>
                             <span
@@ -390,7 +375,7 @@ export default async function StudentFilePage({
                                   : "sf-status-pill sf-status-due sf-status-sm"
                               }
                             >
-                              {paid ? "خلّص" : `باقي ${formatDh(agg.remaining)}`}
+                              {paid ? "خلّص" : "ما خلّصش"}
                             </span>
                             {canRemoveMonth ? (
                               <RemoveMonthButton studentId={student.id} month={periodMonth} label={formatMonth(periodMonth)} />

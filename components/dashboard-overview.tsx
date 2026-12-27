@@ -65,10 +65,10 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
           <div className="ch-title"><h2 id="d-day">اليوم</h2></div>
           <div className="ch-month ch-split">
             {staff && isCurrentMonth ? <Box tone="ch-in" title="شحال دخل اليوم" href={payments}><Money value={today} /></Box> : null}
-            <Box tone="ch-out" title="خاصنا نعيطو ليهم" hint="فايتين 5 أيام وما خلصوش" href="/retards">
+            <Box tone="ch-out" title="خاصنا نعيطو ليهم" hint="فايتين 5 أيام وما خلصوش" href="/partis">
               <span className="ch-money"><CountUp value={overdue.toCall} /> <small>{overdue.toCall > 2 && overdue.toCall <= 10 ? "تلامذ" : "تلميذ"}</small></span>
             </Box>
-            <Box tone="ch-box" title="شحال باقي ما تخلّص" hint={`عند ${studentsInDarija(overdue.students)}`} href="/retards"><Money value={overdue.amount} /></Box>
+            <Box tone="ch-box" title="شحال ما خلصوش" hint={`عند ${studentsInDarija(overdue.students)}`} href="/retards"><Money value={overdue.amount} /></Box>
           </div>
         </section>
       ) : null}

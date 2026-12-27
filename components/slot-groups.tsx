@@ -6,10 +6,10 @@ import type { SlotRoster, SlotStatus, SlotStudent } from "@/lib/domain/slot-rost
 import { phoneToTelHref } from "@/lib/domain/teachers";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
 
-const STATUS: Record<SlotStatus, string> = { paid: "خلّص", partial: "باقي ليه شي حاجة", unpaid: "ما خلّصش", next: "كيبدا الشهر الجاي" };
+const STATUS: Record<SlotStatus, string> = { paid: "خلّص", unpaid: "ما خلّصش", next: "كيبدا الشهر الجاي" };
 const FEW = 8;
 type Filter = "all" | "paid" | "unpaid";
-const isUnpaid = (status: SlotStatus) => status === "unpaid" || status === "partial";
+const isUnpaid = (status: SlotStatus) => status === "unpaid";
 
 /** « 06 12 34 56 78 » : deux chiffres par deux, plus facile à lire. */
 const spaced = (phone: string) => (/^0\d{9}$/.test(phone.replace(/\D/g, "")) ? phone.replace(/\D/g, "").replace(/(\d{2})(?=\d)/g, "$1 ") : phone);

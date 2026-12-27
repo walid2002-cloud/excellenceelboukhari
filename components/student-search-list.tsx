@@ -139,7 +139,6 @@ export function StudentSearchList({
   const statusMeta = (status: StudentRow["paymentStatus"]) => {
     if (status === "paid") return { text: "خلّص", cls: "paid" };
     if (status === "overdue") return { text: "معطل", cls: "overdue" };
-    if (status === "partial") return { text: "ناقص", cls: "partial" };
     return { text: "ما خلّصش", cls: "pending" };
   };
 

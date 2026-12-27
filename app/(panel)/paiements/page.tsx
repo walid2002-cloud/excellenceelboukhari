@@ -1,123 +1,52 @@
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
-import {
-  getMonthBillingReconciliation,
-  getOpenInstallments,
-  getReceipt,
-  listRecentPayments,
-} from "@/lib/data";
+import { getOpenMonths, getPaymentBoard, getReceipt, listRecentPayments } from "@/lib/data";
 import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
 import { formatDh, methodLabel } from "@/lib/format";
+import { toPayCard } from "@/lib/pay-cards";
 import { PaymentForm } from "@/components/payment-form";
 import { VoidPaymentButton } from "@/components/void-payment-button";
-import { CountUp } from "@/components/count-up";
 import { MonthToolbar } from "@/components/toolbar";
+import { PayCards } from "@/components/pay-cards";
+import "@/app/pay.css";
+import { PaidHero } from "@/components/pay-hero";
 
+/** Seulement les élèves inscrits qui ont payé : combien, pour quelles matières, avec quelle réduction. */
 export default async function PaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ eleve?: string; recu?: string; nouveau?: string; mois?: string; q?: string; echeance?: string }>;
+  searchParams: Promise<{ eleve?: string; recu?: string; nouveau?: string; mois?: string; avis?: string }>;
 }) {
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
-  const isAdmin = profile.role === "admin";
   const params = await searchParams;
   const month = parseMonth(params.mois);
   const showForm = params.nouveau === "1" || Boolean(params.eleve);
-  const [installments, history, receipt, reconciliation] = await Promise.all([
-    showForm ? getOpenInstallments(supabase, params.eleve) : Promise.resolve([]),
-    listRecentPayments(supabase, { month, q: params.q }),
+  const [openMonths, history, receipt, board] = await Promise.all([
+    showForm ? getOpenMonths(supabase, params.eleve) : Promise.resolve([]),
+    listRecentPayments(supabase, { month, limit: 1000 }),
     params.recu ? getReceipt(supabase, params.recu) : Promise.resolve(null),
-    getMonthBillingReconciliation(supabase, month),
+    getPaymentBoard(supabase, month, profile.role),
   ]);
   const mois = monthInputValue(month);
+  const total = board.paid.reduce((sum, row) => sum + row.balance.paid, 0);
+  const reductions = board.paid.filter((row) => row.reduction > 0);
   return (
-    <>
-      <div className="page-head">
+    <div className="pb">
+      <div className="pb-head">
         <div>
-          <p className="kicker">الفلوس</p>
           <h1>اللي خلصو</h1>
-          <p className="lead">{formatMonth(month)}</p>
+          <p>{formatMonth(month)} · غير التلامذ المسجلين اللي عطاو الفلوس.</p>
         </div>
-        <div className="page-actions">
-          <Link className="btn-blue" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ</Link>
-        </div>
+        <Link className="btn-blue" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ</Link>
       </div>
-
-      <section className="kpi-grid kpi-grid-3" style={{ marginBottom: 14 }}>
-        <div className="kpi kpi-blue">
-          <p className="kpi-label">خاصو يتخلّص ({formatMonth(month)})</p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalDue} /> <small>درهم</small></p>
-        </div>
-        <div className="kpi kpi-green">
-          <p className="kpi-label">الفلوس اللي دخلو</p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalPaid} /> <small>درهم</small></p>
-        </div>
-        <div className="kpi kpi-amber">
-          <p className="kpi-label">
-            {reconciliation.totalOverpayment > 0 ? "شحال باقي" : "باقي ليه"}
-          </p>
-          <p className="kpi-value"><CountUp value={reconciliation.totalRemaining} /> <small>درهم</small></p>
-          {reconciliation.totalOverpayment > 0 ? (
-            <p className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-              خلصو كثر: {formatDh(reconciliation.totalOverpayment)}
-            </p>
-          ) : null}
-        </div>
-      </section>
-
-      {reconciliation.variances.length > 0 ? (
-        <section className="card" style={{ marginBottom: 14 }}>
-          <h2 className="section-title">اللي باقي ليهم ({formatMonth(month)})</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>التلميذ</th>
-                  <th className="num">خاصو يخلّص</th>
-                  <th className="num">خلّص</th>
-                  <th className="num">باقي ليه</th>
-                  <th className="num">خلّص كثر</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {reconciliation.variances.slice(0, 15).map((row) => (
-                  <tr key={row.studentId}>
-                    <td>
-                      <Link href={`/eleves/${row.studentId}`}><strong>{row.studentName}</strong></Link>
-                    </td>
-                    <td className="num money">{formatDh(row.amountDue)}</td>
-                    <td className="num money">{formatDh(row.amountPaid)}</td>
-                    <td className="num money">
-                      {row.remaining > 0 ? <strong>{formatDh(row.remaining)}</strong> : formatDh(0)}
-                    </td>
-                    <td className="num money">
-                      {row.overpayment > 0 ? (
-                        <span className="pill pill-partial">{formatDh(row.overpayment)}</span>
-                      ) : "—"}
-                    </td>
-                    <td>
-                      {row.remaining > 0 ? (
-                        <Link className="btn-quiet" href={`/paiements?eleve=${row.studentId}&nouveau=1&mois=${mois}`}>
-                          خلّص
-                        </Link>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
 
       {receipt ? (
         <div className="card" style={{ marginBottom: 14 }}>
-          <p className="form-ok">الخلاص {receipt.receipt} تسجل.</p>
-          <p>{receipt.student} · خاصو {formatDh(receipt.due)} · خلّص {formatDh(receipt.amount)} · باقي {formatDh(receipt.remaining)}</p>
+          <p className="form-ok">{receipt.student} خلّص {formatDh(receipt.amount)}. الوصل {receipt.receipt}.</p>
+          {params.avis ? <p className="form-error">الخلاص تسجل، ولكن الريدكسيون ما تسجلاتش للشهر الجاي. سجلها من الفيش ديال التلميذ.</p> : null}
           <div className="row" style={{ marginTop: 10 }}>
             <a className="btn-rose" href={`/api/reports/recu?id=${receipt.id}`}>هبّط الوصل</a>
-            <Link className="btn-ghost" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ</Link>
+            <Link className="btn-ghost" href={`/paiements?mois=${mois}&nouveau=1`}>خلّص تلميذ آخر</Link>
           </div>
         </div>
       ) : null}
@@ -125,62 +54,42 @@ export default async function PaymentsPage({
       {showForm ? (
         <section className="compact-form">
           <h2>خلّص تلميذ</h2>
-          {installments.length === 0 ? (
-            <p className="muted">ما باقي والو. <Link href="/eleves/nouveau">سجّل تلميذ جديد</Link></p>
-          ) : (
-            <PaymentForm installments={installments} initialStudent={params.eleve} initialInstallment={params.echeance} />
-          )}
+          {openMonths.length === 0
+            ? <p className="muted">{params.eleve ? "هاد التلميذ خلّص، ما خاصو والو." : "كلشي خلّص."}</p>
+            : <PaymentForm key={params.eleve ?? "all"} months={openMonths} initialStudent={params.eleve} />}
         </section>
       ) : null}
 
+      {board.paid.length > 0 ? (
+        <PaidHero
+          levels={board.levels.map((level) => ({ code: level.code, color: level.color, count: board.paid.filter((row) => row.levelId === level.id).length }))}
+          total={total}
+          reductions={reductions.length}
+        />
+      ) : null}
       <MonthToolbar month={month} compact />
-      <form className="filters filters-search" method="get">
-        <input type="hidden" name="mois" value={monthInputValue(month)} />
-        <label className="field">قلّب<input name="q" defaultValue={params.q ?? ""} placeholder="السمية ولا الوصل" /></label>
-        <button className="btn-ghost" type="submit">قلّب</button>
-      </form>
+      {board.paid.length > 0
+        ? <PayCards cards={board.paid.map((row) => toPayCard(row, "paid"))} mode="paid" month={month} staff />
+        : <p className="muted">باقي ما خلّص حتى واحد فهاد الشهر.</p>}
 
-      <div className="table-wrap card">
-        <table>
-          <thead><tr><th>النهار</th><th>التلميذ</th><th>الوصل</th><th>كيفاش</th><th className="num">شحال</th><th></th></tr></thead>
-          <tbody>
+      {history.length > 0 ? (
+        <details className="pb-history">
+          <summary>كاع الوصولات ديال {formatMonth(month)} ({history.length})</summary>
+          <ul>
             {history.map((payment) => (
-              <tr key={payment.id} className={payment.voided ? "pay-row is-voided" : "pay-row"}>
-                <td>{formatDay(payment.paidOn)}</td>
-                <td><strong>{payment.student}</strong></td>
-                <td>
-                  <span className="receipt-code">{payment.receipt}</span>
-                  {payment.voided ? <span className="pill pill-overdue" style={{ marginInlineStart: 6 }}>ملغي</span> : null}
-                </td>
-                <td>{methodLabel(payment.method)}</td>
-                <td className="num"><strong className="pay-amount">{formatDh(payment.amount)}</strong></td>
-                <td>
-                  <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                    <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>الوصل</a>
-                    {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
-                  </div>
-                </td>
-              </tr>
+              <li key={payment.id} className={payment.voided ? "is-voided" : undefined}>
+                <div>
+                  <strong>{payment.student}</strong>
+                  <small>{payment.receipt} · {formatDay(payment.paidOn)} · {methodLabel(payment.method)}{payment.voided ? " · ملغي" : ""}</small>
+                </div>
+                <b>{formatDh(payment.amount)}</b>
+                <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>الوصل</a>
+                {profile.role === "admin" && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="list cards-only">
-        {history.map((payment) => (
-          <div key={payment.id} className="person">
-            <div style={{ flex: 1 }}>
-              <p><strong>{payment.student}</strong></p>
-              <p className="muted">{payment.receipt} · {formatDay(payment.paidOn)} · {methodLabel(payment.method)}{payment.voided ? " · ملغي" : ""}</p>
-            </div>
-            <div className="row">
-              <span className="money">{formatDh(payment.amount)}</span>
-              <a className="btn-quiet" href={`/api/reports/recu?id=${payment.id}`}>الوصل</a>
-              {isAdmin && !payment.voided ? <VoidPaymentButton paymentId={payment.id} receipt={payment.receipt} /> : null}
-            </div>
-          </div>
-        ))}
-      </div>
-      {history.length === 0 ? <p className="muted">ما لقينا والو.</p> : null}
-    </>
+          </ul>
+        </details>
+      ) : null}
+    </div>
   );
 }

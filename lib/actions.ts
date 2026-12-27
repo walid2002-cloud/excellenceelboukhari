@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRoles, requireUser } from "@/lib/auth";
 import { currentMonth, expenseDay, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { monthBalance, splitAmount } from "@/lib/domain/pay-status";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { homeFor } from "@/lib/roles";
 import { validateMoroccanPhone, validateTeacherName } from "@/lib/domain/teachers";
@@ -296,7 +297,7 @@ export async function applyStudentReduction(_state: ActionState, formData: FormD
   const enrollmentId = String(formData.get("enrollment_id") ?? "");
   const reduction = Math.max(0, Math.round(Number(formData.get("reduction_dh") ?? 0)));
   if (!studentId || !enrollmentId) return { error: "ما لقيناش التلميذ ولا العرض." };
-  if (!Number.isFinite(reduction)) return { error: "التخفيض غالط." };
+  if (!Number.isFinite(reduction)) return { error: "ريدكسيون غالطة." };
 
   const { error } = await supabase.rpc("apply_student_reduction", {
     p_student_id: studentId,
@@ -309,12 +310,13 @@ export async function applyStudentReduction(_state: ActionState, formData: FormD
   revalidatePath("/eleves");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/");
   notifyDashboard();
   return {
     ok: reduction > 0
-      ? `تسجل تخفيض ${reduction} درهم.`
-      : "التخفيض تحيد.",
+      ? `تسجلات ريدكسيون ديال ${reduction} درهم.`
+      : "ريدكسيون تحيدات.",
   };
 }
 
@@ -1069,6 +1071,7 @@ export async function applyStudentSubjectChange(
   revalidatePath("/eleves");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/");
   notifyDashboard();
 
@@ -1210,30 +1213,116 @@ export async function leaveGroup(formData: FormData) {
 
 const safePaidOn = (raw: string) => pastOrToday(raw);
 
+type MonthRow = {
+  id: string;
+  due_date: string;
+  amount_due_dh: number;
+  enrollment: { id: string; monthly_amount_dh: number; start_month: string; end_month: string | null; plan: { price_dh: number } | null } | null;
+  payments: { amount_dh: number; voided_at: string | null; paid_on: string }[] | null;
+};
+
+/** Le mois d'un élève : ses échéances, ce qu'il a déjà donné, et le solde selon la règle unique de l'app. */
+async function loadMonth(supabase: Awaited<ReturnType<typeof createClient>>, studentId: string, month: string) {
+  const [rows, plans] = await Promise.all([
+    supabase.from("installments")
+      .select("id, due_date, amount_due_dh, enrollment:enrollments(id, monthly_amount_dh, start_month, end_month, plan:plans(price_dh)), payments(amount_dh, voided_at, paid_on)")
+      .eq("student_id", studentId).eq("period_month", month).order("due_date"),
+    supabase.from("enrollments").select("monthly_amount_dh, start_month, end_month").eq("student_id", studentId),
+  ]);
+  if (rows.error) return { error: dbMessage(rows.error) };
+  if (plans.error) return { error: dbMessage(plans.error) };
+  const items = (rows.data as unknown as MonthRow[]).map((row) => {
+    const valid = (row.payments ?? []).filter((payment) => !payment.voided_at);
+    return { ...row, due: row.amount_due_dh, paid: valid.reduce((sum, payment) => sum + payment.amount_dh, 0), dueDate: row.due_date, paidInMonth: valid.some((payment) => payment.paid_on >= month) };
+  });
+  return { items, balance: monthBalance({ month, today: todayInCasablanca(), installments: items, enrollments: plans.data ?? [] }) };
+}
+
+/**
+ * Écrit la réduction dans la base : le prix de l'élève devient ce qu'il a payé, pour ce mois et les suivants.
+ * Un demi-mois (inscription après le 15) garde son prix normal pour la suite.
+ */
+async function storeReduction(supabase: Awaited<ReturnType<typeof createClient>>, studentId: string, month: string) {
+  if (month < currentMonth()) return null;
+  const state = await loadMonth(supabase, studentId, month);
+  if (state.error !== undefined) return state.error;
+  for (const row of state.items) {
+    const plan = row.enrollment;
+    if (!plan?.plan || plan.end_month || row.paid <= 0 || row.paid >= row.due || row.due !== plan.monthly_amount_dh) continue;
+    const { error } = await supabase.rpc("apply_student_reduction", {
+      p_student_id: studentId,
+      p_enrollment_id: plan.id,
+      p_reduction_dh: Math.max(0, plan.plan.price_dh - row.paid),
+    });
+    if (error) return dbMessage(error);
+  }
+  return null;
+}
+
+function refreshPayments(studentId: string) {
+  ["/", "/paiements", "/retards", "/partis", "/profs", "/absences", "/professeurs", "/bilans", `/eleves/${studentId}`].forEach((path) => revalidatePath(path));
+  revalidatePath("/eleves", "layout");
+  notifyDashboard();
+}
+
+/** Encaisse un mois. Au centre personne ne paie en plusieurs fois : donner moins que le prix, c'est une réduction. */
 export async function recordPayment(_state: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
   const amount = Number(formData.get("amount"));
   const paidOn = safePaidOn(String(formData.get("paid_on") ?? todayInCasablanca()));
-  const { data, error } = await supabase.rpc("record_payment", {
-    p_installment_id: String(formData.get("installment_id") ?? ""),
-    p_amount: amount,
-    p_method: String(formData.get("method") ?? "cash"),
-    p_paid_on: paidOn,
-    p_notes: String(formData.get("notes") ?? ""),
-    p_idempotency_key: String(formData.get("idempotency_key") ?? ""),
-  });
-  if (error) return { error: dbMessage(error) };
-  const row = one(data) as { id?: string } | null;
-  revalidatePath("/paiements");
-  revalidatePath("/");
-  notifyDashboard();
-  revalidatePath("/retards");
-  revalidatePath("/eleves");
-  revalidatePath("/profs");
-  revalidatePath("/absences");
-  revalidatePath("/professeurs");
-  const mois = paidOn.slice(0, 7);
-  redirect(`/paiements?mois=${mois}&recu=${row?.id ?? ""}`);
+  if (!studentId) return { error: "ختار التلميذ." };
+  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
+  if (!Number.isInteger(amount) || amount <= 0) return { error: "كتب شحال عطى." };
+
+  const state = await loadMonth(supabase, studentId, month);
+  if (state.error !== undefined) return { error: state.error };
+  if (state.balance.remaining <= 0) return { error: "هاد التلميذ خلّص هاد الشهر من قبل." };
+  if (amount > state.balance.remaining) return { error: `الثمن ديالو هو ${formatDh(state.balance.remaining)}. ما يمكنش تكتب كثر.` };
+
+  const open = state.items.filter((row) => row.due > row.paid);
+  const rooms = open.map((row) => row.due - row.paid);
+  const parts = splitAmount(amount, rooms);
+  let first = "";
+  for (const [index, row] of open.entries()) {
+    if (parts[index] <= 0) continue;
+    const { data, error } = await supabase.rpc("record_payment", {
+      p_installment_id: row.id,
+      p_amount: parts[index],
+      p_method: String(formData.get("method") ?? "cash"),
+      p_paid_on: paidOn,
+      p_notes: String(formData.get("notes") ?? ""),
+      p_idempotency_key: first ? crypto.randomUUID() : String(formData.get("idempotency_key") ?? ""),
+    });
+    if (error) return { error: dbMessage(error) };
+    first ||= (one(data) as { id?: string } | null)?.id ?? "";
+  }
+  const failed = amount < state.balance.remaining ? await storeReduction(supabase, studentId, month) : null;
+  refreshPayments(studentId);
+  redirect(`/paiements?mois=${month.slice(0, 7)}&recu=${first}${failed ? "&avis=1" : ""}`);
+}
+
+/** Garde pour les mois suivants la réduction d'un élève qui a déjà payé moins que son prix. */
+export async function fixReductionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const error = await storeReduction(supabase, studentId, String(formData.get("month") ?? ""));
+  if (error) return { error };
+  refreshPayments(studentId);
+  return { ok: "تسجلات" };
+}
+
+/** La réponse de la famille au téléphone, gardée dans la fiche de l'élève. */
+export async function saveStudentNoteAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const notes = String(formData.get("notes") ?? "").trim().slice(0, 500);
+  const { data, error } = await createAdminClient().from("students").update({ notes: notes || null }).eq("id", studentId).select("id");
+  if (error || !data?.length) return { error: error ? dbMessage(error) : "ما لقيناش التلميذ." };
+  revalidatePath("/partis");
+  revalidatePath(`/eleves/${studentId}`);
+  return { ok: "تسجل." };
 }
 
 /** Encaisse en une fois tout ce qui reste à payer pour un mois (toutes les matières de l'élève). */
@@ -1287,6 +1376,7 @@ export async function payMonthAction(_state: ActionState, formData: FormData): P
   revalidatePath("/");
   notifyDashboard();
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/eleves", "layout");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
@@ -1306,6 +1396,7 @@ export async function voidPayment(formData: FormData) {
   notifyDashboard();
   revalidatePath("/eleves", "layout");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   return { ok: "الخلاص تلغى." };
@@ -2177,6 +2268,7 @@ export async function archiveStudentAction(_state: ActionState, formData: FormDa
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/profs");
   revalidatePath("/prof");
   revalidatePath("/");
@@ -2195,6 +2287,7 @@ export async function removeUnpaidStartMonthAction(_state: ActionState, formData
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   revalidatePath("/");
@@ -2218,6 +2311,7 @@ export async function removeStudentMonthAction(_state: ActionState, formData: Fo
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   revalidatePath("/bilans");
@@ -2243,6 +2337,7 @@ export async function addStudentMonthAction(_state: ActionState, formData: FormD
   revalidatePath("/eleves", "layout");
   revalidatePath("/paiements");
   revalidatePath("/retards");
+  revalidatePath("/partis");
   revalidatePath("/profs");
   revalidatePath("/professeurs");
   revalidatePath("/bilans");

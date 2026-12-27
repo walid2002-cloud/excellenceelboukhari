@@ -16,8 +16,8 @@ it("sépare payé, payé en partie et non payé", () => {
     month: DEC, students: ["a", "b", "c", "d"].map((id) => student(id)), members: [member("a"), member("b"), member("c", G2)],
     enrollments: ["a", "b", "c", "d"].map((id) => svt(id)), installments: [bill("a", DEC, 250), bill("b", DEC, 100), bill("c", DEC, 0)],
   });
-  expect(status(result)).toEqual([["a:paid", "b:partial"], ["c:unpaid"]]);
-  expect(result.rosters[0]).toMatchObject({ paid: 1, unpaid: 1 });
+  expect(status(result)).toEqual([["a:paid", "b:paid"], ["c:unpaid"]]);
+  expect(result.rosters[0]).toMatchObject({ paid: 2, unpaid: 0 });
   expect(result.withoutSlot).toBe(1);
 });
 

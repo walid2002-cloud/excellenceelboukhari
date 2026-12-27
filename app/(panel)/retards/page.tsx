@@ -1,176 +1,44 @@
-import Link from "next/link";
+import { CheckCircle2 } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getOverdue, type OverdueRow } from "@/lib/data";
-import { formatDay, formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
-import { formatDh } from "@/lib/format";
+import { getPaymentBoard } from "@/lib/data";
+import { currentMonth } from "@/lib/dates";
+import { studentsInDarija } from "@/lib/domain/simple-overview";
+import { toPayCard } from "@/lib/pay-cards";
 import { isStaff } from "@/lib/roles";
-import { whatsappLink } from "@/lib/whatsapp";
-import { MonthToolbar } from "@/components/toolbar";
-import { CountUp } from "@/components/count-up";
-import { AlertCircle, CheckCircle2, PhoneCall, Wallet } from "lucide-react";
+import { LateHero } from "@/components/pay-hero";
+import { PayCards } from "@/components/pay-cards";
+import "@/app/pay.css";
 
-function OverdueCard({
-  row,
-  staff,
-}: {
-  row: OverdueRow;
-  staff: boolean;
-}) {
-  return (
-    <div className="person">
-      <div style={{ flex: 1 }}>
-        {staff ? (
-          <Link href={`/eleves/${row.studentId}`}><strong>{row.studentName}</strong></Link>
-        ) : (
-          <strong>{row.studentName}</strong>
-        )}
-        <p className="muted">
-          {row.planName} · {formatMonth(row.periodMonth)} · خاصو يخلّص {formatDay(row.dueDate)}
-        </p>
-        <p className="muted">
-          معطل هادي <strong>{row.daysLate} يوم</strong>
-          {staff && row.phone ? ` · Parent ${row.phone}` : ""}
-          {staff && row.studentPhone && row.studentPhone !== row.phone ? ` · التلميذ ${row.studentPhone}` : ""}
-        </p>
-      </div>
-      <div className="row" style={{ alignItems: "center" }}>
-        <div style={{ textAlign: "right" }}>
-          <span className={`badge ${row.needsCall ? "badge-overdue" : "badge-partial"}`}>
-            {row.levelCode || "—"}
-          </span>
-          <p className="money">{formatDh(row.remaining)}</p>
-        </div>
-        {staff ? (
-          <div className="row" style={{ gap: 8 }}>
-            {row.phone ? (
-              <a className="btn-rose" href={`tel:${row.phone.replace(/\s+/g, "")}`}>
-                عيّط{row.studentPhone && row.studentPhone !== row.phone ? " parent" : ""}
-              </a>
-            ) : null}
-            {row.studentPhone && row.studentPhone !== row.phone ? (
-              <a className="btn-ghost" href={`tel:${row.studentPhone.replace(/\s+/g, "")}`}>
-                عيّط للتلميذ
-              </a>
-            ) : null}
-            {row.phone ? (
-              <a
-                className="btn-blue"
-                target="_blank"
-                rel="noopener noreferrer"
-                href={whatsappLink(
-                  row.phone,
-                  `السلام، معاكم Excellence Elboukhari. كنفكروكم بالخلاص ديال ${formatMonth(row.periodMonth)} ديال ${row.studentName}: ${formatDh(row.remaining)}. مرحبا بكم فالسنتر. شكرا 🙏`,
-                ) ?? undefined}
-                aria-disabled={!whatsappLink(row.phone, "") ? true : undefined}
-              >
-                واتساب
-              </a>
-            ) : null}
-            <Link
-              className={row.needsCall ? "btn-ghost" : "btn-rose"}
-              href={`/paiements?nouveau=1&eleve=${row.studentId}&echeance=${row.installmentId}`}
-            >
-              خلّص
-            </Link>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-export default async function OverduePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
+/** Élèves en retard de 1 à 5 jours, et fiches en double. */
+export default async function OverduePage() {
   const { supabase, profile } = await requireUser();
-  const raw = (await searchParams).mois;
-  const month = raw ? parseMonth(raw) : "all";
-  const report = await getOverdue(supabase, month, profile.role);
-  const period = month === "all" ? "كاع اللي ما خلصوش" : formatMonth(month);
-  const exportMonth = month === "all" ? "tous" : monthInputValue(month);
-  const displayMonth = month === "all" ? parseMonth(undefined) : month;
+  const month = currentMonth();
+  const board = await getPaymentBoard(supabase, month, profile.role);
   const staff = isStaff(profile.role);
-
   return (
-    <>
-      <div className="page-head">
+    <div className="pb">
+      <div className="pb-head">
         <div>
-          <p className="kicker">الفلوس</p>
           <h1>اللي ما خلصوش</h1>
-          <p className="lead">
-            {period} · من يوم واحد · نعيطو من بعد {report.callAfterDays} أيام
-          </p>
+          <p>هادو مازال ما فاتوش {board.callAfterDays} أيام. غير فكرهم.</p>
         </div>
+        {board.late.length > 0 ? <a className="btn-ghost" href="/api/reports/retards?liste=late">هبّط PDF</a> : null}
       </div>
-      <MonthToolbar
-        month={displayMonth}
-        pdfHref={`/api/reports/retards?mois=${exportMonth}`}
-        pdfLabel="هبّط PDF"
-      >
-        <a className="btn-ghost" href="/retards">شوف كلشي</a>
-      </MonthToolbar>
-
-      <section className="today-strip retard-strip">
-        <div className={report.toCall.length > 0 ? "today-card today-danger" : "today-card"}>
-          <span className="today-icon" aria-hidden="true"><PhoneCall size={18} /></span>
-          <span className="today-text">
-            <span className="today-label">خاصنا نعيطو ليهم</span>
-            <strong><CountUp value={report.toCall.length} /></strong>
-            <span className="today-sub">كثر من {report.callAfterDays} أيام</span>
-          </span>
-        </div>
-        <div className={report.followUp.length > 0 ? "today-card today-warn" : "today-card"}>
-          <span className="today-icon" aria-hidden="true"><AlertCircle size={18} /></span>
-          <span className="today-text">
-            <span className="today-label">اللي تعطلو شوية</span>
-            <strong><CountUp value={report.followUp.length} /></strong>
-            <span className="today-sub">من يوم حتى ل {report.callAfterDays} أيام</span>
-          </span>
-        </div>
-        <div className={report.totalRemaining > 0 ? "today-card today-warn" : "today-card today-ok"}>
-          <span className="today-icon" aria-hidden="true"><Wallet size={18} /></span>
-          <span className="today-text">
-            <span className="today-label">باقي يتخلّص</span>
-            <strong><CountUp value={report.totalRemaining} /> درهم</strong>
-            <span className="today-sub">{period}</span>
-          </span>
-        </div>
-      </section>
-
-      {report.rows.length === 0 ? (
+      {board.late.length > 0 ? <LateHero days={board.late.map((row) => row.daysLate)} lateDays={board.callAfterDays} total={board.late.reduce((sum, row) => sum + row.remaining, 0)} /> : null}
+      {board.waiting.length > 0 ? <p className="pb-note">{studentsInDarija(board.waiting.length)} مازال ما وصل نهار الخلاص ديالهم.</p> : null}
+      {board.late.length > 0 ? <PayCards cards={board.late.map((row) => toPayCard(row, "follow"))} mode="late" month={month} staff={staff} /> : (
         <section className="empty-hero">
           <span className="empty-hero-icon" aria-hidden="true"><CheckCircle2 size={44} /></span>
-          <h2>كلشي خلّص</h2>
-          <p className="muted">كاع التلامذ خلصو{month === "all" ? "" : ` pour ${formatMonth(month)}`}. ما كاين حتى واحد نعيطو ليه.</p>
+          <h2>ما كاين حتى واحد معطل</h2>
+          {board.gone.length > 0 ? <p className="muted">اللي فاتو {board.callAfterDays} أيام راهم فـ «اللي ما بقاوش معانا».</p> : null}
         </section>
-      ) : (
-        <>
-          {report.toCall.length > 0 ? (
-            <section className="retard-section is-danger">
-              <div className="retard-section-head">
-                <h2>خاصنا نعيطو ليهم <span className="retard-count">{report.toCall.length}</span></h2>
-                <p className="muted">كثر من {report.callAfterDays} أيام: يقدرو يخرجو من السنتر. عيّط باش تعرف علاش.</p>
-              </div>
-              <div className="list" style={{ margin: 0 }}>
-                {report.toCall.map((row) => (
-                  <OverdueCard key={row.installmentId} row={row} staff={staff} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {report.followUp.length > 0 ? (
-            <section className="retard-section is-warn">
-              <div className="retard-section-head">
-                <h2>اللي تعطلو شوية <span className="retard-count">{report.followUp.length}</span></h2>
-                <p className="muted">معطلين من 1 حتى {report.callAfterDays} أيام: ميساج فالواتساب غالبا كافي.</p>
-              </div>
-              <div className="list" style={{ margin: 0 }}>
-                {report.followUp.map((row) => (
-                  <OverdueCard key={row.installmentId} row={row} staff={staff} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
       )}
-    </>
+      {board.doubles.length > 0 ? (
+        <>
+          <div className="pb-head"><div><h2>مسجلين جوج مرات</h2><p>هادو ما خاصناش نسالوهم: خلصو فالفيش الأخرى ديالهم.</p></div></div>
+          <PayCards cards={board.doubles.map((row) => toPayCard(row, "follow"))} mode="double" month={month} staff={staff} />
+        </>
+      ) : null}
+    </div>
   );
 }

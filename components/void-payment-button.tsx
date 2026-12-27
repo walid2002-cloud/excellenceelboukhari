@@ -11,7 +11,7 @@ export function VoidPaymentButton({ paymentId, receipt }: { paymentId: string; r
   useEffect(() => {
     if (!state.ok) return;
     try {
-      sessionStorage.removeItem("ee:overdue-count");
+      sessionStorage.removeItem("ee:overdue-counts");
     } catch {
       // stockage indisponible
     }

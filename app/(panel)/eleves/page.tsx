@@ -53,7 +53,7 @@ export default async function StudentsPage({
             </span>
             {totals.remaining > 0 ? (
               <Link href="/retards" className="head-pill head-pill-warn">
-                <strong>{formatDh(totals.remaining)}</strong> باقي يتخلّص · {totals.unpaid} تلميذ
+                <strong>{formatDh(totals.remaining)}</strong> ما تخلصوش · {totals.unpaid} تلميذ
               </Link>
             ) : (
               <span className="head-pill head-pill-ok">كلشي خلّص</span>
@@ -117,7 +117,7 @@ export default async function StudentsPage({
                       <span className={stats.remaining > 0 ? "level-stat-value is-warn" : "level-stat-value is-ok"}>
                         {stats.remaining > 0 ? formatDh(stats.remaining) : formatDh(0)}
                       </span>
-                      <span className="level-stat-label">باقي</span>
+                      <span className="level-stat-label">ما تخلّصش</span>
                     </div>
                   </div>
 
