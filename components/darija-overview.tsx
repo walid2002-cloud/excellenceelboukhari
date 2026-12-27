@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, FileDown, GraduationCap, LogOut, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, FileDown, GraduationCap, Layers, LogOut, Wallet } from "lucide-react";
 import { PartyCard } from "@/components/chouf-motion";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
@@ -12,8 +12,9 @@ import { logout } from "@/lib/actions";
 import { formatDay, formatMonth } from "@/lib/dates";
 import type { SlotRoster } from "@/lib/domain/slot-roster";
 import { levelLabel } from "@/lib/format";
-import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
-import { storyText, type TeacherStory } from "@/lib/domain/teacher-story";
+import { combinedGain, monthAfterSalaries, studentsInDarija, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { dh, storyText } from "@/lib/domain/student-money";
+import type { MoneyView } from "@/lib/data";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -56,9 +57,26 @@ function PaidRing({ teacher, index }: { teacher: SimpleTeacher; index: number })
   );
 }
 
-function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher; index: number; story?: TeacherStory; month: string }) {
-  const gain = gainForOwner(teacher);
-  const origin = story && teacher.revenue > 0 ? <MoneyStory parts={story.parts} total={teacher.revenue} text={storyText(teacher, story, month)} /> : null;
+function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher; index: number; story?: MoneyView["stories"][string]; month: string }) {
+  const { solo, packs } = teacher;
+  const blocks = story ? [
+    { heading: teacher.isOwner ? "اللي كيقراو غير عندك" : "اللي كيقراو غير عندو", parts: story.solo, total: solo.gain },
+    { heading: "الباكات اللي هو فيهم", hint: "هاد الربح مشترك مع الأساتذة الآخرين. فالمجموع كيتحسب مرة وحدة.", parts: story.packs, total: packs.gain },
+  ] : [];
+  const origin = solo.students + packs.students > 0 ? (
+    <MoneyStory blocks={blocks} text={storyText(
+      `الحساب ديال ${teacher.name.trim()} · ${month}`,
+      blocks.map(({ heading, parts, total }) => ({ heading, parts, total: `بقا للسنتر: ${dh(total)}` })),
+      studentsInDarija,
+      teacher.isOwner ? [] : [`الخلصة ديالو: ${dh(teacher.salary)}`],
+    )} />
+  ) : null;
+  const packBox = packs.students > 0 ? (
+    <div className={packs.gain < 0 ? "ch-win-box ch-out" : "ch-packs-box"}>
+      <dt>الربح ديال الباكات <small>{studentsInDarija(packs.students)} · الباك كامل، مشترك مع الأساتذة الآخرين</small></dt>
+      <dd><Money value={packs.gain} /></dd>
+    </div>
+  ) : null;
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
       <PaidRing teacher={teacher} index={index} />
@@ -82,19 +100,18 @@ function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher;
       </div>
       {teacher.isOwner ? (
         <>
-          <div className={`ch-gain${resultTone(gain)}`}>
-            <span>فلوس تلامذك كاملة ليك (100٪)</span>
-            <Money value={gain} />
-          </div>
+          <dl className="ch-month ch-split">
+            <div className="ch-win-box">
+              <dt>اللي كيقراو غير عندك <small>{studentsInDarija(solo.students)} · فلوسهم كاملة ليك</small></dt>
+              <dd><Money value={solo.gain} /></dd>
+            </div>
+            {packBox}
+          </dl>
           {origin}
         </>
       ) : (
         <>
           <dl className="ch-month ch-split">
-            <div className="ch-in">
-              <dt>شحال دخّل للسنتر</dt>
-              <dd><Money value={teacher.revenue} /></dd>
-            </div>
             <div className="ch-pay">
               <dt>
                 الخلصة ديالو
@@ -104,12 +121,15 @@ function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher;
               </dt>
               <dd><Money value={teacher.salary} /></dd>
             </div>
-            <div className={gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
-              <dt>شحال بقا للسنتر</dt>
-              <dd><Money value={gain} /></dd>
-            </div>
+            {solo.students > 0 ? (
+              <div className={solo.gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
+                <dt>ربحنا معاه بوحدو <small>{studentsInDarija(solo.students)} كيقراو غير عندو · {dh(solo.paid)} − {dh(solo.teachers)}</small></dt>
+                <dd><Money value={solo.gain} /></dd>
+              </div>
+            ) : null}
+            {packBox}
           </dl>
-          {teacher.salary === 0 && teacher.revenue > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
+          {teacher.salary === 0 && solo.paid + packs.paid > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
           {origin}
           <details className="ch-calc">
             <summary>واش تخلّص؟</summary>
@@ -127,15 +147,15 @@ function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher;
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
 export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmin }: {
-  overview: DailyOverview & { stories: Record<string, TeacherStory> };
+  overview: MoneyView;
   groups: { rosters: SlotRoster[]; withoutSlot: number } | null;
   day: string;
   today: string;
   yesterday: boolean;
   isAdmin: boolean;
 }) {
-  const { teachers, net, owner } = overview;
-  const gain = combinedGain(teachers);
+  const { teachers, net, owner, packs } = overview;
+  const gain = combinedGain(teachers, packs);
   const month = monthAfterSalaries(overview);
   const first = `${today.slice(0, 7)}-01`;
 
@@ -237,6 +257,32 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
         {groups ? <SlotGroups rosters={groups.rosters} withoutSlot={groups.withoutSlot} /> : <p className="ch-note">ما قدرناش نجيبو الكروبات دابا. عاود من بعد.</p>}
       </section>
       </InView>
+
+      {packs.students > 0 ? (
+        <InView className="ch-reveal">
+        <section className="ch-block" aria-labelledby="ch-packs">
+          <Title id="ch-packs" date={`${studentsInDarija(packs.students)} عندهم كثر من أستاذ واحد`}>شحال ربحتي من الباكات؟</Title>
+          <dl className="ch-month ch-split ch-packs">
+            <div className="ch-in">
+              <dt><Layers aria-hidden="true" />شحال خلصو</dt>
+              <dd><Money value={packs.paid} /></dd>
+            </div>
+            <div className="ch-pay">
+              <dt><GraduationCap aria-hidden="true" /><span>خداو الأساتذة <small>من غير البوخاري</small></span></dt>
+              <dd><Money value={packs.teachers} /></dd>
+            </div>
+            <div className={packs.gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
+              <dt><Wallet aria-hidden="true" />اللي بقا ليك</dt>
+              <dd><Money value={packs.gain} /></dd>
+            </div>
+          </dl>
+          <MoneyStory
+            blocks={[{ heading: "كل باك بالحساب ديالو", parts: packs.story, total: packs.gain }]}
+            text={storyText(`الحساب ديال الباكات · ${formatMonth(first)}`, [{ heading: "شحال خلّص التلميذ، ناقص الأساتذة ديالو", parts: packs.story, total: `المجموع اللي بقا: ${dh(packs.gain)}` }], studentsInDarija)}
+          />
+        </section>
+        </InView>
+      ) : null}
 
       <section className="ch-block ch-team" aria-labelledby="ch-profs">
         <Title id="ch-profs">

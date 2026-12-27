@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { combinedGain, gainForOwner, monthAfterSalaries, paymentsOfDay, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { combinedGain, monthAfterSalaries, paymentsOfDay, overviewCharges, computeSimpleOverview, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
   entries: [], expenses: [], teachers: [], unattributed: 0, unassignedSalaries: 0, ownerId: "owner",
 };
+const none = { students: 0, paid: 0, teachers: 0, gain: 0 };
 const prof = (over: Partial<TeacherInput>): TeacherInput => ({
-  id: "p", name: "P", students: 0, paidStudents: 0, revenue: 0, salary: 0, paidOut: 0, rates: [100], ...over,
+  id: "p", name: "P", students: 0, paidStudents: 0, solo: none, packs: none, salary: 0, paidOut: 0, rates: [100], ...over,
 });
 
 describe("charges du centre → carte « خرجو »", () => {
@@ -82,14 +83,14 @@ describe("profs, bénéfice et propriétaire", () => {
       entries: [{ amount: 100000, paidOn: "2026-12-05" }],
       expenses: [{ amount: 10000, paidOn: "2026-12-06", categoryCode: "rent" }],
       teachers: [
-        prof({ id: "owner", name: "Elboukhari", salary: 15000, revenue: 30000 }),
-        prof({ id: "a", salary: 25000, paidOut: 25000, revenue: 50000 }),
-        prof({ id: "b", salary: 15000, paidOut: 5000, revenue: 20000 }),
+        prof({ id: "owner", name: "Elboukhari", salary: 15000 }),
+        prof({ id: "a", salary: 25000, paidOut: 25000 }),
+        prof({ id: "b", salary: 15000, paidOut: 5000 }),
       ],
     });
     expect(result.net).toEqual({ income: 100000, salaries: 55000, charges: 10000, profit: 35000 });
     expect(result.owner).toEqual({ found: true, salary: 15000, center: 35000, total: 50000, salaryMissing: false });
-    expect(result.totals).toEqual({ revenue: 100000, salary: 55000, paid: 30000, remaining: 25000, overpaid: 0, centerShare: 45000 });
+    expect(result.totals).toEqual({ salary: 55000, paid: 30000, remaining: 25000, overpaid: 0 });
     expect(result.teachers[0].id).toBe("owner");
   });
 
@@ -97,19 +98,18 @@ describe("profs, bénéfice et propriétaire", () => {
     const result = computeSimpleOverview({
       ...base,
       entries: [{ amount: 20000, paidOn: "2026-12-05" }],
-      teachers: [prof({ id: "m", students: 60, paidStudents: 58, revenue: 18000, salary: 12000, paidOut: 21800 })],
+      teachers: [prof({ id: "m", students: 60, paidStudents: 58, salary: 12000, paidOut: 21800 })],
     });
     const [teacher] = result.teachers;
-    expect(teacher).toMatchObject({ remaining: 0, cost: 12000, overpaid: 9800, centerShare: 6000, unpaidStudents: 2, percent: 67 });
+    expect(teacher).toMatchObject({ remaining: 0, cost: 12000, overpaid: 9800, unpaidStudents: 2 });
     expect(result.net.salaries).toBe(12000);
     expect(result.totals.overpaid).toBe(9800);
     expect(result.net.profit).toBe(8000);
   });
 
   it("signale un salaire de propriétaire non défini au lieu d'inventer un montant", () => {
-    const result = computeSimpleOverview({ ...base, teachers: [prof({ id: "owner", rates: [0], revenue: 5000 })] });
+    const result = computeSimpleOverview({ ...base, teachers: [prof({ id: "owner", rates: [0] })] });
     expect(result.owner).toMatchObject({ found: true, salary: 0, salaryMissing: true });
-    expect(result.teachers[0].percent).toBeNull();
   });
 
   it("cache un prof sans élèves, sans argent et sans versement", () => {
@@ -123,30 +123,6 @@ describe("profs, bénéfice et propriétaire", () => {
   });
 });
 
-describe("répartition des paiements entre profs", () => {
-  it("partage sans perdre de dirham", () => {
-    expect(splitAmount(1000, [300, 250, 200, 150, 150])).toEqual([286, 238, 190, 143, 143]);
-    expect(splitAmount(500, [250, 250])).toEqual([250, 250]);
-    expect(splitAmount(101, [0, 0])).toEqual([51, 50]);
-  });
-
-  it("un pack est partagé selon le prix de chaque matière, jamais compté deux fois", () => {
-    const singlePrice = new Map([["1BAC:MATH", 250], ["1BAC:FR", 300], ["2BAC:SVT", 250]]);
-    const teachers: Record<string, string> = { MATH: "lamine", FR: "mohcine", SVT: "owner" };
-    const { byTeacher, unattributed } = attributeRevenue({
-      payments: [
-        { amount: 550, studentId: "s1", levelCode: "1BAC", subjects: ["MATH", "FR"], periodMonth: "2026-12-01" },
-        { amount: 250, studentId: "s2", levelCode: "2BAC", subjects: ["SVT"], periodMonth: "2026-12-01" },
-        { amount: 100, studentId: "s3", levelCode: "2BAC", subjects: ["SVT"], periodMonth: "2026-12-01" },
-      ],
-      singlePrice,
-      teacherFor: (student, subject) => (student === "s3" ? null : teachers[subject]),
-    });
-    expect(Object.fromEntries(byTeacher)).toEqual({ lamine: 250, mohcine: 300, owner: 250 });
-    expect(unattributed).toBe(100);
-  });
-});
-
 it("écrit le nombre d'élèves correctement", () => {
   expect([0, 1, 2, 10, 11, 78].map(studentsInDarija)).toEqual([
     "حتى تلميذ", "تلميذ واحد", "جوج تلامذ", "10 تلامذ", "11 تلميذ", "78 تلميذ",
@@ -156,11 +132,10 @@ it("écrit le nombre d'élèves correctement", () => {
 it("garde 100 % des cours du propriétaire sans ajouter une deuxième fois sa rémunération", () => {
   const view = computeSimpleOverview({
     ...base, entries: [{ amount: 1500, paidOn: base.day }],
-    teachers: [prof({ id: "owner", revenue: 1000, salary: 400 }), prof({ revenue: 500, salary: 300 })],
+    teachers: [prof({ id: "owner", salary: 400, solo: { students: 4, paid: 1000, teachers: 0, gain: 1000 } }), prof({ salary: 300, solo: { students: 2, paid: 300, teachers: 200, gain: 100 } })],
     expenses: [{ amount: 100, paidOn: base.day, categoryCode: "other" }],
   });
-  expect(view.teachers.map(gainForOwner)).toEqual([1000, 200]);
-  expect(combinedGain(view.teachers)).toBe(1200);
+  expect(combinedGain(view.teachers, { students: 1, paid: 200, teachers: 100, gain: 100 })).toBe(1200);
   expect(view.net.profit).toBe(700);
   expect(view.owner.total).toBe(1100);
 });

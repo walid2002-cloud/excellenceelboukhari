@@ -16,11 +16,11 @@ it("tient sur plusieurs pages, avec des noms longs, arabes ou accentués", async
   const statuses = ["paid", "early", "partial", "unpaid", "other"] as const;
   const rows = Array.from({ length: 99 }, (_, index) => ({
     studentId: String(index), name: names[index % 4], levels: ["2BAC"], subjects: index % 2 ? ["MATH", "PC", "SVT"] : ["MATH"],
-    paid: 700, counted: 233, salary: 150, status: statuses[index % 5],
+    paid: 700, shares: [{ teacherId: "a", amount: 150 }, { teacherId: "b", amount: 200 }], unassigned: false, status: statuses[index % 5],
   }));
   const teacher = {
-    id: "a", name: "PROF AMINE", students: 99, paidStudents: 91, unpaidStudents: 8, revenue: 21137, salary: 13650, paidOut: 0, rates: [150],
-    remaining: 13650, cost: 13650, centerShare: 7487, percent: 65, overpaid: 0, isOwner: false,
+    id: "a", name: "PROF AMINE", students: 99, paidStudents: 91, unpaidStudents: 8, solo: { students: 40, paid: 10000, teachers: 6000, gain: 4000 }, packs: { students: 51, paid: 35700, teachers: 22000, gain: 13700 }, salary: 13650, paidOut: 0, rates: [150],
+    remaining: 13650, cost: 13650, overpaid: 0, isOwner: false,
   };
   const bytes = await teacherSheetPdf({ teacher, rows, today: "2026-12-24" });
   if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(process.env.PDF_OUT, bytes);

@@ -1,4 +1,5 @@
 import { SALARY_CATEGORY_CODE } from "@/lib/domain/caisse";
+import type { Slice } from "@/lib/domain/student-money";
 
 /** Professeur El Boukhari, aussi propriétaire du centre. */
 export const OWNER_TEACHER_ID = "40000000-0000-4000-8000-000000000012";
@@ -6,65 +7,15 @@ export const OWNER_TEACHER_ID = "40000000-0000-4000-8000-000000000012";
 type Movement = { amount: number; paidOn: string };
 type Figures = { in: number; out: number; left: number };
 
-export type RevenuePayment = { amount: number; studentId: string; levelCode: string; subjects: string[]; periodMonth: string };
-
-/** Ce qu'un paiement rapporte pour une matière : « payment » est sa place dans la liste reçue. */
-export type RevenuePart = { payment: number; teacherId: string | null; amount: number };
-
-/** Partage un montant selon des poids, en dirhams entiers, sans perdre ni créer un dirham. */
-export function splitAmount(amount: number, weights: number[]): number[] {
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const safe = total > 0 ? weights : weights.map(() => 1);
-  const sum = total > 0 ? total : weights.length;
-  const raw = safe.map((weight) => (amount * weight) / sum);
-  const parts = raw.map(Math.floor);
-  let left = amount - parts.reduce((a, b) => a + b, 0);
-  const order = raw.map((value, index) => ({ index, frac: value - Math.floor(value) })).sort((a, b) => b.frac - a.frac);
-  for (const { index } of order) {
-    if (left <= 0) break;
-    parts[index] += 1;
-    left -= 1;
-  }
-  return parts;
-}
-
-/**
- * Argent apporté par chaque prof : un paiement est partagé entre les matières de la formule,
- * au prorata du prix de chaque matière seule (un pack n'est jamais compté deux fois).
- */
-export function attributeRevenue(input: {
-  payments: RevenuePayment[];
-  singlePrice: Map<string, number>;
-  teacherFor: (studentId: string, subject: string, periodMonth: string, levelCode: string) => string | null;
-}): { byTeacher: Map<string, number>; unattributed: number; parts: RevenuePart[] } {
-  const allParts: RevenuePart[] = [];
-  const byTeacher = new Map<string, number>();
-  let unattributed = 0;
-  input.payments.forEach((payment, position) => {
-    if (payment.subjects.length === 0) {
-      unattributed += payment.amount;
-      return;
-    }
-    const weights = payment.subjects.map((subject) => input.singlePrice.get(`${payment.levelCode}:${subject}`) ?? 0);
-    const parts = weights.some((weight) => weight <= 0)
-      ? splitAmount(payment.amount, payment.subjects.map(() => 1))
-      : splitAmount(payment.amount, weights);
-    payment.subjects.forEach((subject, index) => {
-      const teacher = input.teacherFor(payment.studentId, subject, payment.periodMonth, payment.levelCode);
-      allParts.push({ payment: position, teacherId: teacher, amount: parts[index] });
-      if (teacher) byTeacher.set(teacher, (byTeacher.get(teacher) ?? 0) + parts[index]);
-      else unattributed += parts[index];
-    });
-  });
-  return { byTeacher, unattributed, parts: allParts };
-}
-
 export type TeacherInput = {
   id: string;
   name: string;
   students: number;
   paidStudents: number;
-  revenue: number;
+  /** Élèves qui n'étudient que chez lui. */
+  solo: Slice;
+  /** Élèves partagés avec d'autres profs : l'argent du pack entier, le même chez chacun d'eux. */
+  packs: Slice;
   /** Salaire dû selon les règles du centre. */
   salary: number;
   /** Versements + charges « Salaires profs » du mois. */
@@ -99,8 +50,6 @@ export type SimpleTeacher = TeacherInput & {
   remaining: number;
   /** Ce que le prof coûte au centre ce mois : rémunération due, hors avances. */
   cost: number;
-  centerShare: number;
-  percent: number | null;
   overpaid: number;
   isOwner: boolean;
 };
@@ -109,7 +58,7 @@ export type SimpleOverview = {
   day: Figures;
   month: Figures;
   teachers: SimpleTeacher[];
-  totals: { revenue: number; salary: number; paid: number; remaining: number; overpaid: number; centerShare: number };
+  totals: { salary: number; paid: number; remaining: number; overpaid: number };
   /** Encaissements du mois qu'aucun prof ne porte (élève sans groupe, autre mois…). */
   unattributed: number;
   /** Charges « Salaires profs » qu'on n'a pas pu relier à un prof. */
@@ -140,7 +89,7 @@ export function computeSimpleOverview(input: {
     rows.reduce((total, row) => (row.paidOn >= from && row.paidOn <= to ? total + row.amount : total), 0);
 
   const teachers: SimpleTeacher[] = input.teachers
-    .filter((teacher) => teacher.students > 0 || teacher.revenue > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
+    .filter((teacher) => teacher.students > 0 || teacher.solo.paid > 0 || teacher.packs.paid > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
     .map((teacher) => {
       const remaining = Math.max(0, teacher.salary - teacher.paidOut);
       const cost = teacher.salary;
@@ -149,8 +98,6 @@ export function computeSimpleOverview(input: {
         unpaidStudents: teacher.students - teacher.paidStudents,
         remaining,
         cost,
-        centerShare: teacher.revenue - cost,
-        percent: teacher.revenue > 0 && teacher.salary > 0 ? Math.round((teacher.salary / teacher.revenue) * 100) : null,
         overpaid: Math.max(0, teacher.paidOut - teacher.salary),
         isOwner: teacher.id === ownerId,
       };
@@ -168,12 +115,10 @@ export function computeSimpleOverview(input: {
     month: month_,
     teachers,
     totals: {
-      revenue: add((teacher) => teacher.revenue),
       salary: add((teacher) => teacher.salary),
       paid: add((teacher) => teacher.paidOut),
       remaining: add((teacher) => teacher.remaining),
       overpaid: add((teacher) => teacher.overpaid),
-      centerShare: add((teacher) => teacher.centerShare),
     },
     unattributed: input.unattributed,
     unassignedSalaries: input.unassignedSalaries,
@@ -244,11 +189,7 @@ export type DailyOverview = SimpleOverview & {
   dailyCharges: { label: string; amount: number; date: string }[];
 };
 
-// Le propriétaire conserve à la fois sa rémunération et la part du centre.
-export function gainForOwner(teacher: SimpleTeacher) {
-  return teacher.isOwner ? teacher.revenue : teacher.centerShare;
-}
-
-export function combinedGain(teachers: SimpleTeacher[]) {
-  return teachers.reduce((sum, teacher) => sum + gainForOwner(teacher), 0);
+/** Gain avec tous les profs, avant les charges : chaque pack compte une seule fois. */
+export function combinedGain(teachers: SimpleTeacher[], packs: Slice) {
+  return teachers.reduce((sum, teacher) => sum + teacher.solo.gain, packs.gain);
 }
