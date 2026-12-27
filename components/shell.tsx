@@ -11,6 +11,7 @@ import {
   BarChart3,
   Banknote,
   CalendarX,
+  CameraOff,
   ChevronRight,
   GraduationCap,
   Home,
@@ -87,6 +88,7 @@ function buildSections(m: Messages, role: Role): NavSection[] {
         { id: "payments", href: "/paiements", label: m.nav.payments, icon: Receipt, roles: ["admin", "secretary"] },
         { id: "overdue", href: "/retards", label: m.nav.overdue, icon: AlertCircle, roles: ["admin", "secretary", "associate"] },
         { id: "gone", href: "/partis", label: m.nav.gone, icon: PhoneCall, roles: ["admin", "secretary", "associate"] },
+        { id: "nophoto", href: "/sans-photo", label: m.nav.nophoto, icon: CameraOff, roles: ["admin", "secretary"] },
         { id: "charges", href: "/charges", label: m.nav.charges, icon: Wallet, roles: ["admin", "associate"] },
         { id: "absences", href: "/absences", label: m.nav.absences, icon: CalendarX, roles: ["admin", "secretary", "absences"] },
       ],
@@ -160,7 +162,7 @@ function roleLabel(role: Role, m: Messages) {
   return m.roles[role];
 }
 
-type OverdueCounts = { overdue: number; gone: number };
+type OverdueCounts = { overdue: number; gone: number; nophoto: number };
 const OVERDUE_CACHE_KEY = "ee:overdue-counts";
 
 /** Nombre d'élèves en retard, chargé après l'affichage pour ne pas ralentir la page. */
@@ -178,7 +180,7 @@ function useOverdueCount(enabled: boolean, pathname: string) {
       const cached = JSON.parse(sessionStorage.getItem(OVERDUE_CACHE_KEY) ?? "null") as { n: OverdueCounts; at: number } | null;
       if (cached) setCount(cached.n);
       // Sur Retards / Encaissements / fiche élève, on recompte toujours (un paiement vient peut-être d'être fait).
-      const fresh = pathname.startsWith("/retards") || pathname.startsWith("/partis") || pathname.startsWith("/paiements");
+      const fresh = pathname.startsWith("/retards") || pathname.startsWith("/partis") || pathname.startsWith("/sans-photo") || pathname.startsWith("/paiements");
       if (cached && !fresh && Date.now() - cached.at < 3 * 60 * 1000) return;
     } catch {
       // stockage indisponible
@@ -248,7 +250,7 @@ function SideNav({
                     >
                       <Icon size={17} strokeWidth={2} className="nav-icon" aria-hidden="true" />
                       <span className="nav-label">{item.label}</span>
-                      {(item.id === "overdue" || item.id === "gone") && overdueCount?.[item.id] ? (
+                      {(item.id === "overdue" || item.id === "gone" || item.id === "nophoto") && overdueCount?.[item.id] ? (
                         <span className="nav-count" aria-label={`${overdueCount[item.id]} تلميذ`}>
                           {overdueCount[item.id] > 99 ? "99+" : overdueCount[item.id]}
                         </span>

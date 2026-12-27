@@ -51,7 +51,7 @@ function MemberCard({ member, index }: { member: TeamMember; index: number }) {
           <span className="team-role">{member.roleLabel}</span>
         </div>
         <span className={member.active ? "team-status on" : "team-status off"}>
-          {member.active ? "كيقرا" : "واقف"}
+          {member.active ? "خدام" : "واقف"}
         </span>
       </div>
       {member.phone ? <p className="team-phone muted"><bdi dir="ltr">{member.phone}</bdi></p> : null}

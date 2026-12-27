@@ -169,7 +169,7 @@ function newPage(
 function drawTable(
   pdf: PDFDocument,
   state: { page: PDFPage; cursor: number },
-  assets: { logo: PDFImage; semibold: PDFFont; medium: PDFFont; regular: PDFFont },
+  assets: { logo: PDFImage; semibold: PDFFont; medium: PDFFont; regular: PDFFont; arRegular: PDFFont; arBold: PDFFont },
   meta: { title: string; period: string; whatsapp: string },
   columns: Column[],
   rows: string[][],
@@ -199,8 +199,8 @@ function drawTable(
       const maxWidth = Math.max(20, column.width - cellPad);
       const allowWrap = column.title === "Formule" || column.title === "Élève" || column.title === "Professeur";
       return allowWrap
-        ? wrapText(assets.regular, cell, fontSize, maxWidth, 3)
-        : [fitText(assets.regular, cell, fontSize, maxWidth)];
+        ? wrapText(fontFor(cell, assets.regular, assets), cell, fontSize, maxWidth, 3)
+        : [fitText(fontFor(cell, assets.regular, assets), cell, fontSize, maxWidth)];
     });
     const linesUsed = Math.max(1, ...wrapped.map((lines) => lines.length));
     const rowHeight = 6 + linesUsed * lineGap;
@@ -224,13 +224,15 @@ function drawTable(
         endPath(),
       );
       lines.forEach((line, lineIndex) => {
-        const width = assets.regular.widthOfTextAtSize(line, fontSize);
+        // Un nom écrit en arabe a sa police, sinon il disparaît du PDF.
+        const font = fontFor(line, assets.regular, assets);
+        const width = font.widthOfTextAtSize(line, fontSize);
         const drawX = column.align === "right" ? x + column.width - width - cellPad : x;
         state.page.drawText(line, {
           x: drawX,
           y: topY - lineIndex * lineGap,
           size: fontSize,
-          font: assets.regular,
+          font,
           color: NIGHT,
         });
       });
@@ -420,10 +422,10 @@ export async function tablePdf(input: {
   totalLabel: string;
   totalValue: string;
 }) {
-  const { pdf, regular, medium, semibold, logo } = await document();
+  const { pdf, regular, medium, semibold, logo, arRegular, arBold } = await document();
   const first = newPage(pdf, logo, semibold, regular, input.title, input.period, input.whatsapp);
   const state = { page: first.page, cursor: first.cursor };
-  const assets = { logo, semibold, medium, regular };
+  const assets = { logo, semibold, medium, regular, arRegular, arBold };
   const meta = { title: input.title, period: input.period, whatsapp: input.whatsapp };
 
   if (input.sections?.length) {

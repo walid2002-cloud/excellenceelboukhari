@@ -22,7 +22,7 @@ export type SubjectChangeModalProps = {
   onClose: () => void;
   onSuccess?: (message: string) => void;
   studentId: string;
-  mode: "add" | "remove";
+  mode: "add" | "remove" | "change";
   initialSubjectId?: string;
   currentMonth: string; // YYYY-MM-01
   currentSubjectIds: string[];
@@ -101,7 +101,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   );
 
   const defaultSubjectId =
-    initialSubjectId ?? (mode === "add" ? (addableSubjects[0]?.id ?? "") : "");
+    mode === "change" ? "" : (initialSubjectId ?? (mode === "add" ? (addableSubjects[0]?.id ?? "") : ""));
   const [subjectId, setSubjectId] = useState<string>(defaultSubjectId);
   const [groupId, setGroupId] = useState<string>(
     () => levelGroups.find((g) => g.subjectId === defaultSubjectId)?.id ?? "",
@@ -116,10 +116,12 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     todayIso.slice(0, 7) === currentMonth.slice(0, 7) ? todayIso : currentMonth,
   );
   const [idempotencyKey] = useState<string>(() => crypto.randomUUID());
+  // « بدّل » corrige une erreur : l'argent ne bouge que si on coche la case.
+  const [settleGap, setSettleGap] = useState(false);
   const submittedRef = useRef(false);
 
   useEffect(() => {
-    if (mode !== "add" || !subjectId) return;
+    if (mode === "remove" || !subjectId) return;
     const matching = levelGroups.filter((g) => g.subjectId === subjectId);
     if (!matching.some((g) => g.id === groupId)) {
       setGroupId(matching[0]?.id ?? "");
@@ -134,6 +136,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
   const isPastMonth = effectiveMonth < currentMonth;
   const targetSubject = allLevelSubjects.find((s) => s.id === subjectId);
+  const oldSubject = allLevelSubjects.find((s) => s.id === initialSubjectId);
   const matchingGroups = useMemo(
     () => levelGroups.filter((g) => g.subjectId === subjectId),
     [levelGroups, subjectId],
@@ -144,7 +147,9 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     const nextSubjectIds =
       mode === "add"
         ? [...new Set([...currentSubjectIds, subjectId])]
-        : currentSubjectIds.filter((id) => id !== subjectId);
+        : mode === "change"
+          ? [...currentSubjectIds.filter((id) => id !== initialSubjectId), subjectId]
+          : currentSubjectIds.filter((id) => id !== subjectId);
     if (nextSubjectIds.length === 0) return { empty: true as const };
 
     const pricing = resolveSubjectPricing({
@@ -200,6 +205,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   }, [
     subjectId,
     mode,
+    initialSubjectId,
     currentSubjectIds,
     levelPlans,
     currentReductionDh,
@@ -236,11 +242,13 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
       ? preview
       : null;
 
+  const gapToPay = mode === "change" && canSeeMoney && validPreview && validPreview.paid > 0 ? validPreview.newRemaining : 0;
+  const gapToReturn = mode === "change" && canSeeMoney && validPreview ? validPreview.newOverpayment : 0;
   const amountToCollect =
-    canSeeMoney && validPreview ? validPreview.newRemaining : 0;
+    mode === "change" ? (settleGap ? gapToPay : 0) : canSeeMoney && validPreview ? validPreview.newRemaining : 0;
   const shouldCollect = amountToCollect > 0;
   const amountToRefund =
-    canSeeMoney && mode === "remove" && validPreview ? validPreview.newOverpayment : 0;
+    mode === "change" ? (settleGap ? gapToReturn : 0) : canSeeMoney && mode === "remove" && validPreview ? validPreview.newOverpayment : 0;
   const shouldRefund = amountToRefund > 0;
 
   const canConfirm =
@@ -248,6 +256,8 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
   const primaryButtonLabel = pending
     ? "كنسجلو…"
+    : mode === "change"
+      ? "بدّل المادة"
     : shouldCollect
       ? `خلّص ${formatDh(amountToCollect)}`
       : shouldRefund
@@ -269,6 +279,8 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           <h2 id="subject-change-modal-title">
             {mode === "add"
               ? "زيد مادة"
+              : mode === "change"
+                ? `بدّل ${oldSubject?.name ?? "المادة"}`
               : `حيد ${targetSubject?.name ?? "مادة"}`}
           </h2>
           <button
@@ -296,7 +308,8 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           <input type="hidden" name="student_id" value={studentId} />
           <input type="hidden" name="kind" value={mode} />
           <input type="hidden" name="subject_id" value={subjectId} />
-          <input type="hidden" name="group_id" value={mode === "add" ? groupId : ""} />
+          {mode === "change" ? <input type="hidden" name="old_subject_id" value={initialSubjectId ?? ""} /> : null}
+          <input type="hidden" name="group_id" value={mode === "remove" ? "" : groupId} />
           <input type="hidden" name="effective_month" value={effectiveMonth} />
           <input type="hidden" name="effective_on" value={mode === "add" && effectiveMonth === currentMonth ? effectiveOn : ""} />
           <input type="hidden" name="collect_payment" value={shouldCollect ? "1" : "0"} />
@@ -304,7 +317,44 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           <input type="hidden" name="payment_method" value={paymentMethod} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
 
-          {mode === "add" ? (
+          {mode === "change" ? (
+            <>
+              <fieldset className="swap-picker">
+                <legend>شنو هي المادة الصحيحة؟</legend>
+                {addableSubjects.length === 0 ? <p className="muted">ما بقات حتى مادة أخرى فهاد المستوى.</p> : null}
+                {addableSubjects.map((s) => (
+                  <label key={s.id} className={subjectId === s.id ? "is-selected" : ""}>
+                    <input type="radio" name="new_subject_ui" checked={subjectId === s.id} onChange={() => { setSubjectId(s.id); setSettleGap(false); }} />
+                    {s.name}
+                  </label>
+                ))}
+              </fieldset>
+              {matchingGroups.length > 1 ? (
+                <label className="field">
+                  الأستاذ
+                  <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                    {matchingGroups.map((g) => <option key={g.id} value={g.id}>{g.teacherName} ({g.name})</option>)}
+                  </select>
+                </label>
+              ) : null}
+              {targetSubject ? (
+                <p className="swap-line"><s>{oldSubject?.name}</s><span aria-hidden="true">←</span><strong>{targetSubject.name}</strong></p>
+              ) : null}
+              {canSeeMoney && validPreview ? (
+                <p className="swap-price">
+                  {validPreview.afterTotal === validPreview.beforeTotal
+                    ? <>الثمن بقى هو هو: <strong>{formatDh(validPreview.afterTotal)}</strong> فالشهر.</>
+                    : <>الثمن كان {formatDh(validPreview.beforeTotal)}، دابا ولّى <strong>{formatDh(validPreview.afterTotal)}</strong> فالشهر.</>}
+                </p>
+              ) : null}
+              {gapToPay > 0 || gapToReturn > 0 ? (
+                <label className="swap-gap">
+                  <input type="checkbox" checked={settleGap} onChange={(e) => setSettleGap(e.target.checked)} />
+                  {gapToPay > 0 ? `عطانا الفرق دابا: ${formatDh(gapToPay)}` : `رجعنا ليه الفرق: ${formatDh(gapToReturn)}`}
+                </label>
+              ) : null}
+            </>
+          ) : mode === "add" ? (
             addableSubjects.length === 0 ? (
               <p className="muted">
                 هاد التلميذ كيقرا كاع المواد ديال المستوى ديالو.
@@ -346,7 +396,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             </p>
           )}
 
-          <fieldset className="month-picker-fieldset">
+          {mode === "change" ? null : <fieldset className="month-picker-fieldset">
             <legend>من شمن شهر؟</legend>
             <div className="month-choice-grid">
               <label
@@ -426,7 +476,7 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             {isPastMonth ? (
               <p className="form-err">ختار هاد الشهر ولا شهر جاي.</p>
             ) : null}
-          </fieldset>
+          </fieldset>}
 
           {mode === "add" && monthChoice === "current" ? (
             <label className="field">
@@ -470,13 +520,13 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           {/* Live confirmation preview */}
           {preview && "empty" in preview && preview.empty ? (
             <p className="form-err">
-              خاص التلميذ تبقى عندو مادة وحدة على الأقل (ولا خرّجو من السنتر).
+              عندو غير هاد المادة. إلا كانت غالطة، رجع وكليكي على «بدّل».
             </p>
           ) : preview && "unsupported" in preview && preview.unsupported ? (
             <p className="form-err">
               ما كاينش ثمن لهاد المواد مجموعين.
             </p>
-          ) : validPreview ? (
+          ) : validPreview && mode !== "change" ? (
             <div className="preview-box">
               <div className="preview-row">
                 <span>من شهر</span>

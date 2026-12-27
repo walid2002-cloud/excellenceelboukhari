@@ -46,7 +46,6 @@ function Student({ student, index }: { student: SlotStudent; index: number }) {
       <span className="ch-state">
         {student.status === "paid" ? <Check strokeWidth={3} aria-hidden="true" /> : student.status === "next" ? <Clock aria-hidden="true" /> : <X strokeWidth={3} aria-hidden="true" />}
         {STATUS[student.status]}
-        {student.gone ? <small>ما بقاش كيجي</small> : null}
       </span>
     </li>
   );

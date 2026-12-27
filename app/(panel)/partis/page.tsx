@@ -21,12 +21,12 @@ export default async function GonePage() {
         {board.gone.length > 0 ? <a className="btn-ghost" href="/api/reports/retards?liste=gone">هبّط PDF</a> : null}
       </div>
       {board.gone.length > 0 ? <GoneHero count={board.gone.length} lateDays={board.callAfterDays} total={board.gone.reduce((sum, row) => sum + row.remaining, 0)} /> : null}
-      {board.gone.length > 0 ? <PayCards cards={board.gone.map((row) => toPayCard(row, "follow"))} mode="gone" month={month} staff={staff} /> : (
+      <PayCards cards={board.gone.map((row) => toPayCard(row, "follow"))} mode="gone" month={month} staff={staff} admin={profile.role === "admin"} empty={(
         <section className="empty-hero">
           <span className="empty-hero-icon" aria-hidden="true"><CheckCircle2 size={44} /></span>
           <h2>كاع التلامذ باقين معانا</h2>
         </section>
-      )}
+      )} />
     </div>
   );
 }

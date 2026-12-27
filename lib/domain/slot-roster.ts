@@ -10,8 +10,6 @@ export type SlotStudent = {
   parentPhone: string | null;
   hasPhoto: boolean;
   status: SlotStatus;
-  /** Il ne suit plus ce cours : il reste dans la liste, marqué non payé. */
-  gone: boolean;
 };
 
 export type SlotRoster = { slot: ClassSlot; students: SlotStudent[]; paid: number; unpaid: number };
@@ -33,7 +31,7 @@ export const schoolYearStart = (month: string): string => {
 
 /**
  * Les élèves de chaque groupe d'horaire, avec leur paiement du mois.
- * Un élève parti garde sa place dans son dernier groupe jusqu'à la fin de l'année scolaire.
+ * Un élève retiré par l'administrateur, ou qui ne suit plus la matière, n'y est plus.
  */
 export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot: number } {
   const { month } = input;
@@ -69,11 +67,11 @@ export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot:
 
   const rosters = CLASS_SLOTS.map((slot) => {
     const students = input.students
-      .filter((student) => last.get(student.id)?.groupId === slot.id)
-      .map(({ active, ...student }): SlotStudent => ({
+      .filter((student) => student.active && last.get(student.id)?.groupId === slot.id
+        && (follows(student.id, slot, now) || follows(student.id, slot, later)))
+      .map(({ active: _active, ...student }): SlotStudent => ({
         ...student,
         status: statusOf(student.id, slot),
-        gone: !active || !(follows(student.id, slot, now) || follows(student.id, slot, later)),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "fr"));
     const paid = students.filter((student) => student.status === "paid").length;

@@ -85,3 +85,32 @@ export function GoneHero({ count, lateDays, total }: { count: number; lateDays: 
     </section>
   );
 }
+
+/** La part des élèves qui ont leur photo, et ce qui manque dans chaque niveau. */
+export function PhotoHero({ total, missing, levels }: { total: number; missing: number; levels: { code: string; color: string; total: number; missing: number }[] }) {
+  const done = total > 0 ? ((total - missing) / total) * 100 : 0;
+  return (
+    <section className="pb-hero is-photo" aria-label="التصاور ديال التلامذ">
+      <div className="pb-ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle className="pb-ring-bg" cx="60" cy="60" r="50" />
+          <g className="pb-ring-arcs">
+            {done > 0 ? <circle cx="60" cy="60" r="50" pathLength={100} strokeDasharray={`${done} 100`} style={{ ["--i" as string]: 0, ["--c" as string]: "#2ac3a2" }} /> : null}
+          </g>
+        </svg>
+        <p><strong><CountUp value={missing} /></strong><span>بلا تصويرة</span></p>
+      </div>
+      <ul className="pb-legend">
+        {levels.map((level, index) => (
+          <li key={level.code} style={{ ["--c" as string]: "#2ac3a2", ["--w" as string]: `${((level.total - level.missing) / level.total) * 100}%`, ["--i" as string]: index }}>
+            <span>{levelLabel(level.code)}</span><b>{level.missing === 0 ? "كاملين دايرينها" : `باقين ${level.missing}`}</b><em aria-hidden="true"><i /></em>
+          </li>
+        ))}
+      </ul>
+      <dl>
+        <div><dt>دايرين التصويرة</dt><dd><CountUp value={total - missing} /></dd></div>
+        <div><dt>التلامذ كاملين</dt><dd><CountUp value={total} /></dd></div>
+      </dl>
+    </section>
+  );
+}

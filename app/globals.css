@@ -1870,15 +1870,27 @@ html[dir="rtl"] .nav-section-title .chev.open {
   white-space: nowrap;
 }
 
+.sf-btn-swap, .sf-btn-remove { display: inline-flex; align-items: center; gap: 6px; }
+.sf-btn-swap { min-height: 44px; padding: 0 14px; border: 1px solid #c9c7ff; border-radius: 10px; background: #f1f0ff; color: #3532b8; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sf-btn-swap:hover { background: #524efd; color: #fff; }
+.swap-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+.swap-picker legend { margin-bottom: 8px; font-weight: 700; }
+.swap-picker label { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 2px solid #e2e0f5; border-radius: 14px; font-weight: 700; cursor: pointer; }
+.swap-picker label.is-selected { border-color: #524efd; background: #f1f0ff; }
+.swap-line { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; font-size: 18px; }
+.swap-line s { color: #b42318; }
+.swap-line strong { color: #0c6350; }
+.swap-price { margin: 0; text-align: center; }
+.swap-gap { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; background: #fff3d9; font-weight: 700; cursor: pointer; }
 .sf-btn-remove {
   background: transparent;
-  border: 1px solid transparent;
+  border: 1px solid #f6cfcb;
   color: #b42318;
   font-size: 13px;
-  font-weight: 600;
-  padding: 6px 10px;
-  min-height: 36px;
-  border-radius: 8px;
+  font-weight: 700;
+  padding: 0 12px;
+  min-height: 44px;
+  border-radius: 10px;
   cursor: pointer;
 }
 .sf-btn-remove:hover {
@@ -4694,12 +4706,12 @@ body::before { animation: none !important; }
 }
 /* Cartes : plus de projecteur qui suit la souris ; bordure colorée fixe au survol (sans rotation). */
 .card, .level-card, .today-card, .tariff-card, .board-card, .sal-card, .month-choice-card {
-  background: rgba(255, 255, 255, .94) padding-box, linear-gradient(#e4e1f5, #e4e1f5) border-box !important;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(#e4e1f5, #e4e1f5) border-box !important;
 }
 .card.stat-link:hover, .card.lrd:hover, .level-card:hover, .today-card:hover, .tariff-card:hover,
 .board-card:hover, .sal-card:hover, .month-choice-card:hover {
   animation: none !important;
-  background: #fff padding-box, linear-gradient(120deg, #524efd, #fc3a72, #fdb944) border-box !important;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, #524efd, #fc3a72, #fdb944) border-box !important;
 }
 /* Plus aucune animation sans fin (sauf indicateurs de chargement). */
 .tl-hero::after, .kpi-card, .kpi, .mb-net { animation: none !important; }

@@ -8,6 +8,7 @@ import {
   getPaymentBoard,
   getReceipt,
   getSettings,
+  getStudentsWithoutPhoto,
   getTeacherReport,
   getTeacherRoster,
   listCenterExpenses,
@@ -167,6 +168,31 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
   }
 
   const wanted = url.searchParams.get("liste");
+  if (kind === "sans-photo") {
+    if (!isStaff(profile.role)) return new Response("Accès refusé", { status: 403 });
+    const board = await getStudentsWithoutPhoto(supabase);
+    const only = url.searchParams.get("niveau");
+    const levels = board.levels.filter((level) => level.missing > 0 && (!only || level.code === only));
+    const bytes = await tablePdf({
+      title: "Élèves sans photo",
+      period: formatDay(todayInCasablanca()),
+      whatsapp: settings.whatsapp,
+      columns: [
+        { title: "Élève", width: 190 },
+        { title: "Téléphone élève", width: 110 },
+        { title: "Téléphone parents", width: 110 },
+        { title: "Photo faite", width: 90 },
+      ],
+      sections: levels.map((level) => ({
+        heading: `${levelLabel(level.code)} · ${level.missing}`,
+        rows: board.missing.filter((row) => row.levelCode === level.code).map((row) => [row.name, row.studentPhone ?? "manque", row.parentPhone ?? "manque", "[   ]"]),
+      })),
+      totalLabel: "Élèves sans photo",
+      totalValue: String(levels.reduce((sum, level) => sum + level.missing, 0)),
+    });
+    return pdfResponse(bytes, "sans-photo.pdf");
+  }
+
   if (kind === "retards" && (wanted === "late" || wanted === "gone")) {
     const rows = (await getPaymentBoard(supabase, currentMonth(), profile.role))[wanted];
     const bytes = await tablePdf({

@@ -9,7 +9,7 @@ const svt = (studentId: string, startMonth = DEC, endMonth: string | null = null
 const member = (studentId: string, groupId = G1, joinedOn = "2026-12-05", leftOn: string | null = null) => ({ studentId, groupId, joinedOn, leftOn });
 const bill = (studentId: string, month: string, paid: number) => ({ studentId, month, due: 250, paid });
 const status = (result: ReturnType<typeof slotRosters>) =>
-  result.rosters.map((roster) => roster.students.map((row) => `${row.id}:${row.status}${row.gone ? ":gone" : ""}`));
+  result.rosters.map((roster) => roster.students.map((row) => `${row.id}:${row.status}`));
 
 it("sépare payé, payé en partie et non payé", () => {
   const result = slotRosters({
@@ -21,16 +21,16 @@ it("sépare payé, payé en partie et non payé", () => {
   expect(result.withoutSlot).toBe(1);
 });
 
-it("garde le mois suivant l'élève qui ne revient pas, marqué non payé", () => {
+it("retire l'élève sorti du centre ou qui ne suit plus la matière", () => {
   const base = {
-    students: [student("reste"), student("parti", false)],
-    members: [member("reste"), member("parti", G1, "2026-12-05", "2026-12-28")],
+    students: [student("reste"), student("parti", false), student("change")],
+    members: [member("reste"), member("parti", G1, "2026-12-05", "2026-12-28"), member("change")],
     enrollments: [svt("reste"), svt("parti", DEC, DEC)],
   };
-  expect(status(slotRosters({ ...base, month: DEC, installments: [bill("reste", DEC, 250), bill("parti", DEC, 250)] }))[0]).toEqual(["parti:paid:gone", "reste:paid"]);
+  expect(status(slotRosters({ ...base, month: DEC, installments: [bill("reste", DEC, 250), bill("parti", DEC, 250)] }))[0]).toEqual(["reste:paid"]);
   // Nouveau mois : personne n'a encore payé, même si les mensualités ne sont pas encore créées.
-  expect(status(slotRosters({ ...base, month: JAN, installments: [] }))[0]).toEqual(["parti:unpaid:gone", "reste:unpaid"]);
-  expect(status(slotRosters({ ...base, month: JAN, installments: [bill("reste", JAN, 250)] }))[0]).toEqual(["parti:unpaid:gone", "reste:paid"]);
+  expect(status(slotRosters({ ...base, month: JAN, installments: [] }))[0]).toEqual(["reste:unpaid"]);
+  expect(status(slotRosters({ ...base, month: JAN, installments: [bill("reste", JAN, 250)] }))[0]).toEqual(["reste:paid"]);
 });
 
 it("ne montre l'élève que dans son dernier groupe", () => {

@@ -113,6 +113,8 @@ body.locale-ar .nav-label { padding-top: .22em; }
 /* De droite à gauche : les pastilles glissent dans l'autre sens. */
 html[dir="rtl"] .presence-knob { left: auto; right: 3px; }
 html[dir="rtl"] .presence-toggle.is-absent .presence-knob { transform: translateX(-100%); }
+html[dir="rtl"] .tariff-switch-track { flex: none; }
+html[dir="rtl"] .tariff-switch-track span { left: auto; right: 3px; }
 html[dir="rtl"] .tariff-switch input:checked + .tariff-switch-track span { transform: translateX(-16px); }
 
 /* Dessins simples */
@@ -192,3 +194,10 @@ html[dir="rtl"] .tariff-switch input:checked + .tariff-switch-track span { trans
 .nf-slots { display: grid; gap: 14px; margin-top: 6px; }
 .nf-slots .slot-hint { margin: 0; }
 .slot-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #e7f8f1; color: #0f5e47; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+/* Fiche élève au téléphone : deux cases par ligne, pour voir les matières plus vite. */
+@media (max-width: 640px) {
+  .sf-id-fields { grid-template-columns: 1fr 1fr !important; }
+  .sf-id-field:nth-child(n + 4) { grid-column: auto; }
+  .sf-id-field:first-child { grid-column: 1 / -1; }
+}

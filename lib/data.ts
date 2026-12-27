@@ -11,7 +11,7 @@ import {
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
 import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { slotRosters } from "@/lib/domain/slot-roster";
-import { activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
+import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -655,7 +655,7 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
     : [];
   const today = todayInCasablanca();
   const byStudent = groupBy(installments, (row) => row.student_id as string);
-  const formulas = ids.length
+  const allFormulas = ids.length
     ? list(
         await must(
           db
@@ -667,6 +667,8 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
         ),
       )
     : [];
+  const formulas = [...groupBy(allFormulas, (row) => row.student_id as string).values()]
+    .flatMap((rows) => activeEnrollmentsForMonth(rows as { start_month: string; end_month: string | null }[], month) as typeof allFormulas);
   const formulaByStudent = new Map<string, string[]>();
   const enrollmentsByStudent = new Map<
     string,
@@ -935,7 +937,7 @@ export async function getTeacherRoster(
   }
 
   const levelIds = [...new Set(activeGroups.map((group) => group.level.id as string))];
-  const enrollments = list(
+  const covering = list(
     await must(
       db
         .from("enrollments")
@@ -949,6 +951,9 @@ export async function getTeacherRoster(
     ),
   );
 
+  // Matière changée ce mois-ci : seule la dernière inscription compte.
+  const enrollments = [...groupBy(covering, (row) => row.student_id as string).values()]
+    .flatMap((rows) => activeEnrollmentsForMonth(rows as { start_month: string; end_month: string | null }[], month) as typeof covering);
   const studentIds = [...new Set(enrollments.map((enrollment) => enrollment.student_id as string))];
   const installments = studentIds.length
     ? list(
@@ -1119,7 +1124,20 @@ export async function getTeacherReport(
     current.paid += paidAmount(installment.payments);
     moneyByEnrollment.set(installment.enrollment_id, current);
   });
-  const shareEnrollments = list(enrollments)
+  // Matière changée ou retirée ce mois-ci : seule la dernière inscription compte, l'ancien prof n'a plus de part.
+  // L'argent déjà versé suit l'élève vers ses matières d'aujourd'hui.
+  const currentEnrollments = [...monthlyByStudent.values()].flatMap((rows) => {
+    const active = activeEnrollmentsForMonth(rows as { id: string; start_month: string; end_month: string | null; monthly_amount_dh: number }[], month);
+    const closed = rows.filter((row) => !active.some((item) => item.id === row.id) && moneyByEnrollment.has(row.id));
+    if (closed.length > 0 && active.length > 0) {
+      const paid = rows.reduce((sum, row) => sum + (moneyByEnrollment.get(row.id)?.paid ?? 0), 0);
+      const prices = active.map((row) => Number(row.monthly_amount_dh));
+      const parts = splitAmount(paid, prices);
+      active.forEach((row, index) => moneyByEnrollment.set(row.id, { due: prices[index], paid: parts[index] }));
+    }
+    return active as typeof rows;
+  });
+  const shareEnrollments = currentEnrollments
     .map((enrollment) => {
       const student = nameById.get(enrollment.student_id);
       if (!student || student.status === "archived") return null;
@@ -1863,6 +1881,59 @@ export async function getLevelRevenueBreakdown(
 }
 
 /** Argent du mois par groupe (niveau) : encaissé / dû / reste. */
+export type NoPhotoStudent = {
+  id: string;
+  name: string;
+  levelCode: string;
+  photoPath: null;
+  studentPhone: string | null;
+  parentPhone: string | null;
+  /** Ses profs, pour savoir dans quelle classe le trouver. */
+  classes: string[];
+};
+
+/** Élèves inscrits sans photo, avec le compte par niveau. Dès que la photo est prise, il sort de la liste. */
+export async function getStudentsWithoutPhoto(db: Db) {
+  const [levels, students, members] = await Promise.all([
+    getLevels(db),
+    allRows((from, to) => db.from("students").select("id, first_name, last_name, level_id, photo_path, student_phone, parent_phone").eq("status", "active").order("id").range(from, to)),
+    allRows((from, to) => db.from("group_members").select("id, student_id, group:groups(subject:subjects(code, name), teacher:teachers(full_name))").is("left_on", null).order("id").range(from, to)),
+  ]);
+  const code = new Map(levels.map((level) => [level.id, level.code]));
+  const groupsBy = groupBy(members, (row) => row.student_id as string);
+  const missing: NoPhotoStudent[] = students
+    .filter((row) => !row.photo_path)
+    .map((row) => ({
+      id: row.id as string,
+      name: `${row.last_name} ${row.first_name}`,
+      levelCode: code.get(row.level_id as string) ?? "",
+      photoPath: null,
+      studentPhone: (row.student_phone as string | null) || null,
+      parentPhone: (row.parent_phone as string | null) || null,
+      classes: [...new Set((groupsBy.get(row.id as string) ?? []).map((item) => {
+        const subject = SUBJECT_NAMES[item.group?.subject?.code] ?? item.group?.subject?.name;
+        return [subject, item.group?.teacher?.full_name].filter(Boolean).join(" · ");
+      }).filter(Boolean))],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  return {
+    total: students.length,
+    missing,
+    levels: levels.map((level) => ({
+      code: level.code,
+      color: level.color,
+      total: students.filter((row) => row.level_id === level.id).length,
+      missing: missing.filter((row) => row.levelCode === level.code).length,
+    })).filter((level) => level.total > 0),
+  };
+}
+
+/** Pour la pastille du menu. */
+export async function countStudentsWithoutPhoto(db: Db): Promise<number> {
+  const { count } = await db.from("students").select("id", { count: "exact", head: true }).eq("status", "active").is("photo_path", null);
+  return count ?? 0;
+}
+
 export async function getLevelsMonthMoney(db: Db, month: string) {
   const today = todayInCasablanca();
   const [students, installments, enrollments] = await Promise.all([
@@ -1908,6 +1979,8 @@ export type BoardStudent = FollowUp & {
   parentPhone: string | null;
   studentPhone: string | null;
   notes: string | null;
+  /** En retard, mais une fiche déjà payée du même niveau porte le même numéro : le nom de cette fiche. */
+  samePhone: string | null;
   /** Solde du mois affiché. */
   balance: MonthBalance;
   /** Réduction du mois : prix des matières moins ce qu'il paie. */
@@ -1966,8 +2039,14 @@ export async function getPaymentBoard(db: Db, month: string, role: Role) {
   });
   const follow = followUps(people, currentMonth(), OVERDUE_CALL_AFTER_DAYS);
   const all: BoardStudent[] = people
-    .map(({ months: _months, ...person }) => ({ ...person, ...follow.get(person.id)! }))
+    .map(({ months: _months, ...person }) => ({ ...person, ...follow.get(person.id)!, samePhone: null }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  // Même numéro et même niveau qu'une fiche déjà payée : peut-être le même élève, inscrit deux fois.
+  const phones = (row: { parentPhone: string | null; studentPhone: string | null }) => [row.parentPhone, row.studentPhone].map((phone) => (phone ?? "").replace(/\D/g, "").slice(-9)).filter((phone) => phone.length === 9);
+  const paidPhones = new Map(all.filter((row) => row.kind === "paid").flatMap((row) => phones(row).map((phone) => [`${row.levelId}|${phone}`, row.name] as const)));
+  for (const row of all) {
+    if (row.kind === "late" || row.kind === "gone") row.samePhone = phones(row).map((phone) => paidPhones.get(`${row.levelId}|${phone}`)).find(Boolean) ?? null;
+  }
   const byDelay = (a: BoardStudent, b: BoardStudent) => b.daysLate - a.daysLate || b.remaining - a.remaining || a.name.localeCompare(b.name, "fr");
   const pick = (kind: FollowUp["kind"]) => all.filter((row) => row.kind === kind).sort(byDelay);
   return {
@@ -2299,7 +2378,7 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
     getLevels(db),
     allRows((a, b) =>
       db.from("students").select("id, first_name, last_name, level:levels(name)")
-        .eq("enrolled_on", day).order("last_name").order("id").range(a, b),
+        .eq("enrolled_on", day).eq("status", "active").order("last_name").order("id").range(a, b),
     ),
   ]);
 

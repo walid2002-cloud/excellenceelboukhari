@@ -26,13 +26,13 @@ export default async function OverduePage() {
       </div>
       {board.late.length > 0 ? <LateHero days={board.late.map((row) => row.daysLate)} lateDays={board.callAfterDays} total={board.late.reduce((sum, row) => sum + row.remaining, 0)} /> : null}
       {board.waiting.length > 0 ? <p className="pb-note">{studentsInDarija(board.waiting.length)} مازال ما وصل نهار الخلاص ديالهم.</p> : null}
-      {board.late.length > 0 ? <PayCards cards={board.late.map((row) => toPayCard(row, "follow"))} mode="late" month={month} staff={staff} /> : (
+      <PayCards cards={board.late.map((row) => toPayCard(row, "follow"))} mode="late" month={month} staff={staff} admin={profile.role === "admin"} empty={(
         <section className="empty-hero">
           <span className="empty-hero-icon" aria-hidden="true"><CheckCircle2 size={44} /></span>
           <h2>ما كاين حتى واحد معطل</h2>
           {board.gone.length > 0 ? <p className="muted">اللي فاتو {board.callAfterDays} أيام راهم فـ «اللي ما بقاوش معانا».</p> : null}
         </section>
-      )}
+      )} />
       {board.doubles.length > 0 ? (
         <>
           <div className="pb-head"><div><h2>مسجلين جوج مرات</h2><p>هادو ما خاصناش نسالوهم: خلصو فالفيش الأخرى ديالهم.</p></div></div>

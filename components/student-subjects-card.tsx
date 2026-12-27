@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { assignGroup } from "@/lib/actions";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { formatDh } from "@/lib/format";
@@ -35,7 +35,7 @@ export function StudentSubjectsCard({
   const [groupBusyId, setGroupBusyId] = useState<string | null>(null);
   const [modalState, setModalState] = useState<{
     open: boolean;
-    mode: "add" | "remove";
+    mode: "add" | "remove" | "change";
     subjectId?: string;
   }>({ open: false, mode: "add" });
 
@@ -183,6 +183,11 @@ export function StudentSubjectsCard({
                         </span>
                       ) : null
                     ) : null}
+                    {canEdit && hasAddableSubjects ? (
+                      <button type="button" className="sf-btn-swap" onClick={() => setModalState({ open: true, mode: "change", subjectId: subject.id })}>
+                        <Pencil size={15} aria-hidden="true" /> بدّل
+                      </button>
+                    ) : null}
                     {canEdit ? (
                       <button
                         type="button"
@@ -195,7 +200,7 @@ export function StudentSubjectsCard({
                           })
                         }
                       >
-                        حيد
+                        <Trash2 size={15} aria-hidden="true" /> حيد
                       </button>
                     ) : null}
                   </div>
