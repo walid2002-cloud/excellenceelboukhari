@@ -10,6 +10,7 @@ import { TodayCard } from "@/components/today-card";
 import { logout } from "@/lib/actions";
 import { formatDay, formatMonth } from "@/lib/dates";
 import type { SlotRoster } from "@/lib/domain/slot-roster";
+import type { ShortStudent } from "@/lib/domain/teacher-sheet";
 import { levelLabel } from "@/lib/format";
 import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
@@ -54,7 +55,40 @@ function PaidRing({ teacher, index }: { teacher: SimpleTeacher; index: number })
   );
 }
 
-function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number }) {
+/** Les noms de ceux qui rapportent moins que la part du prof. */
+function ShortList({ students }: { students: ShortStudent[] }) {
+  const losing = students.filter((student) => !student.early);
+  const early = students.filter((student) => student.early);
+  return (
+    <details className="ch-calc ch-short">
+      <summary>شكون دخّل قل من حق الأستاذ؟ <b>{students.length}</b></summary>
+      {losing.length > 0 ? (
+        <>
+          <ul>
+            {losing.map((student) => (
+              <li key={student.studentId}>
+                <strong><bdi>{student.name}</bdi></strong>
+                <span className="t-out">ناقصين <b>{student.missing}</b> درهم</span>
+                <small>دخّل {student.counted} · الأستاذ خدا {student.salary}</small>
+              </li>
+            ))}
+          </ul>
+          <p className="ch-short-total">ناقصين كاملين: <b>{losing.reduce((sum, student) => sum + student.missing, 0).toLocaleString("fr-FR")} درهم</b></p>
+        </>
+      ) : null}
+      {early.length > 0 ? (
+        <>
+          <p className="ch-note">هادو خلصو قبل هاد الشهر، الفلوس ديالهم ما محسوباش هنا. ماشي خسارة.</p>
+          <ul>
+            {early.map((student) => <li key={student.studentId}><strong><bdi>{student.name}</bdi></strong><small>الأستاذ خدا {student.salary}</small></li>)}
+          </ul>
+        </>
+      ) : null}
+    </details>
+  );
+}
+
+function TeacherCard({ teacher, index, short }: { teacher: SimpleTeacher; index: number; short: ShortStudent[] }) {
   const gain = gainForOwner(teacher);
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
@@ -104,6 +138,7 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
             </div>
           </dl>
           {teacher.salary === 0 && teacher.revenue > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
+          {short.length > 0 ? <ShortList students={short} /> : null}
           <details className="ch-calc">
             <summary>واش تخلّص؟</summary>
             <dl className="ch-rows">
@@ -120,7 +155,7 @@ function TeacherCard({ teacher, index }: { teacher: SimpleTeacher; index: number
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
 export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmin }: {
-  overview: DailyOverview;
+  overview: DailyOverview & { short: Record<string, ShortStudent[]> };
   groups: { rosters: SlotRoster[]; withoutSlot: number } | null;
   day: string;
   today: string;
@@ -237,7 +272,7 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
         </Title>
         {teachers.length === 0 ? <p className="ch-date">ما كاين حتى أستاذ هاد الشهر.</p> : null}
         <ul className="ch-profs">
-          {teachers.map((teacher, index) => <li key={teacher.id} className={teacher.isOwner ? "is-owner" : undefined}><TeacherCard teacher={teacher} index={index} /></li>)}
+          {teachers.map((teacher, index) => <li key={teacher.id} className={teacher.isOwner ? "is-owner" : undefined}><TeacherCard teacher={teacher} index={index} short={overview.short[teacher.id] ?? []} /></li>)}
         </ul>
       </section>
 

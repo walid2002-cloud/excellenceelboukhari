@@ -59,3 +59,13 @@ export function teacherSheetRows(input: {
     }))
     .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, "fr"));
 }
+
+export type ShortStudent = { studentId: string; name: string; counted: number; salary: number; missing: number; early: boolean };
+
+/** Élèves qui ont fait entrer moins que la part du prof ; « early » : payé avant ce mois, rien n'est perdu. */
+export function shortStudents(rows: SheetRow[]): ShortStudent[] {
+  return rows
+    .filter((row) => row.salary > row.counted)
+    .map(({ studentId, name, counted, salary, status }) => ({ studentId, name, counted, salary, missing: salary - counted, early: status === "early" }))
+    .sort((a, b) => Number(a.early) - Number(b.early) || b.missing - a.missing || a.name.localeCompare(b.name, "fr"));
+}

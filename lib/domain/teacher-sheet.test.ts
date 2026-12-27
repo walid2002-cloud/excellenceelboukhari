@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { ShareLine } from "./billing";
 import { attributeRevenue } from "./simple-overview";
-import { teacherSheetRows } from "./teacher-sheet";
+import { shortStudents, teacherSheetRows, type SheetRow } from "./teacher-sheet";
 
 const line = (studentId: string, studentPaid: boolean): ShareLine => ({
   teacherId: "mohcine", teacherName: "M", studentId, studentName: studentId, studentPaid, groupId: null, groupName: null,
@@ -37,4 +37,11 @@ it("détaille les élèves d'un prof, avec le même total que la page", () => {
     ["ancien", "other", 300, 300, 0],
   ]);
   expect(rows.reduce((sum, row) => sum + row.counted, 0)).toBe(byTeacher.get("mohcine"));
+});
+
+it("nomme les élèves qui ont fait entrer moins que la part du prof", () => {
+  const row = (studentId: string, counted: number, salary: number, status: SheetRow["status"] = "paid"): SheetRow =>
+    ({ studentId, name: studentId, levels: [], subjects: [], paid: counted, counted, salary, status });
+  const found = shortStudents([row("juste", 200, 200), row("bien", 300, 200), row("avance", 0, 200, "early"), row("moins", 150, 200), row("impaye", 0, 0, "unpaid"), row("pack", 117, 200)]);
+  expect(found.map((item) => [item.name, item.missing, item.early])).toEqual([["pack", 83, false], ["moins", 50, false], ["avance", 200, true]]);
 });

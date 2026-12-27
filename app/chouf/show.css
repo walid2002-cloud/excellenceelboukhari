@@ -258,3 +258,12 @@
 @keyframes ch-crown { from { opacity: 0; transform: translateY(-60px) rotate(-28deg); } }
 @keyframes ch-burst { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 50px)) rotate(var(--r)); } }
 @keyframes ch-shine { 0%, 55% { transform: translateX(-110%); } 100% { transform: translateX(110%); } }
+
+/* Élèves qui rapportent moins que la part du prof */
+.ch-short summary b { display: inline-grid; place-items: center; min-width: 28px; margin-inline-start: 4px; padding: 0 8px; border-radius: 99px; background: #ffe4de; color: #a32a17; }
+.ch-short ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ch-short li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 14px; border-radius: 12px; background: #f3f2fd; font-size: 17px; }
+.ch-short li strong { overflow-wrap: anywhere; }
+.ch-short li small { flex-basis: 100%; color: #56527f; font-size: 15px; }
+.ch-short-total { margin: 10px 0 0; font-size: 17px; color: #a32a17; }
+.ch-short .ch-note + ul { margin-top: 8px; }
