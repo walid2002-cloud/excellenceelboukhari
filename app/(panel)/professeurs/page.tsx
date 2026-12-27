@@ -1,6 +1,8 @@
 import { requireRoles } from "@/lib/auth";
-import { getSalaryCharges, getTeacherReport } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { getSalaryCharges, getSimpleOverview, getTeacherReport } from "@/lib/data";
+import { formatMonth, monthEnd, monthInputValue, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { gainForOwner } from "@/lib/domain/simple-overview";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { levelLabel } from "@/lib/format";
 import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
@@ -34,19 +36,25 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
   ]);
   const m = getMessages(locale);
   const month = parseMonth((await searchParams).mois);
-  const [report, { byTeacher: charges }] = await Promise.all([
+  // Même calcul que la page de consultation, jusqu'à aujourd'hui ou jusqu'à la fin d'un mois passé.
+  const today = todayInCasablanca();
+  const until = monthEnd(month) < today ? monthEnd(month) : today;
+  const [report, { byTeacher: charges }, overview] = await Promise.all([
     getTeacherReport(supabase, month),
     getSalaryCharges(supabase, month),
+    month <= today ? getSimpleOverview(createAdminClient(), until, until) : null,
   ]);
   // Un salaire saisi dans les charges du mois est déjà payé : on ne le propose pas une deuxième fois.
   const { data: payouts } = await supabase.from("teacher_payouts").select("id, teacher_id, amount_dh, paid_on")
     .eq("period_month", month).is("voided_at", null).order("paid_on");
   const teachers = report.teachers.map((teacher) => {
     const inCharges = charges.get(teacher.id) ?? 0;
+    const simple = overview?.teachers.find((item) => item.id === teacher.id);
     return {
       id: teacher.id, name: teacher.name, students: teacher.students, payable: teacher.payable, inCharges, given: teacher.paid + inCharges,
       payouts: (payouts ?? []).filter((payout) => payout.teacher_id === teacher.id)
         .map((payout) => ({ id: payout.id as string, amount: payout.amount_dh as number, paidOn: payout.paid_on as string })),
+      money: simple ? { revenue: simple.revenue, salary: simple.salary, gain: gainForOwner(simple), isOwner: simple.isOwner } : null,
       places: salaryPlaces(report.lines.filter((line) => line.teacherId === teacher.id), locale),
     };
   });

@@ -21,6 +21,8 @@ export type SalaryCard = {
   /** Versements du mois, annulables en cas d'erreur. */
   payouts: { id: string; amount: number; paidOn: string }[];
   places: SalaryPlace[];
+  /** Mêmes chiffres que la page de consultation ; absent pour un mois à venir. */
+  money: { revenue: number; salary: number; gain: number; isOwner: boolean } | null;
 };
 
 /** Salaires du mois : une ligne par prof, avec un seul bouton pour dire qu'il est payé. */
@@ -42,8 +44,12 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
               <span>{teacher.students} تلميذ</span>
             </div>
             <div className="sp-sum">
-              <span>الخلصة ديالو</span>
-              <strong><CountUp value={teacher.payable} whenVisible /> <small>درهم</small></strong>
+              {teacher.money ? null : (
+                <>
+                  <span>الخلصة ديالو</span>
+                  <strong><CountUp value={teacher.payable} whenVisible /> <small>درهم</small></strong>
+                </>
+              )}
               {teacher.given > 0 && !done ? <span>خدا {formatDh(teacher.given)}</span> : null}
             </div>
             <div className="sp-act">
@@ -57,6 +63,13 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
                 <span className="sp-wait">باقي ليه {formatDh(rest)}</span>
               )}
             </div>
+            {teacher.money ? (
+              <dl className="sp-money">
+                <div className="is-in"><dt>شحال دخّل للسنتر</dt><dd><CountUp value={teacher.money.revenue} whenVisible /> <small>درهم</small></dd></div>
+                <div className="is-pay"><dt>الخلصة ديالو</dt><dd><CountUp value={teacher.money.salary} whenVisible /> <small>درهم</small></dd></div>
+                <div className={teacher.money.gain < 0 ? "is-loss" : "is-win"}><dt>{teacher.money.isOwner ? "كامل ليك (100٪)" : "شحال بقا للسنتر"}</dt><dd><CountUp value={teacher.money.gain} whenVisible /> <small>درهم</small></dd></div>
+              </dl>
+            ) : null}
             {extra > 0 ? <p className="sb-alert"><AlertTriangle size={18} aria-hidden="true" /> خدا كثر من الخلصة ديالو بـ {formatDh(extra)}. شوف واش صحيح.</p> : null}
             <a className="sp-pdf" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}`} download>
               <FileDown size={22} aria-hidden="true" /> هبّط PDF ديال الأستاذ

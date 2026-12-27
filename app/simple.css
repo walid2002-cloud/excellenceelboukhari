@@ -71,6 +71,16 @@ body.locale-ar .nav-label { padding-top: .22em; }
 .sp-sum .count-up { color: inherit; font-size: inherit; }
 .sp-sum strong { font-size: 30px; line-height: 1.2; color: #1d4ed8; white-space: nowrap; }
 .sp-sum small { font-size: .55em; }
+.sp-money { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin: 8px 0 0; }
+.sp-money > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 12px 16px; border-radius: 14px; }
+.sp-money dt { font-size: 17px; font-weight: 700; }
+.sp-money dd { margin: 0; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.sp-money .count-up { color: inherit; font-size: inherit; }
+.sp-money small { font-size: .55em; }
+.sp-money .is-in { background: #e3f6ee; color: #075e49; }
+.sp-money .is-pay { background: #e6efff; color: #1d4ed8; }
+.sp-money .is-win { background: #ffb944; color: #1b1464; }
+.sp-money .is-loss { background: #ffe4de; color: #a32a17; }
 .sp-act .spay-open { width: 100%; min-height: 56px; font-size: 20px; font-weight: 700; }
 .sp-act .spay-confirm p { font-size: 18px; }
 .sp-act .spay-actions button { min-height: 48px; font-size: 17px; }

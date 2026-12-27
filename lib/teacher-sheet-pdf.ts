@@ -1,21 +1,23 @@
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import { formatDay, formatMonth } from "@/lib/dates";
-import { studentsInDarija, type SimpleTeacher } from "@/lib/domain/simple-overview";
-import type { StudentMoney } from "@/lib/domain/student-money";
+import { gainForOwner, studentsInDarija, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import type { SheetRow } from "@/lib/domain/teacher-sheet";
 import { levelLabel } from "@/lib/format";
 import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
 
-const NOTES: Partial<Record<StudentMoney["status"], string>> = {
+const NOTES: Partial<Record<SheetRow["status"], string>> = {
   early: "خلّص قبل هاد الشهر",
   other: "خلاص ديال شهر آخر",
 };
 
-export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: StudentMoney[]; today: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
+export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: SheetRow[]; today: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
   const { teacher, today, photos } = input;
   // Seulement ceux qui ont payé : les autres restent dans « ما خلصوش » et « ما بقاوش معانا ».
   const rows = input.rows.filter((row) => row.status !== "unpaid" && row.status !== "partial");
   const month = `${today.slice(0, 7)}-01`;
+  // Leur argent est dans « شحال دخّل », sans leur nom : une petite ligne explique la différence.
+  const unfinished = input.rows.reduce((sum, row) => sum + (row.status === "partial" ? row.counted : 0), 0);
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${teacher.name} - ${today.slice(0, 7)}`);
   const { write, face, logo } = await darijaPen(pdf);
@@ -24,16 +26,17 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: Stu
   const owner = teacher.isOwner;
   const columns = [
     { title: "", width: 22 },
-    { title: "التلميذ", width: owner ? 200 : 180 },
-    { title: "المستوى", width: owner ? 95 : 80 },
-    { title: "شنو كيقرا", width: owner ? 134 : 109 },
-    { title: "شحال خلّص", width: owner ? 80 : 72 },
-    ...(owner ? [] : [{ title: "خلصتو", width: 68 }]),
+    { title: "التلميذ", width: owner ? 194 : 170 },
+    { title: "المستوى", width: owner ? 80 : 68 },
+    { title: "شنو كيقرا", width: owner ? 97 : 82 },
+    { title: "شحال خلّص", width: owner ? 70 : 67 },
+    { title: owner ? "ديالك" : "حصة المادة", width: owner ? 68 : 68 },
+    ...(owner ? [] : [{ title: "خلصتو", width: 54 }]),
   ];
   const starts = columns.map((_, index) => R - columns.slice(0, index).reduce((sum, column) => sum + column.width, 0));
 
-  /** Payé, puis sa part. */
-  const numbers = (row: StudentMoney) => [row.paid, ...(owner ? [] : [row.shares.find((share) => share.teacherId === teacher.id)?.amount ?? 0])];
+  /** Payé, entré grâce au prof, sa part. */
+  const numbers = (row: SheetRow) => [row.paid, row.counted, ...(owner ? [] : [row.salary])];
   const signed = (value: number) => `${value < 0 ? "-" : ""}${amount(Math.abs(value))}`;
 
   let page!: PDFPage;
@@ -57,12 +60,11 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: Stu
   write(page, `${formatMonth(month)} · حتى نهار ${formatDay(today)}`, R, H - 74, { size: 11, color: LINE }, 400);
 
   const boxes = owner
-    ? [
-        { label: "اللي كيقراو غير عندك", value: teacher.solo.gain, fill: "e3f6ee", color: GREEN },
-      ]
+    ? [{ label: "فلوس تلامذك كاملة ليك", value: gainForOwner(teacher), fill: "e3f6ee", color: GREEN }]
     : [
+        { label: "شحال دخّل للسنتر", value: teacher.revenue, fill: "e3f6ee", color: GREEN },
         { label: "الخلصة ديالو", value: teacher.salary, fill: "e6efff", color: BLUE },
-        { label: "ربح اللي كيقراو غير عندو", value: teacher.solo.gain, fill: "e3f6ee", color: GREEN },
+        { label: "شحال بقا للسنتر", value: gainForOwner(teacher), fill: "ffe3ad", color: NIGHT },
       ];
   const gap = 10, boxWidth = (R - M - gap * (boxes.length - 1)) / boxes.length;
   boxes.forEach((box, index) => {
@@ -76,7 +78,7 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: Stu
     const sum = teacher.salaryParts.map((part) => `${levelLabel(part.levelCode)} (${part.count} تلميذ × ${part.rate} درهم)`).join(" + ");
     write(page, `الخلصة: ${sum} = ${amount(teacher.salary)} درهم`, R, H - 224, { size: 9.5, color: BLUE }, R - M);
   }
-  write(page, "الأستاذ كياخد نفس الثمن على كل تلميذ خلّص، واخا يكون واخد باك.", R, H - 240, { size: 9.5, color: SOFT }, R - M);
+  write(page, `حصة المادة: إلا التلميذ واخد باك، الفلوس ديالو كتتقسم على المواد على حساب الثمن ديال كل وحدة.${unfinished > 0 ? ` (+ ${amount(unfinished)} درهم من اللي مازال ما كملوش الخلاص)` : ""}`, R, H - 240, { size: 9.5, color: SOFT }, R - M);
   y = H - 268;
   tableHead();
 
