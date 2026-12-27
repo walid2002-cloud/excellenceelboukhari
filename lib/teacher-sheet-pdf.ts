@@ -4,18 +4,17 @@ import { formatDay, formatMonth } from "@/lib/dates";
 import { studentsInDarija, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import type { StudentMoney } from "@/lib/domain/student-money";
 import { levelLabel } from "@/lib/format";
-import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, RED, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
+import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
 
-const NOTES: Record<StudentMoney["status"], string> = {
-  paid: "",
+const NOTES: Partial<Record<StudentMoney["status"], string>> = {
   early: "خلّص قبل هاد الشهر",
-  partial: "باقي عليه شي حاجة",
-  unpaid: "مازال ما خلصش",
   other: "خلاص ديال شهر آخر",
 };
 
 export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: StudentMoney[]; today: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
-  const { teacher, rows, today, photos } = input;
+  const { teacher, today, photos } = input;
+  // Seulement ceux qui ont payé : les autres restent dans « ما خلصوش » et « ما بقاوش معانا ».
+  const rows = input.rows.filter((row) => row.status !== "unpaid" && row.status !== "partial");
   const month = `${today.slice(0, 7)}-01`;
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${teacher.name} - ${today.slice(0, 7)}`);
@@ -72,7 +71,7 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: Stu
     write(page, box.label, right - 12, H - 140, { size: 10.5, color: box.color }, boxWidth - 20);
     write(page, `${box.value < 0 ? "-" : ""}${amount(Math.abs(box.value))} درهم`, right - 12, H - 166, { size: 17, strong: true, color: box.color }, boxWidth - 20);
   });
-  write(page, `${studentsInDarija(teacher.students)} · خلصو ${teacher.paidStudents} · مازال ما خلصوش ${teacher.unpaidStudents}`, R, H - 206, { size: 11, strong: true });
+  write(page, `اللي خلصو: ${studentsInDarija(teacher.paidStudents)}`, R, H - 206, { size: 11, strong: true });
   if (!owner && teacher.salaryParts?.length) {
     const sum = teacher.salaryParts.map((part) => `${levelLabel(part.levelCode)} (${part.count} تلميذ × ${part.rate} درهم)`).join(" + ");
     write(page, `الخلصة: ${sum} = ${amount(teacher.salary)} درهم`, R, H - 224, { size: 9.5, color: BLUE }, R - M);
@@ -98,10 +97,10 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: Stu
     const beside = RADIUS * 2 + 7;
     cells.forEach((cell, column) =>
       write(page, cell, starts[column] - 6 - (column === 1 ? beside : 0), column === 1 && note ? text + 5 : text, { strong: column === 1 || column === columns.length - 1, color: column === 0 ? SOFT : NIGHT, size: column === 0 ? 7.5 : 9 }, columns[column].width - 8 - (column === 1 ? beside : 0)));
-    if (note) write(page, note, starts[1] - 6 - beside, text - 6, { size: 7.5, color: row.status === "early" || row.status === "other" ? SOFT : RED });
+    if (note) write(page, note, starts[1] - 6 - beside, text - 6, { size: 7.5, color: SOFT });
     y -= ROW;
   }
-  if (rows.length === 0) { write(page, "ما كاين حتى تلميذ هاد الشهر.", R - 6, y, { color: SOFT }); y -= 20; }
+  if (rows.length === 0) { write(page, "حتى تلميذ ما خلّص هاد الشهر.", R - 6, y, { color: SOFT }); y -= 20; }
 
   if (y - 24 < 40) newPage(false);
   page.drawRectangle({ x: M, y: y - 12, width: R - M, height: 28, color: GOLD });

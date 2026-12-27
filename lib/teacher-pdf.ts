@@ -1,31 +1,33 @@
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, RED, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
+import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
 import { formatMonth } from "@/lib/dates";
 import type { ShareLine } from "@/lib/domain/billing";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import { levelLabel } from "@/lib/format";
 
-type Student = { id: string; name: string; share: number; paid: boolean; missingRule: boolean };
+type Student = { id: string; name: string; share: number; missingRule: boolean };
 export type TeacherPdfSection = { label: string; students: Student[] };
 
-/** Élèves du prof, une partie par niveau et matière ; la somme des parts donne exactement son salaire. */
+/** Un élève compte quand son mois est payé ; les autres restent dans « ما خلصوش » et « ما بقاوش معانا ». */
+const hasPaid = (line: ShareLine) => line.studentPaid ?? (line.amountDue > 0 && line.amountPaid >= line.amountDue);
+
+/** Élèves du prof qui ont payé, une partie par niveau et matière ; la somme des parts donne exactement son salaire. */
 export function teacherPdfSections(lines: ShareLine[]): TeacherPdfSection[] {
   const sections = new Map<string, Map<string, Student>>();
-  for (const line of lines) {
+  for (const line of lines.filter(hasPaid)) {
     const label = `${levelLabel(line.levelCode)} · ${SUBJECT_NAMES[line.subjectCode] ?? line.subjectName}`;
     const students = sections.get(label) ?? new Map<string, Student>();
     sections.set(label, students);
-    const paid = line.studentPaid ?? (line.amountDue > 0 && line.amountPaid >= line.amountDue);
     const known = students.get(line.studentId);
     students.set(line.studentId, {
       id: line.studentId, name: line.studentName, share: (known?.share ?? 0) + line.payable,
-      paid: paid && (known?.paid ?? true), missingRule: line.missingRule || (known?.missingRule ?? false),
+      missingRule: line.missingRule || (known?.missingRule ?? false),
     });
   }
   return [...sections].map(([label, students]) => ({
     label,
-    students: [...students.values()].sort((a, b) => Number(b.paid) - Number(a.paid) || a.name.localeCompare(b.name, "fr")),
+    students: [...students.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
   })).sort((a, b) => b.students.length - a.students.length || a.label.localeCompare(b.label));
 }
 
@@ -41,11 +43,11 @@ export async function teacherPdf(input: {
   given?: number;
   photos?: Map<string, Uint8Array>;
 }): Promise<Uint8Array> {
-  const { name, month, lines, given, photos } = input;
+  const { name, month, given, photos } = input;
+  const lines = input.lines.filter(hasPaid);
   const sections = teacherPdfSections(lines);
   const salary = lines.reduce((sum, line) => sum + line.payable, 0);
   const everyone = new Set(lines.map((line) => line.studentId));
-  const waiting = new Set(sections.flatMap((section) => section.students.filter((student) => !student.paid).map((student) => student.id)));
 
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${name} - ${month.slice(0, 7)}`);
@@ -62,7 +64,7 @@ export async function teacherPdf(input: {
 
   const rest = Math.max(0, salary - (given ?? 0));
   const boxes = [
-    { label: "التلامذ ديالك", value: String(everyone.size), fill: "e6efff", color: BLUE },
+    { label: "التلامذ اللي خلصو", value: String(everyone.size), fill: "e6efff", color: BLUE },
     { label: "الخلصة ديالك", value: `${amount(salary)} درهم`, fill: "e3f6ee", color: GREEN },
     ...(given ? [
       { label: "خديتي", value: `${amount(given)} درهم`, fill: "f6f5ff", color: NIGHT },
@@ -77,10 +79,6 @@ export async function teacherPdf(input: {
     write(page, box.value, right - 12, H - 170, { size: boxes.length > 2 ? 16 : 20, strong: true, color: box.color }, boxWidth - 20);
   });
   y = H - 204;
-  if (waiting.size > 0) {
-    write(page, `${studentsInDarija(waiting.size)} مازال ما خلصوش. ملي يخلصو، الحصة ديالهم كتزاد ليك.`, R, y - 6, { size: 10.5, color: RED }, R - M);
-    y -= 24;
-  }
 
   const COLUMNS = 3, SPACE = 8, CARD = 62, RADIUS = 23;
   const width = (R - M - SPACE * (COLUMNS - 1)) / COLUMNS;
@@ -101,7 +99,7 @@ export async function teacherPdf(input: {
       if (column === 0 && index > 0) y -= CARD + SPACE;
       if (column === 0 && y - CARD < BOTTOM) { page = pdf.addPage([W, H]); y = H - 36; heading(section, true); }
       const right = R - column * (width + SPACE), middle = y - CARD / 2;
-      page.drawRectangle({ x: right - width, y: y - CARD, width, height: CARD, color: student.paid ? MIST : hex("fff1ee"), borderColor: student.paid ? LINE : hex("f3c9c0"), borderWidth: 0.8 });
+      page.drawRectangle({ x: right - width, y: y - CARD, width, height: CARD, color: MIST, borderColor: LINE, borderWidth: 0.8 });
       await face(page, photos?.get(student.id), right - 9 - RADIUS, middle, RADIUS);
       const text = right - 9 - RADIUS * 2 - 9, room = text - (right - width) - 6;
       // Un nom long passe sur deux lignes au lieu d'être coupé.
@@ -112,12 +110,11 @@ export async function teacherPdf(input: {
       write(page, words.slice(0, fits).join(" "), text, middle + (second ? 14 : 6), nameStyle, room);
       if (second) write(page, second, text, middle + 1, nameStyle, room);
       if (student.missingRule) write(page, "الحصة مازال ما تكتبات", text, middle - (second ? 17 : 13), { size: 9, color: SOFT }, room);
-      else if (student.paid) write(page, `${amount(student.share)} درهم`, text, middle - (second ? 17 : 13), { size: 11, strong: true, color: GREEN }, room);
-      else write(page, "مازال ما خلّصش", text, middle - (second ? 17 : 13), { size: 9.5, color: RED }, room);
+      else write(page, `${amount(student.share)} درهم`, text, middle - (second ? 17 : 13), { size: 11, strong: true, color: GREEN }, room);
     }
     y -= CARD + 20;
   }
-  if (sections.length === 0) write(page, "ما كاين حتى تلميذ هاد الشهر.", R, y - 16, { size: 13, color: SOFT });
+  if (sections.length === 0) write(page, "حتى تلميذ ما خلّص هاد الشهر.", R, y - 16, { size: 13, color: SOFT });
 
   const pages = pdf.getPages();
   pages.forEach((item, index) => write(item, `صفحة ${index + 1} من ${pages.length}`, R, 24, { size: 8, color: SOFT }));

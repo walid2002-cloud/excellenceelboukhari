@@ -17,6 +17,8 @@ it("range chaque élève une seule fois par matière et garde le total du salair
   expect(sections).toHaveLength(3);
   const shares = sections.flatMap((section) => section.students.map((student) => student.share));
   expect(shares.reduce((sum, value) => sum + value, 0)).toBe(lines.reduce((sum, item) => sum + item.payable, 0));
+  // Les élèves 0, 5, 10 et 15 n'ont pas payé : ils ne sont pas dans le PDF.
+  expect(sections.flatMap((section) => section.students.map((student) => student.id)).filter((id) => Number(id) % 5 === 0)).toEqual([]);
   for (const section of sections) expect(new Set(section.students.map((student) => student.id)).size).toBe(section.students.length);
 });
 
