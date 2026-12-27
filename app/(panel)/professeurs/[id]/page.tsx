@@ -36,7 +36,7 @@ export default async function TeacherPage({
         <span className="salary-total">{formatDh(summary.payable ?? summary.calculated)}</span>
       </div>
       <div className="toolbar">
-        <a className="btn-blue toolbar-pdf" href={`/api/reports/professeur?id=${id}&mois=${monthInputValue(month)}`}>PDF التلامذ</a>
+        <a className="btn-blue toolbar-pdf" href={`/api/reports/professeur?id=${id}&mois=${monthInputValue(month)}`} download>هبّط PDF ديال الأستاذ (التصاور + الخلصة)</a>
       </div>
       <div className="list">
         {report.lines.length === 0 ? <p className="muted">ما كاين حتى تلميذ هاد الشهر.</p> : report.lines.map((line, index) => (

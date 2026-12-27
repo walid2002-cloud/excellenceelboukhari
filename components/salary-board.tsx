@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileDown } from "lucide-react";
 import { CountUp } from "@/components/count-up";
 import { CancelPayoutButton, MarkTeacherPaidButton } from "@/components/mark-teacher-paid";
 import { formatDay, monthInputValue } from "@/lib/dates";
@@ -58,6 +58,10 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
               )}
             </div>
             {extra > 0 ? <p className="sb-alert"><AlertTriangle size={18} aria-hidden="true" /> خدا كثر من الخلصة ديالو بـ {formatDh(extra)}. شوف واش صحيح.</p> : null}
+            <a className="sp-pdf" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}`} download>
+              <FileDown size={22} aria-hidden="true" /> هبّط PDF ديال الأستاذ
+              <small>التلامذ بالتصاور + الخلصة ديالو</small>
+            </a>
             <details className="sp-more">
               <summary>التفاصيل</summary>
               {teacher.places.map((place) => (
@@ -72,7 +76,6 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
               ))}
               <div>
                 <Link className="btn-quiet" href={`/professeurs/${teacher.id}?mois=${mois}`}>لائحة التلامذ</Link>
-                <a className="btn-quiet" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}&vue=salaire`}>PDF</a>
               </div>
             </details>
           </li>

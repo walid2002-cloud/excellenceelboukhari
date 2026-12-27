@@ -7,17 +7,19 @@ import {
   getOverdue,
   getPaymentBoard,
   getReceipt,
+  getSalaryCharges,
   getSettings,
   getStudentsWithoutPhoto,
   getTeacherReport,
-  getTeacherRoster,
   listCenterExpenses,
   listStudents,
 } from "@/lib/data";
 import { currentMonth, monthEnd, parseMonth, todayInCasablanca } from "@/lib/dates";
 import { fullName, studentCode } from "@/lib/format";
 import { formatDay, formatDh, formatMonth, levelLabel } from "@/lib/print-format";
-import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf, teacherRosterPdf } from "@/lib/pdf";
+import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf } from "@/lib/pdf";
+import { studentThumbs } from "@/lib/student-photo";
+import { teacherPdf } from "@/lib/teacher-pdf";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 
 export async function GET(request: Request, context: { params: Promise<{ kind: string }> }) {
@@ -246,92 +248,47 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
     if (!canSeePayroll(profile.role)) return new Response("Accès refusé", { status: 403 });
     const teacherId = url.searchParams.get("id") ?? undefined;
     const periodMonth = month === "all" ? parseMonth(undefined) : month;
-    const vue = url.searchParams.get("vue");
 
-    // PDF liste de classe (élèves de la matière / packs) — bouton Professeurs.
-    if (teacherId && vue !== "salaire") {
-      const groupId = url.searchParams.get("groupe") ?? undefined;
-      const levelId = url.searchParams.get("niveau") ?? undefined;
-      const pay = await getTeacherReport(supabase, periodMonth, teacherId);
-      const roster = await getTeacherRoster(supabase, teacherId, periodMonth, { groupId, levelId, lines: pay.lines });
-      if (!roster) return new Response("Professeur introuvable", { status: 404 });
-      const subjectsLabel = roster.subjects.length ? roster.subjects.join(" · ") : "Aucune matière";
-      const bytes = await teacherRosterPdf({
-        teacherName: roster.teacherName,
-        subtitle: `${formatMonth(periodMonth)} · ${subjectsLabel} · ${roster.studentCount} élève${roster.studentCount > 1 ? "s" : ""}`,
-        whatsapp: settings.whatsapp,
-        sections: roster.sections.map((section) => {
-          const sectionLines = pay.lines.filter((line) => line.groupId === section.groupId);
-          return {
-            heading: `${section.groupName} · ${levelLabel(section.levelCode)}`,
-            rows: section.rows.map((row) => {
-              const mine = sectionLines.filter((line) => line.studentId === row.studentId);
-              return {
-                code: studentCode(row.studentId, row.levelCode),
-                name: row.studentName,
-                phone: row.parentPhone,
-                formula: row.formula || row.subjects,
-                paid: row.paid,
-                status: row.paymentStatus,
-                part: mine.reduce((sum, line) => sum + line.payable, 0),
-                partExpected: mine.reduce((sum, line) => sum + line.calculated, 0),
-              };
-            }),
-          };
-        }),
-      });
-      const slug = roster.teacherName.toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "professeur";
-      return pdfResponse(bytes, `classe-${slug}.pdf`);
+    // Un prof : ses élèves en photo et son salaire, prêt à lui envoyer.
+    if (teacherId) {
+      const groupId = url.searchParams.get("groupe");
+      const [report, { byTeacher }, { data: teacher }] = await Promise.all([
+        getTeacherReport(supabase, periodMonth, teacherId),
+        getSalaryCharges(supabase, periodMonth),
+        supabase.from("teachers").select("full_name").eq("id", teacherId).maybeSingle(),
+      ]);
+      if (!teacher) return new Response("هاد الأستاذ ما لقيناهش", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      const lines = report.lines.filter((line) => line.teacherId === teacherId && (!groupId || line.groupId === groupId));
+      const photos = await studentThumbs(supabase, [...new Set(lines.map((line) => line.studentId))]);
+      const name = (teacher.full_name as string).trim();
+      const slug = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "prof";
+      const given = groupId ? undefined : (report.teachers.find((item) => item.id === teacherId)?.paid ?? 0) + (byTeacher.get(teacherId) ?? 0);
+      return pdfResponse(await teacherPdf({ name, month: periodMonth, lines, given, photos }), `prof-${slug}-${periodMonth.slice(0, 7)}.pdf`);
     }
 
-    const report = await getTeacherReport(supabase, periodMonth, teacherId);
-    const summary = report.teachers[0];
-    const teacherName = summary?.name ?? "Professeur";
+    const report = await getTeacherReport(supabase, periodMonth);
     const bytes = await tablePdf({
-      title: teacherId ? `Salaire — ${teacherName}` : "Parts professeurs",
-      period: teacherId
-        ? `${formatMonth(periodMonth)} · ${summary?.students ?? 0} élève${(summary?.students ?? 0) > 1 ? "s" : ""} · calculé ${formatDh(summary?.calculated ?? 0)} · versé ${formatDh(summary?.paid ?? 0)}`
-        : formatMonth(periodMonth),
+      title: "Parts professeurs",
+      period: formatMonth(periodMonth),
       whatsapp: settings.whatsapp,
-      columns: teacherId
-        ? [
-            { title: "Élève", width: 150 },
-            { title: "Matière", width: 100 },
-            { title: "Groupe", width: 100 },
-            { title: "Calculé", width: 70, align: "right" },
-            { title: "Payable", width: 70, align: "right" },
-          ]
-        : [
-            { title: "Professeur", width: 120 },
-            { title: "Élève", width: 120 },
-            { title: "Matière", width: 90 },
-            { title: "Calculé", width: 70, align: "right" },
-            { title: "Payable", width: 70, align: "right" },
-          ],
-      rows: report.lines.map((line) =>
-        teacherId
-          ? [
-              line.studentName,
-              line.subjectName,
-              line.groupName ?? "—",
-              line.missingRule ? "À renseigner" : formatDh(line.calculated),
-              formatDh(line.payable),
-            ]
-          : [
-              line.teacherName,
-              line.studentName,
-              line.subjectName,
-              line.missingRule ? "À renseigner" : formatDh(line.calculated),
-              formatDh(line.payable),
-            ],
-      ),
+      columns: [
+        { title: "Professeur", width: 120 },
+        { title: "Élève", width: 120 },
+        { title: "Matière", width: 90 },
+        { title: "Calculé", width: 70, align: "right" },
+        { title: "Payable", width: 70, align: "right" },
+      ],
+      rows: report.lines.map((line) => [
+        line.teacherName,
+        line.studentName,
+        line.subjectName,
+        line.missingRule ? "À renseigner" : formatDh(line.calculated),
+        formatDh(line.payable),
+      ]),
       totalLabel: "Reste à verser",
-      totalValue: formatDh(teacherId ? summary?.remaining ?? 0 : report.totals.remaining),
+      totalValue: formatDh(report.totals.remaining),
     });
-    const slug = teacherId
-      ? `salaire-${teacherName.toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "professeur"}`
-      : "professeurs";
-    return pdfResponse(bytes, `${slug}.pdf`);
+    return pdfResponse(bytes, "professeurs.pdf");
   }
 
   if (kind === "bilan") {

@@ -201,3 +201,9 @@ html[dir="rtl"] .tariff-switch input:checked + .tariff-switch-track span { trans
   .sf-id-field:nth-child(n + 4) { grid-column: auto; }
   .sf-id-field:first-child { grid-column: 1 / -1; }
 }
+
+/* Le PDF à envoyer au prof : élèves en photo + salaire. */
+.sp-pdf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 52px; padding: 10px 16px; border-radius: 14px; background: #eeecff; color: #3730a3; font-size: 18px; font-weight: 700; text-decoration: none; transition: background .2s, transform .2s; }
+.sp-pdf:hover { background: #e0ddff; }
+.sp-pdf:active { transform: scale(.98); }
+.sp-pdf small { font-size: 15px; font-weight: 500; color: #56527f; }

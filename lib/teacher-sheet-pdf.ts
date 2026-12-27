@@ -1,14 +1,10 @@
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
-import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, appendBezierCurve, clip, closePath, endPath, moveTo, popGraphicsState, pushGraphicsState, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { PDFDocument, type PDFPage } from "pdf-lib";
 import { formatDay, formatMonth } from "@/lib/dates";
 import { gainForOwner, studentsInDarija, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import type { SheetRow } from "@/lib/domain/teacher-sheet";
 import { levelLabel } from "@/lib/format";
-import { asset } from "@/lib/pdf";
-
-const hex = (value: string) => rgb(parseInt(value.slice(0, 2), 16) / 255, parseInt(value.slice(2, 4), 16) / 255, parseInt(value.slice(4, 6), 16) / 255);
-const NIGHT = hex("1b1764"), WHITE = hex("ffffff"), SOFT = hex("555178"), LINE = hex("dfddf2"), MIST = hex("f6f5ff"), RED = hex("a62b14"), GREEN = hex("0b5c43"), BLUE = hex("1d4ed8"), GOLD = hex("fdb944");
+import { BLUE, GOLD, GREEN, LINE, MIST, NIGHT, RED, SOFT, WHITE, amount, darijaPen, hex } from "@/lib/darija-pen";
 
 const NOTES: Record<SheetRow["status"], string> = {
   paid: "",
@@ -18,55 +14,12 @@ const NOTES: Record<SheetRow["status"], string> = {
   other: "خلاص ديال شهر آخر",
 };
 
-const AR = "\\u0600-\\u06FF\\u0750-\\u077F";
-/** Morceaux d'une phrase de droite à gauche : arabe, bloc latin ou chiffres (calcul compris), signes seuls. */
-const LATIN = `(?![${AR}])[\\p{L}\\p{N}]`;
-const RUNS = new RegExp(`[${AR}]+(?: +[${AR}]+)*|${LATIN}(?:[^${AR}():]*${LATIN})?|.`, "gu");
-export const splitRuns = (text: string): string[] => text.normalize("NFC").replace(/\s+/g, " ").match(RUNS) ?? [];
-const MIRROR: Record<string, string> = { "(": ")", ")": "(" };
-const isArabic = new RegExp(`[${AR}]`);
-
-/** « 17 517 » : espace simple, chaque police le possède. */
-const amount = (value: number) => String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, " ");
-
 export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: SheetRow[]; today: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
   const { teacher, rows, today, photos } = input;
   const month = `${today.slice(0, 7)}-01`;
   const pdf = await PDFDocument.create();
-  pdf.registerFontkit(fontkit);
   pdf.setTitle(`${teacher.name} - ${today.slice(0, 7)}`);
-  const embed = (file: string) => pdf.embedFont(asset(`assets/fonts/${file}`), { subset: true });
-  const [arRegular, arBold, regular, bold, logo] = await Promise.all([
-    embed("Tajawal-Regular.ttf"), embed("Tajawal-Bold.ttf"), embed("Poppins-Regular.ttf"), embed("Poppins-SemiBold.ttf"),
-    pdf.embedPng(asset("public/brand/logo.png")),
-  ]);
-
-  const known = new Map<PDFFont, Set<number>>([arRegular, arBold, regular, bold].map((font) => [font, new Set(font.getCharacterSet())]));
-  const clean = (font: PDFFont, text: string) => [...text].filter((char) => known.get(font)!.has(char.codePointAt(0)!)).join("");
-  type Style = { size?: number; strong?: boolean; color?: RGB };
-  const runsOf = (text: string, { size = 9.5, strong = false }: Style) =>
-    splitRuns(text).map((run) => {
-      const arabic = isArabic.test(run);
-      const font = arabic ? (strong ? arBold : arRegular) : strong ? bold : regular;
-      // Poppins paraît plus grande que Tajawal : on la réduit un peu.
-      const runSize = arabic ? size * 1.12 : size;
-      const value = clean(font, MIRROR[run] ?? run);
-      return { value, font, size: runSize, width: value ? font.widthOfTextAtSize(value, runSize) : 0 };
-    });
-  const widthOf = (text: string, style: Style) => runsOf(text, style).reduce((sum, run) => sum + run.width, 0);
-  /** Écrit de droite à gauche à partir de « right » ; coupe avec « … » si c'est trop long. */
-  const write = (page: PDFPage, text: string, right: number, y: number, style: Style = {}, max = Infinity) => {
-    let shown = text;
-    if (widthOf(shown, style) > max) {
-      while (shown.length > 1 && widthOf(`${shown}…`, style) > max) shown = shown.slice(0, -1).trimEnd();
-      shown += "…";
-    }
-    let x = right;
-    for (const run of runsOf(shown, style)) {
-      x -= run.width;
-      if (run.value.trim()) page.drawText(run.value, { x, y, size: run.size, font: run.font, color: style.color ?? NIGHT });
-    }
-  };
+  const { write, face, logo } = await darijaPen(pdf);
 
   const W = 595, H = 842, M = 32, R = W - M;
   const owner = teacher.isOwner;
@@ -124,27 +77,7 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: She
   y = H - 268;
   tableHead();
 
-  /** Photo ronde de l'élève, ou un petit dessin s'il n'en a pas. */
   const RADIUS = 14;
-  const face = async (id: string, cx: number, cy: number) => {
-    const bytes = photos?.get(id);
-    const image = bytes ? await pdf.embedJpg(bytes).catch(() => null) : null;
-    const k = RADIUS * 0.5523;
-    page.pushOperators(
-      pushGraphicsState(), moveTo(cx + RADIUS, cy),
-      appendBezierCurve(cx + RADIUS, cy + k, cx + k, cy + RADIUS, cx, cy + RADIUS), appendBezierCurve(cx - k, cy + RADIUS, cx - RADIUS, cy + k, cx - RADIUS, cy),
-      appendBezierCurve(cx - RADIUS, cy - k, cx - k, cy - RADIUS, cx, cy - RADIUS), appendBezierCurve(cx + k, cy - RADIUS, cx + RADIUS, cy - k, cx + RADIUS, cy),
-      closePath(), clip(), endPath(),
-    );
-    if (image) page.drawImage(image, { x: cx - RADIUS, y: cy - RADIUS, width: RADIUS * 2, height: RADIUS * 2 });
-    else {
-      page.drawCircle({ x: cx, y: cy, size: RADIUS, color: LINE });
-      page.drawCircle({ x: cx, y: cy + 3, size: 4.6, color: WHITE });
-      page.drawCircle({ x: cx, y: cy - 12, size: 9, color: WHITE });
-    }
-    page.pushOperators(popGraphicsState());
-  };
-
   const ROW = 34;
   for (const [index, row] of rows.entries()) {
     const note = NOTES[row.status];
@@ -152,7 +85,7 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: She
     // « y » est le haut de la ligne plus 16 : le texte se place au milieu, à côté de la photo.
     const middle = y + 16 - ROW / 2, text = middle - 3;
     if (index % 2) page.drawRectangle({ x: M, y: y + 16 - ROW, width: R - M, height: ROW, color: MIST });
-    await face(row.studentId, starts[1] - 6 - RADIUS, middle);
+    await face(page, photos?.get(row.studentId), starts[1] - 6 - RADIUS, middle, RADIUS);
     const subjects = row.subjects.length >= 3 ? `باك ديال ${row.subjects.length} مواد` : row.subjects.map((code) => SUBJECT_NAMES[code] ?? code).join(" + ");
     const cells = [
       String(index + 1), row.name, row.levels.map((code) => levelLabel(code)).join(" + "), subjects,
