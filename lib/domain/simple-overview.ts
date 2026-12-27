@@ -14,8 +14,6 @@ export type TeacherInput = {
   paidStudents: number;
   /** Élèves qui n'étudient que chez lui. */
   solo: Slice;
-  /** Élèves partagés avec d'autres profs : l'argent du pack entier, le même chez chacun d'eux. */
-  packs: Slice;
   /** Salaire dû selon les règles du centre. */
   salary: number;
   /** Versements + charges « Salaires profs » du mois. */
@@ -89,7 +87,7 @@ export function computeSimpleOverview(input: {
     rows.reduce((total, row) => (row.paidOn >= from && row.paidOn <= to ? total + row.amount : total), 0);
 
   const teachers: SimpleTeacher[] = input.teachers
-    .filter((teacher) => teacher.students > 0 || teacher.solo.paid > 0 || teacher.packs.paid > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
+    .filter((teacher) => teacher.students > 0 || teacher.solo.paid > 0 || teacher.paidOut > 0 || teacher.id === ownerId)
     .map((teacher) => {
       const remaining = Math.max(0, teacher.salary - teacher.paidOut);
       const cost = teacher.salary;

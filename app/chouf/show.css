@@ -260,7 +260,6 @@
 @keyframes ch-shine { 0%, 55% { transform: translateX(-110%); } 100% { transform: translateX(110%); } }
 
 /* « منين جات هاد الفلوس؟ » : payé − profs = reste, puis le texte à copier. */
-.ch-show .ch-packs-box { background: #ece9ff; color: #3730a3; }
 .ch-show .ch-split dt small { display: block; font-size: 15px; font-weight: 500; line-height: 1.5; }
 .ch-show .ms-block { margin-top: 12px; }
 .ch-show .ms-block + .ms-block { margin-top: 26px; }

@@ -58,24 +58,15 @@ function PaidRing({ teacher, index }: { teacher: SimpleTeacher; index: number })
 }
 
 function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher; index: number; story?: MoneyView["stories"][string]; month: string }) {
-  const { solo, packs } = teacher;
-  const blocks = story ? [
-    { heading: teacher.isOwner ? "اللي كيقراو غير عندك" : "اللي كيقراو غير عندو", parts: story.solo, total: solo.gain },
-    { heading: "الباكات اللي هو فيهم", hint: "هاد الربح مشترك مع الأساتذة الآخرين. فالمجموع كيتحسب مرة وحدة.", parts: story.packs, total: packs.gain },
-  ] : [];
-  const origin = solo.students + packs.students > 0 ? (
-    <MoneyStory blocks={blocks} text={storyText(
+  const { solo } = teacher;
+  const heading = teacher.isOwner ? "اللي كيقراو غير عندك" : "اللي كيقراو غير عندو";
+  const origin = story && solo.students > 0 ? (
+    <MoneyStory blocks={[{ heading, parts: story, total: solo.gain }]} text={storyText(
       `الحساب ديال ${teacher.name.trim()} · ${month}`,
-      blocks.map(({ heading, parts, total }) => ({ heading, parts, total: `بقا للسنتر: ${dh(total)}` })),
+      [{ heading, parts: story, total: `بقا للسنتر: ${dh(solo.gain)}` }],
       studentsInDarija,
-      teacher.isOwner ? [] : [`الخلصة ديالو: ${dh(teacher.salary)}`],
+      teacher.isOwner ? [] : [`الخلصة ديالو كاملة: ${dh(teacher.salary)}`],
     )} />
-  ) : null;
-  const packBox = packs.students > 0 ? (
-    <div className={packs.gain < 0 ? "ch-win-box ch-out" : "ch-packs-box"}>
-      <dt>الربح ديال الباكات <small>{studentsInDarija(packs.students)} · الباك كامل، مشترك مع الأساتذة الآخرين</small></dt>
-      <dd><Money value={packs.gain} /></dd>
-    </div>
   ) : null;
   return (
     <InView className={`ch-prof${teacher.isOwner ? " is-owner" : ""}`}>
@@ -105,7 +96,6 @@ function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher;
               <dt>اللي كيقراو غير عندك <small>{studentsInDarija(solo.students)} · فلوسهم كاملة ليك</small></dt>
               <dd><Money value={solo.gain} /></dd>
             </div>
-            {packBox}
           </dl>
           {origin}
         </>
@@ -127,9 +117,8 @@ function TeacherCard({ teacher, index, story, month }: { teacher: SimpleTeacher;
                 <dd><Money value={solo.gain} /></dd>
               </div>
             ) : null}
-            {packBox}
           </dl>
-          {teacher.salary === 0 && solo.paid + packs.paid > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
+          {teacher.salary === 0 && teacher.paidStudents > 0 ? <p className="ch-note">الخلصة ديالو باقا ما محسوباش، خاصها تتراجع.</p> : null}
           {origin}
           <details className="ch-calc">
             <summary>واش تخلّص؟</summary>

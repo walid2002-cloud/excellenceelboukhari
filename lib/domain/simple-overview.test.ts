@@ -7,7 +7,7 @@ const base = {
 };
 const none = { students: 0, paid: 0, teachers: 0, gain: 0 };
 const prof = (over: Partial<TeacherInput>): TeacherInput => ({
-  id: "p", name: "P", students: 0, paidStudents: 0, solo: none, packs: none, salary: 0, paidOut: 0, rates: [100], ...over,
+  id: "p", name: "P", students: 0, paidStudents: 0, solo: none, salary: 0, paidOut: 0, rates: [100], ...over,
 });
 
 describe("charges du centre → carte « خرجو »", () => {

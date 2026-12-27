@@ -19,7 +19,7 @@ it("tient sur plusieurs pages, avec des noms longs, arabes ou accentués", async
     paid: 700, shares: [{ teacherId: "a", amount: 150 }, { teacherId: "b", amount: 200 }], unassigned: false, status: statuses[index % 5],
   }));
   const teacher = {
-    id: "a", name: "PROF AMINE", students: 99, paidStudents: 91, unpaidStudents: 8, solo: { students: 40, paid: 10000, teachers: 6000, gain: 4000 }, packs: { students: 51, paid: 35700, teachers: 22000, gain: 13700 }, salary: 13650, paidOut: 0, rates: [150],
+    id: "a", name: "PROF AMINE", students: 99, paidStudents: 91, unpaidStudents: 8, solo: { students: 40, paid: 10000, teachers: 6000, gain: 4000 }, salary: 13650, paidOut: 0, rates: [150],
     remaining: 13650, cost: 13650, overpaid: 0, isOwner: false,
   };
   const bytes = await teacherSheetPdf({ teacher, rows, today: "2026-12-24" });

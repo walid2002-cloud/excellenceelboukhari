@@ -2140,7 +2140,8 @@ export type TeacherFollowUp = {
 export type MoneyView = DailyOverview & {
   /** Élèves partagés entre plusieurs profs, comptés une seule fois. */
   packs: Slice & { story: StoryPart[] };
-  stories: Record<string, { solo: StoryPart[]; packs: StoryPart[] }>;
+  /** Par prof : les élèves qui n'étudient que chez lui. */
+  stories: Record<string, StoryPart[]>;
 };
 
 export async function getSimpleOverview(db: Db, day: string, today: string): Promise<MoneyView> {
@@ -2150,10 +2151,7 @@ export async function getSimpleOverview(db: Db, day: string, today: string): Pro
   return {
     ...overview,
     packs: { ...slice(shared, OWNER_TEACHER_ID), story: moneyStory(shared, context) },
-    stories: Object.fromEntries(overview.teachers.map(({ id }) => [id, {
-      solo: moneyStory(alone.filter((row) => hasTeacher(row, id)), context),
-      packs: moneyStory(shared.filter((row) => hasTeacher(row, id)), context),
-    }])),
+    stories: Object.fromEntries(overview.teachers.map(({ id }) => [id, moneyStory(alone.filter((row) => hasTeacher(row, id)), context)])),
   };
 }
 
@@ -2266,7 +2264,6 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
       students: byStudent.size,
       paidStudents: [...byStudent.values()].filter(Boolean).length,
       solo: slice(money.filter((row) => !isShared(row) && hasTeacher(row, id)), OWNER_TEACHER_ID),
-      packs: slice(money.filter((row) => isShared(row) && hasTeacher(row, id)), OWNER_TEACHER_ID),
       salary: own.reduce((sum, line) => sum + line.payable, 0),
       paidOut: payouts + (charges.get(id) ?? 0),
       salaryParts: salaryBreakdown(own),
