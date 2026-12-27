@@ -13,6 +13,7 @@ import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { slotRosters } from "@/lib/domain/slot-roster";
 import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
 import { doubleStudents, type DoubleStudent } from "@/lib/domain/doubles";
+import { startsLateIn } from "@/lib/domain/late-start";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -871,7 +872,16 @@ export async function getOverdue(db: Db, month: string | "all", role: Role) {
   };
 }
 
+/** Payé, mais aucun prof pour cette matière : « choices » sont les profs possibles. */
+export type WithoutTeacher = {
+  studentId: string; name: string; levelCode: string; subjectCode: string; subjectName: string;
+  choices: { groupId: string; label: string }[];
+};
+
 export type TeacherReport = {
+  withoutTeacher: WithoutTeacher[];
+  /** Inscrits en fin de mois et déjà payés : comptés ce mois-ci. */
+  lateStarts: Set<string>;
   policy: SharePolicy;
   lines: ShareLine[];
   teachers: {
@@ -896,7 +906,8 @@ export async function getTeacherReport(
   namesFrom: "student_names" | "students" = "student_names",
 ): Promise<TeacherReport> {
   const end = monthEnd(month);
-  const [settings, levels, subjects, rules, enrollments, installments, members, names, payouts, teachers, groups] =
+  const next = shiftMonth(month, 1);
+  const [settings, levels, subjects, rules, monthEnrollments, monthInstallments, members, names, payouts, teachers, groups, starts] =
     await Promise.all([
       getSettings(db),
       getLevels(db),
@@ -926,7 +937,25 @@ export async function getTeacherReport(
       allRows((a, b) => db.from("groups")
         .select("id, name, level_id, subject:subjects(code), teacher:teachers(id, full_name, active)")
         .eq("active", true).order("id").range(a, b)),
+      // Inscrits après le 25 : leur premier mois facturé est le suivant (voir late-start.ts).
+      allRows((a, b) => db.from("enrollments")
+        .select("id, student_id, monthly_amount_dh, start_month, end_month, plan:plans(name, level_id, plan_subjects(subject:subjects(code, name))), student:students!inner(enrolled_on), installments(id, student_id, enrollment_id, period_month, amount_due_dh, due_date, payments(amount_dh, voided_at, paid_on))")
+        .in("start_month", [month, next])
+        .gte("student.enrolled_on", `${shiftMonth(month, -1).slice(0, 7)}-26`).lte("student.enrolled_on", end)
+        .order("id").range(a, b)),
     ]);
+  const firstInstallments = (row: any) => list(row.installments).filter((item) => item.period_month === row.start_month);
+  const paidIn = (row: any, period: string) => firstInstallments(row).some((item) =>
+    list(item.payments).some((payment) => !payment.voided_at && payment.paid_on >= period && payment.paid_on <= monthEnd(period)));
+  const already = new Set(monthEnrollments.map((row) => row.student_id as string));
+  const late = starts.filter((row) => row.start_month === next && !already.has(row.student_id) && startsLateIn(row.student.enrolled_on, month));
+  const lateStarts = new Set(late.filter((row) => paidIn(row, month)).map((row) => row.student_id as string));
+  const lateRows = late.filter((row) => lateStarts.has(row.student_id));
+  const enrollments = [...monthEnrollments, ...lateRows.map((row) => ({ ...row, start_month: month }))];
+  const installments = [...monthInstallments, ...lateRows.flatMap(firstInstallments).map((row) => ({ ...row, period_month: month }))];
+  // Déjà comptés le mois d'avant : le prof ne reçoit pas sa part deux fois.
+  const before = shiftMonth(month, -1);
+  const countedBefore = new Set(starts.filter((row) => row.start_month === month && startsLateIn(row.student.enrolled_on, before) && paidIn(row, before)).map((row) => row.student_id as string));
   const levelById = new Map(levels.map((level) => [level.id, level]));
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
   const nameById = new Map(list(names).map((student) => [student.id as string, student]));
@@ -1005,7 +1034,17 @@ export async function getTeacherReport(
   }));
 
   let lines = computeTeacherShares(shareEnrollments, assignments, shareRules, settings.share_policy);
-  for (const line of lines) line.studentPaid = paidByStudent.get(line.studentId) ?? false;
+  for (const line of lines) {
+    line.studentPaid = paidByStudent.get(line.studentId) ?? false;
+    if (countedBefore.has(line.studentId)) { line.calculated = 0; line.payable = 0; }
+  }
+  const withoutTeacher = lines.filter((line) => line.unassigned && line.studentPaid).map((line) => ({
+    studentId: line.studentId, name: line.studentName, levelCode: line.levelCode, subjectCode: line.subjectCode, subjectName: line.subjectName,
+    choices: candidates.filter((group) => group.levelCode === line.levelCode && group.subjectCode === line.subjectCode).map((group, _, all) => ({
+      groupId: group.groupId,
+      label: all.filter((other) => other.teacherId === group.teacherId).length > 1 ? `${group.teacherName} · ${group.groupName}` : group.teacherName,
+    })),
+  }));
   if (teacherId) lines = lines.filter((line) => line.teacherId === teacherId);
 
   const payoutRows = list(payouts).map((payout) => ({
@@ -1063,6 +1102,8 @@ export async function getTeacherReport(
   const uniqueMissing = [...new Map(missing.map((item) => [`${item.levelCode}:${item.subjectName}`, item])).values()];
 
   return {
+    withoutTeacher,
+    lateStarts,
     policy: settings.share_policy,
     lines,
     teachers: visibleSummaries,
@@ -2234,7 +2275,7 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
     JSON.stringify([line.studentId, line.levelCode, line.subjectCode]), line.teacherId,
   ]));
   const teacherFor = (studentId: string, subject: string, periodMonth: string, level: string) => {
-    if (periodMonth === month) return assigned.get(JSON.stringify([studentId, level, subject])) ?? null;
+    if (periodMonth === month || report.lateStarts.has(studentId)) return assigned.get(JSON.stringify([studentId, level, subject])) ?? null;
     const end = monthEnd(periodMonth);
     const hit = assignments.find(
       (row) => row.student_id === studentId && row.group.level?.code === level && row.group.subject.code === subject

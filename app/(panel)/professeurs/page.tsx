@@ -9,6 +9,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { CountUp } from "@/components/count-up";
 import { MonthToolbar } from "@/components/toolbar";
 import { TeacherTabs } from "@/components/teacher-tabs";
+import { NoTeacherAlert } from "@/components/no-teacher-alert";
 import { SalaryBoard, type SalaryPlace } from "@/components/salary-board";
 import type { ShareLine } from "@/lib/domain/billing";
 import type { Locale } from "@/lib/i18n/messages";
@@ -79,6 +80,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
         />
       </div>
 
+      {profile.role === "admin" ? <NoTeacherAlert students={report.withoutTeacher} /> : null}
       {report.teachers.length === 0 ? (
         <p className="muted">{m.salaries.empty}</p>
       ) : (

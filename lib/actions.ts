@@ -1209,6 +1209,8 @@ export async function assignGroup(formData: FormData) {
   if (error) return { error: dbMessage(error) };
   revalidatePath(`/eleves/${studentId}`);
   revalidatePath("/groupes");
+  revalidatePath("/professeurs");
+  notifyDashboard();
   return { ok: "التلميذ تزاد للكروب." };
 }
 
