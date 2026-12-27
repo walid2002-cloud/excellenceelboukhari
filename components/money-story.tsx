@@ -27,6 +27,15 @@ export function MoneyStory({ parts, total, text }: { parts: StoryPart[]; total: 
             <p><b>{part.label}</b><span>{studentsInDarija(part.students)}</span></p>
             <i aria-hidden="true"><em style={{ width: `${(part.amount / most) * 100}%` }} /></i>
             <strong>{part.amount.toLocaleString("fr-FR")} درهم</strong>
+            <ol>
+              {part.lines.map((line) => (
+                <li key={`${line.price}|${line.note}`}>
+                  <span>{studentsInDarija(line.students)} <b>×</b> {line.price.toLocaleString("fr-FR")} درهم</span>
+                  <b>= {(line.students * line.price).toLocaleString("fr-FR")}</b>
+                  {line.note ? <small>{line.note}</small> : null}
+                </li>
+              ))}
+            </ol>
           </li>
         ))}
       </ul>

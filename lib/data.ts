@@ -2139,8 +2139,8 @@ export type TeacherFollowUp = {
 
 /** Lecture serveur réservée à requireViewer : détail limité au jour choisi. */
 export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview & { stories: Record<string, TeacherStory> }> {
-  const { overview, lines, payments, parts } = await loadSimpleOverview(db, day, today);
-  const stories = Object.fromEntries(overview.teachers.map(({ id }) => [id, teacherStory(id, teacherSheetRows({ teacherId: id, lines, payments, parts }), lines)]));
+  const { overview, lines, payments, parts, singlePrice } = await loadSimpleOverview(db, day, today);
+  const stories = Object.fromEntries(overview.teachers.map(({ id }) => [id, teacherStory(id, teacherSheetRows({ teacherId: id, lines, payments, parts }), lines, singlePrice)]));
   return { ...overview, stories };
 }
 
@@ -2295,7 +2295,7 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
       level: student.level?.name ?? "",
     })),
   };
-  return { overview: daily, lines: report.lines, payments, parts: revenue.parts };
+  return { overview: daily, lines: report.lines, payments, parts: revenue.parts, singlePrice };
 }
 
 export async function getTeacherFollowUp(db: Db, month: string): Promise<TeacherFollowUp[]> {

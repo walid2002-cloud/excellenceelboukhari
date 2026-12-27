@@ -3,14 +3,16 @@ import { studentsInDarija } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import type { SheetRow } from "@/lib/domain/teacher-sheet";
 
-export type StoryPart = { label: string; students: number; amount: number };
-export type TeacherStory = { parts: StoryPart[]; early: number; unpaid: number };
+/** « 34 élèves × 300 DH » ; « note » dit d'où vient ce prix quand ce n'est pas le prix normal. */
+export type StoryLine = { students: number; price: number; note: string | null };
+export type StoryPart = { label: string; students: number; amount: number; lines: StoryLine[] };
+export type TeacherStory = { parts: StoryPart[]; unpaid: number };
 
 /**
  * D'où vient l'argent compté pour un prof : combien d'élèves pour sa matière seule, combien pour chaque pack.
  * La somme des montants donne exactement « شحال دخّل للسنتر ».
  */
-export function teacherStory(teacherId: string, rows: SheetRow[], lines: ShareLine[]): TeacherStory {
+export function teacherStory(teacherId: string, rows: SheetRow[], lines: ShareLine[], singlePrice: Map<string, number> = new Map()): TeacherStory {
   const taken = new Map<string, Set<string>>();
   const own = new Set<string>();
   for (const line of lines) {
@@ -18,29 +20,49 @@ export function teacherStory(teacherId: string, rows: SheetRow[], lines: ShareLi
     taken.set(line.studentId, (taken.get(line.studentId) ?? new Set()).add(line.subjectCode));
     if (line.teacherId === teacherId) own.add(line.subjectCode);
   }
-  const alone = own.size === 1 ? `غير ${SUBJECT_NAMES[[...own][0]] ?? [...own][0]}` : "غير مادة وحدة";
+  const code = own.size === 1 ? [...own][0] : null;
+  const subject = code ? SUBJECT_NAMES[code] ?? code : null;
+  const alone = subject ? `غير ${subject}` : "غير مادة وحدة";
   const labels = new Map<number, string>([[1, alone], [2, "جوج مواد"]]);
 
+  const noteOf = (row: SheetRow): string | null => {
+    if (row.status === "early") return "الخلاص كان قبل هاد الشهر، ما محسوبش هنا";
+    if (row.status === "partial") return "مازال ما كملش الخلاص";
+    if (row.paid > row.counted) return `الخلاص ${dh(row.paid)}، منها ${dh(row.counted)} ${subject ? `ديال ${subject}` : "ديال هاد الأستاذ"}`;
+    const normal = code && row.levels.length === 1 ? singlePrice.get(`${row.levels[0]}:${code}`) : undefined;
+    return normal && row.status === "paid" && row.counted < normal ? `قل من الثمن العادي: ${dh(normal)}` : null;
+  };
+  /** Le même prix pour la même raison : une seule ligne « nombre × prix ». */
+  const partOf = (label: string, group: SheetRow[]): StoryPart => {
+    const byPrice = new Map<string, StoryLine>();
+    for (const row of group) {
+      const note = noteOf(row), key = `${row.counted}|${note}`;
+      const line = byPrice.get(key) ?? { students: 0, price: row.counted, note };
+      line.students += 1;
+      byPrice.set(key, line);
+    }
+    return {
+      label, students: group.length, amount: group.reduce((sum, row) => sum + row.counted, 0),
+      lines: [...byPrice.values()].sort((a, b) => b.students - a.students || b.price - a.price),
+    };
+  };
+
   const settled = rows.filter((row) => row.status === "paid" || row.status === "early");
-  const bySize = new Map<number, StoryPart>();
+  const bySize = new Map<number, SheetRow[]>();
   for (const row of settled) {
     const size = taken.get(row.studentId)?.size ?? row.subjects.length;
-    const part = bySize.get(size) ?? { label: labels.get(size) ?? `باك ديال ${size} مواد`, students: 0, amount: 0 };
-    part.students += 1;
-    part.amount += row.counted;
-    bySize.set(size, part);
+    bySize.set(size, [...(bySize.get(size) ?? []), row]);
   }
   const group = (label: string, status: SheetRow["status"]): StoryPart[] => {
     const found = rows.filter((row) => row.status === status);
-    return found.length ? [{ label, students: found.length, amount: found.reduce((sum, row) => sum + row.counted, 0) }] : [];
+    return found.length ? [partOf(label, found)] : [];
   };
   return {
     parts: [
-      ...[...bySize].sort(([a], [b]) => a - b).map(([, part]) => part),
+      ...[...bySize].sort(([a], [b]) => a - b).map(([size, group]) => partOf(labels.get(size) ?? `باك ديال ${size} مواد`, group)),
       ...group("باقي عليهم شي حاجة", "partial"),
       ...group("خلاص ديال شهر آخر", "other"),
     ],
-    early: rows.filter((row) => row.status === "early").length,
     unpaid: rows.filter((row) => row.status === "unpaid").length,
   };
 }
@@ -53,11 +75,15 @@ export function storyText(teacher: { name: string; revenue: number; salary: numb
     `الحساب ديال ${teacher.name.trim()} · ${month}`,
     `اللي مخلصين: ${studentsInDarija(teacher.paidStudents)}`,
     "",
-    ...story.parts.map((part) => `- ${part.label}: ${studentsInDarija(part.students)} = ${dh(part.amount)}`),
-    "",
+    ...story.parts.flatMap((part) => [
+      `*${part.label}: ${studentsInDarija(part.students)}*`,
+      ...part.lines.map((line) => `${studentsInDarija(line.students)} × ${dh(line.price)} = ${dh(line.students * line.price)}${line.note ? ` ← ${line.note}` : ""}`),
+      `المجموع ديالهم: ${dh(part.amount)}`,
+      "",
+    ]),
+    ...(story.parts.length > 1 ? [`${story.parts.map((part) => dh(part.amount).replace(" درهم", "")).join(" + ")} = ${dh(teacher.revenue)}`] : []),
     `المجموع اللي دخل: ${dh(teacher.revenue)}`,
     ...(teacher.isOwner ? [] : [`الأستاذ كياخد: ${dh(teacher.salary)}`, `السنتر كيبقى ليه: ${dh(teacher.revenue - teacher.salary)}`]),
-    ...(story.early ? [`${studentsInDarija(story.early)} من المخلصين خلصو قبل هاد الشهر، فلوسهم ما محسوباش هنا.`] : []),
     ...(story.unpaid ? [`مازال ما خلصو والو: ${studentsInDarija(story.unpaid)}`] : []),
   ].join("\n");
 }
