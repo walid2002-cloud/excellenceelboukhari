@@ -60,7 +60,6 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
             {extra > 0 ? <p className="sb-alert"><AlertTriangle size={18} aria-hidden="true" /> خدا كثر من الخلصة ديالو بـ {formatDh(extra)}. شوف واش صحيح.</p> : null}
             <a className="sp-pdf" href={`/api/reports/professeur?id=${teacher.id}&mois=${mois}`} download>
               <FileDown size={22} aria-hidden="true" /> هبّط PDF ديال الأستاذ
-              <small>التلامذ بالتصاور + الخلصة ديالو</small>
             </a>
             <details className="sp-more">
               <summary>التفاصيل</summary>
