@@ -43,12 +43,7 @@ body:has(.ch-show)::before, body:has(.ch-show)::after { display: none; }
 .wj-hero p { margin: 4px 0 0; font-size: 18px; color: #e3fff7; }
 .wj-hero .wj-total { margin: 0; font-size: 21px; font-weight: 700; color: #ffd98c; }
 .wj-total strong { font-size: 66px; font-weight: 800; line-height: 1; }
-.wj-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.wj-groups button { display: grid; gap: 2px; min-height: 76px; padding: 12px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; transition: transform .15s, background .2s; }
-.wj-groups button:active { transform: scale(.97); }
-.wj-groups strong { font-size: 22px; }
-.wj-groups button[aria-pressed="true"] { border-color: #0b5d4b; background: #0b5d4b; color: #fff; }
-.wj-search { display: flex; align-items: center; gap: 10px; margin: 14px 0; padding: 0 16px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--soft); }
+.wj-search { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 0 16px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--soft); }
 .wj-search:focus-within { border-color: #0d7f66; }
 .wj-search input { flex: 1; min-width: 0; min-height: 54px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 19px; }
 .wj-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 0; padding: 0; list-style: none; }
@@ -60,7 +55,6 @@ body:has(.ch-show)::before, body:has(.ch-show)::after { display: none; }
 .wj-name { flex: 1; min-width: 0; }
 .wj-name strong { display: block; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
 .wj-name small { color: #8a5200; font-size: 15px; font-weight: 700; }
-.wj-name .is-soft { color: var(--soft); }
 .wj-list b { flex: none; color: var(--soft); font-size: 17px; font-variant-numeric: tabular-nums; }
 .wj-plain { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin-top: 16px; padding: 0 20px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
 .wj-edit h2 { margin: 0; font-size: 28px; }
