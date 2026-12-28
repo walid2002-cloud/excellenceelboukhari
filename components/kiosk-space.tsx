@@ -487,7 +487,7 @@ export function KioskSpace({ logoutAction, levels }: { logoutAction: () => Promi
           {mine ? (
           <section className="ks-card">
             <h3>النمر ديالي {!mine.studentPhone || !mine.parentPhone ? <Todo /> : null}</h3>
-            <p className="ks-lead">باش السنتر يقدر يعيط ليك ولا للوالدين.</p>
+            <p className="ks-lead">باش Centre يقدر يعيط ليك ولا للوالدين.</p>
             {phoneField("student", "نمرتي", mine.studentPhone, myPhone, setMyPhone)}
             {phoneField("parent", "نمرة الوالدين", mine.parentPhone, parentPhone, setParentPhone)}
             <div className="ks-row">

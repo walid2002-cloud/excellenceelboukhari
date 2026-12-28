@@ -267,3 +267,6 @@
 .ch-short li small { flex-basis: 100%; color: #56527f; font-size: 15px; }
 .ch-short-total { margin: 10px 0 0; font-size: 17px; color: #a32a17; }
 .ch-short .ch-note + ul { margin-top: 8px; }
+.ch-pupil.is-free { --ring: #ffb944, #ffe3ad, #ffb944; }
+.ch-pupil.is-free .ch-state { color: #7a4d00; }
+.ch-pupil.is-free .ch-state svg { background: #ffb944; color: #1b1464; }

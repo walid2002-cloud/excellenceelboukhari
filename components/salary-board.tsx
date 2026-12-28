@@ -65,9 +65,9 @@ export function SalaryBoard({ teachers, month, canPay }: { teachers: SalaryCard[
             </div>
             {teacher.money ? (
               <dl className="sp-money">
-                <div className="is-in"><dt>شحال دخّل للسنتر</dt><dd><CountUp value={teacher.money.revenue} whenVisible /> <small>درهم</small></dd></div>
+                <div className="is-in"><dt>شحال دخّل لـ Centre</dt><dd><CountUp value={teacher.money.revenue} whenVisible /> <small>درهم</small></dd></div>
                 <div className="is-pay"><dt>الخلصة ديالو</dt><dd><CountUp value={teacher.money.salary} whenVisible /> <small>درهم</small></dd></div>
-                <div className={teacher.money.gain < 0 ? "is-loss" : "is-win"}><dt>{teacher.money.isOwner ? "كامل ليك (100٪)" : "شحال بقا للسنتر"}</dt><dd><CountUp value={teacher.money.gain} whenVisible /> <small>درهم</small></dd></div>
+                <div className={teacher.money.gain < 0 ? "is-loss" : "is-win"}><dt>{teacher.money.isOwner ? "كامل ليك (100٪)" : "شحال بقا لـ Centre"}</dt><dd><CountUp value={teacher.money.gain} whenVisible /> <small>درهم</small></dd></div>
               </dl>
             ) : null}
             {extra > 0 ? <p className="sb-alert"><AlertTriangle size={18} aria-hidden="true" /> خدا كثر من الخلصة ديالو بـ {formatDh(extra)}. شوف واش صحيح.</p> : null}

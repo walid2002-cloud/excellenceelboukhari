@@ -1,21 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Gift } from "lucide-react";
 import { createStudent } from "@/lib/actions";
 import { formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { firstMonthAmount, prorationFor } from "@/lib/domain/proration";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { GroupItem, Level, Plan } from "@/lib/data";
 import { SlotButtons } from "@/components/slot-picker";
-import { slotsFor } from "@/lib/domain/class-slots";
+import { canBeFree, slotsFor } from "@/lib/domain/class-slots";
 import { PhotoField } from "@/components/photo-field";
 import { StateForm, Submit } from "@/components/ui";
 
 const EMPTY = { first_name: "", last_name: "", parent_phone: "", parent_name: "", notes: "" };
 
 /** Inscription en trois étapes sur un seul écran : qui, quel niveau, quelles matières. */
-export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnrolledOn, onlyMonth, onlyMonthLabel }: {
+export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnrolledOn, onlyMonth, onlyMonthLabel, allowFree = false }: {
   levels: Level[];
   plans: Plan[];
   groups: GroupItem[];
@@ -24,6 +24,8 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
   /** Inscription pour un seul mois passé (ex. venu en novembre puis parti). */
   onlyMonth?: string;
   onlyMonthLabel?: string;
+  /** Administrateur : peut inscrire un élève gratuit dans la classe du propriétaire. */
+  allowFree?: boolean;
 }) {
   // Champs contrôlés : rien n'est effacé si la base refuse l'inscription.
   const [fields, setFields] = useState(EMPTY);
@@ -31,14 +33,17 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
   const [selected, setSelected] = useState<string[]>([]);
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
   const [slotId, setSlotId] = useState<string | null>(null);
+  const [free, setFree] = useState(false);
   const [enrolledOn, setEnrolledOn] = useState(defaultEnrolledOn ?? todayInCasablanca());
 
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
+  const levelCode = levels.find((level) => level.id === levelId)?.code ?? "";
+  const freePlan = allowFree ? subjectPlans.find((plan) => canBeFree(levelCode, plan.subjects.map((subject) => subject.code))) : undefined;
   const chosen = levelPlans.filter((plan) => selected.includes(plan.id));
   const subjectIds = [...new Set(chosen.flatMap((plan) => plan.subjects.map((subject) => subject.id)))];
-  const slots = slotsFor(levels.find((level) => level.id === levelId)?.code ?? "", chosen.flatMap((plan) => plan.subjects.map((subject) => subject.code)));
+  const slots = slotsFor(levelCode, chosen.flatMap((plan) => plan.subjects.map((subject) => subject.code)));
   const groupsOf = (subjectId: string) =>
     groups.filter((group) => group.active && group.level.id === levelId && group.subject.id === subjectId);
   // Un groupe par matière choisie : le seul qui existe, ou celui choisi dans la liste.
@@ -94,7 +99,7 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
         <h2><i>2</i> شمن مستوى؟</h2>
         <div className="nf-levels">
           {levels.map((level) => (
-            <button key={level.id} type="button" aria-pressed={level.id === levelId} onClick={() => { setLevelId(level.id); setSelected([]); }}>
+            <button key={level.id} type="button" aria-pressed={level.id === levelId} onClick={() => { setLevelId(level.id); setSelected([]); setFree(false); }}>
               {levelLabel(level.code)}
             </button>
           ))}
@@ -106,8 +111,18 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
         <section className="card nf-step" key={levelId}>
           <h2><i>3</i> شنو غيقرا؟</h2>
           {levelPlans.length === 0 ? <p className="callout">هاد المستوى ما فيهش أثمنة. المدير كيزيدهم من «الأثمنة».</p> : null}
-          <div className="nf-picks">{subjectPlans.map(planButton)}</div>
-          {packs.length > 0 ? <><h3>ولا باك</h3><div className="nf-picks">{packs.map(planButton)}</div></> : null}
+          {freePlan ? (
+            <button type="button" className="nf-free" aria-pressed={free} onClick={() => { setFree(!free); setSelected(free ? [] : [freePlan.id]); }}>
+              <Gift size={32} aria-hidden="true" />
+              <span>
+                <strong>Gratuit · فابور</strong>
+                <small>{free ? `غيقرا ${freePlan.name} بلا ما يخلّص والو` : `كليكي هنا إلا كان غيقرا ${freePlan.name} فابور`}</small>
+              </span>
+              {free ? <Check size={26} strokeWidth={3} aria-hidden="true" /> : null}
+            </button>
+          ) : null}
+          {free ? <input type="hidden" name="free" value="1" /> : <div className="nf-picks">{subjectPlans.map(planButton)}</div>}
+          {!free && packs.length > 0 ? <><h3>ولا باك</h3><div className="nf-picks">{packs.map(planButton)}</div></> : null}
           {subjectIds.filter((id) => groupsOf(id).length > 1).map((id) => (
             <label key={id} className="field">
               <span>شمن كروب ديال <bdi>{groupsOf(id)[0].subject.name}</bdi>؟</span>
@@ -120,7 +135,7 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
             <div className="nf-slots">
               <h3>شمن كروب ديال <bdi>{slots[0].subjectCode}</bdi>؟</h3>
               <SlotButtons slots={slots} value={slotId} onPick={(id) => setSlotId((now) => (now === id ? null : id))} />
-              <p className="slot-hint">إلا ما عارفش دابا، يقدر يختار من بعد.</p>
+              {free ? null : <p className="slot-hint">إلا ما عارفش دابا، يقدر يختار من بعد.</p>}
               {slotId ? <input type="hidden" name="slot_id" value={slotId} /> : null}
             </div>
           ) : null}
@@ -146,7 +161,9 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
       </details>
 
       <div className="nf-pay" aria-live="polite">
-        {rule && chosen.length > 0 ? (
+        {free && chosen.length > 0 ? (
+          <p key="free"><span>خاصو يخلّص</span><strong>Gratuit</strong><small>ما كيتحسب عليه والو، لا دابا ولا الشهورة الجاية.</small></p>
+        ) : rule && chosen.length > 0 ? (
           <p key={first}>
             <span>خاصو يخلّص دابا</span>
             <strong>{formatDh(first)}</strong>

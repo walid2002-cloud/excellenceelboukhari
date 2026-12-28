@@ -97,7 +97,7 @@ function TeacherCard({ teacher, index, short }: { teacher: SimpleTeacher; index:
         <strong>
           {teacher.isOwner ? <Crown size={20} aria-hidden="true" /> : null}
           <bdi>{teacher.name}</bdi>
-          {teacher.isOwner ? <em>مول السنتر</em> : null}
+          {teacher.isOwner ? <em>مول Centre</em> : null}
         </strong>
         <span>{studentsInDarija(teacher.students)}</span>
         <a className="ch-pdf" href={`/chouf/pdf/${teacher.id}`} download aria-label={`هبّط PDF ديال التلامذ ديال ${teacher.name}`}>
@@ -120,7 +120,7 @@ function TeacherCard({ teacher, index, short }: { teacher: SimpleTeacher; index:
         <>
           <dl className="ch-month ch-split">
             <div className="ch-in">
-              <dt>شحال دخّل للسنتر</dt>
+              <dt>شحال دخّل لـ Centre</dt>
               <dd><Money value={teacher.revenue} /></dd>
             </div>
             <div className="ch-pay">
@@ -133,7 +133,7 @@ function TeacherCard({ teacher, index, short }: { teacher: SimpleTeacher; index:
               <dd><Money value={teacher.salary} /></dd>
             </div>
             <div className={gain < 0 ? "ch-win-box ch-out" : "ch-win-box"}>
-              <dt>شحال بقا للسنتر</dt>
+              <dt>شحال بقا لـ Centre</dt>
               <dd><Money value={gain} /></dd>
             </div>
           </dl>
@@ -218,11 +218,11 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
           <PartyCard className={`ch-total${owner.total < 0 ? " is-loss" : ""}`} party={owner.total > 0}>
             <span className="ch-name"><Crown size={24} aria-hidden="true" /> المجموع ديالك</span>
             <Money value={owner.total} />
-            <span className="ch-hint">الصافي ديال السنتر مع خلصتك</span>
+            <span className="ch-hint">الصافي ديال Centre مع خلصتك</span>
           </PartyCard>
           <dl className="ch-parts">
             <div className={resultTone(net.profit).trim() || undefined}>
-              <dt>الصافي ديال السنتر <small>من بعد مصاريف السنتر وخلصة كاع الأساتذة</small></dt>
+              <dt>الصافي ديال Centre <small>من بعد مصاريف Centre وخلصة كاع الأساتذة</small></dt>
               <dd><Money value={net.profit} /></dd>
             </div>
             <div className={resultTone(owner.salary).trim() || undefined}>
@@ -239,13 +239,13 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
         <details className="ch-calc">
           <summary>كيفاش تحسب الربح؟</summary>
           <dl className="ch-rows">
-            <Row label="كلشي اللي دخل للسنتر" value={<Money value={net.income} />} />
+            <Row label="كلشي اللي دخل لـ Centre" value={<Money value={net.income} />} />
             <Row label="خلصات الأساتذة الآخرين" value={<Money value={net.salaries - owner.salary} />} />
             <Row label="خلصتك كأستاذ" value={<Money value={owner.salary} />} />
-            <Row label="مصاريف السنتر" value={<Money value={net.charges} />} />
+            <Row label="مصاريف Centre" value={<Money value={net.charges} />} />
           </dl>
         {overview.unattributed > 0 ? (
-          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unattributed.toLocaleString("fr-FR")} درهم دخلو هاد الشهر ولكن ما مربوطينش بحتى أستاذ. محسوبين غير فمداخيل السنتر.</p>
+          <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unattributed.toLocaleString("fr-FR")} درهم دخلو هاد الشهر ولكن ما مربوطينش بحتى أستاذ. محسوبين غير فمداخيل Centre.</p>
         ) : null}
         {overview.unassignedSalaries > 0 ? (
           <p className="ch-note"><AlertTriangle size={18} aria-hidden="true" /> {overview.unassignedSalaries.toLocaleString("fr-FR")} درهم ديال الخلصة مكتوبين فالمصاريف بلا سمية الأستاذ. محسوبين فالربح.</p>

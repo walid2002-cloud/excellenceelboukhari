@@ -224,8 +224,8 @@ function PaidToast({ done, admin, onClose }: { done: Done; admin: boolean; onClo
 
 function Card({ card, mode, month, staff, index, onDone }: { card: PayCard; mode: PayMode; month: string; staff: boolean; index: number; onDone: (done: Done) => void }) {
   const message = mode === "gone"
-    ? `السلام، معاكم السنتر Excellence Elboukhari. ما بقيناش كنشوفو ${card.name}. لاباس؟ بغينا غير نعرفو واش غيكمل معانا. شكرا 🙏`
-    : `السلام، معاكم السنتر Excellence Elboukhari. كنفكروكم بالخلاص ديال ${card.name}: ${formatDh(card.amount)}. شكرا 🙏`;
+    ? `السلام، معاكم Centre Excellence Elboukhari. ما بقيناش كنشوفو ${card.name}. لاباس؟ بغينا غير نعرفو واش غيكمل معانا. شكرا 🙏`
+    : `السلام، معاكم Centre Excellence Elboukhari. كنفكروكم بالخلاص ديال ${card.name}: ${formatDh(card.amount)}. شكرا 🙏`;
   const chat = whatsappLink(card.phone, message);
   const name = <strong>{card.name}</strong>;
   return (

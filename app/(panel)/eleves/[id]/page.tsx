@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Phone, Receipt, History } from "lucide-react";
+import { Gift, Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
 import { currentMonth, formatDay, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
@@ -15,6 +15,7 @@ import { RemoveMonthButton } from "@/components/remove-month-button";
 import { QuickPayMonths, type QuickPayMonth } from "@/components/quick-pay-months";
 import { StudentSubjectsCard } from "@/components/student-subjects-card";
 import { StudentSlotCard } from "@/components/slot-picker";
+import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import { slotById, slotsFor } from "@/lib/domain/class-slots";
 import type { LevelGroupOption } from "@/components/subject-change-modal";
 
@@ -78,7 +79,7 @@ export default async function StudentFilePage({
   const currentSubjectIds = [
     ...new Set(student.formula.flatMap((f) => f.subjectDetails.map((s) => s.id))),
   ];
-  const slots = student.status === "active" ? slotsFor(student.level.code, student.formula.flatMap((f) => f.subjectDetails.map((s) => s.code))) : [];
+  const slots = student.status === "active" ? slotsFor(student.level.code, student.freeSubject ? [student.freeSubject] : student.formula.flatMap((f) => f.subjectDetails.map((s) => s.code))) : [];
   const currentSlot = student.courses.find((course) => slotById(course.groupId))?.groupId ?? null;
   const catalogTotal = student.formula.reduce((sum, f) => sum + f.planPrice, 0);
   const monthlyDue = student.formula.reduce((sum, f) => sum + f.amount, 0);
@@ -261,7 +262,7 @@ export default async function StudentFilePage({
             </div>
             <div>
               <dt>الحالة</dt>
-              <dd>{student.status === "archived" ? "خرج من السنتر" : "كيقرا"}</dd>
+              <dd>{student.status === "archived" ? "خرج من Centre" : "كيقرا"}</dd>
             </div>
             <div className="sf-more-notes">
               <dt>ملاحظة</dt>
@@ -287,7 +288,15 @@ export default async function StudentFilePage({
           />
         </div>
 
-        {canSeeMoney ? (
+        {canSeeMoney && student.freeSubject ? (
+          <aside className="sf-side-col">
+            <section className="sf-card sf-free">
+              <Gift size={34} aria-hidden="true" />
+              <h2>Gratuit</h2>
+              <p>كيقرا {SUBJECT_NAMES[student.freeSubject] ?? student.freeSubject} فابور. ما خاصو يخلّص والو.</p>
+            </section>
+          </aside>
+        ) : canSeeMoney ? (
           <aside className="sf-side-col">
             <section className="sf-card sf-payment-card">
               <div className="sf-payment-head">

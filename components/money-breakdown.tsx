@@ -35,7 +35,7 @@ export function MoneyBreakdown({
   const segments = [
     { key: "salaries", value: salaries, color: SALARY, label: "خلصة الأساتذة" },
     { key: "charges", value: chargesTotal, color: CHARGES, label: "المصاريف" },
-    { key: "net", value: Math.max(net, 0), color: NET, label: "شحال بقا للسنتر" },
+    { key: "net", value: Math.max(net, 0), color: NET, label: "شحال بقا لـ Centre" },
   ].filter((segment) => segment.value > 0);
   const sortedCharges = [...charges].filter((line) => line.amount > 0).sort((a, b) => b.amount - a.amount);
 
@@ -43,7 +43,7 @@ export function MoneyBreakdown({
     <div className="mb">
       <section className={net >= 0 ? "mb-net" : "mb-net is-loss"}>
         <div>
-          <p className="mb-kicker">شحال بقا للسنتر · {monthLabel}</p>
+          <p className="mb-kicker">شحال بقا لـ Centre · {monthLabel}</p>
           <p className="mb-net-value">
             {net < 0 ? "− " : ""}
             <CountUp value={Math.abs(Math.round(net))} /> <small>درهم</small>
@@ -52,7 +52,7 @@ export function MoneyBreakdown({
         </div>
         <div className="mb-net-side">
           <strong>{collected > 0 ? pct(Math.max(net, 0), collected) : "—"}</strong>
-          <span>من اللي دخل بقا للسنتر</span>
+          <span>من اللي دخل بقا لـ Centre</span>
         </div>
       </section>
 
@@ -99,7 +99,7 @@ export function MoneyBreakdown({
           ))}
           <li className="mb-line mb-result">
             <span className="mb-dot" style={{ background: net >= 0 ? NET : LOSS }} />
-            <span className="mb-label">{net >= 0 ? "شحال بقا للسنتر" : "الخسارة ديال الشهر"}</span>
+            <span className="mb-label">{net >= 0 ? "شحال بقا لـ Centre" : "الخسارة ديال الشهر"}</span>
             <span className="mb-amount">{net < 0 ? "− " : ""}{formatDh(Math.abs(net))}</span>
             <span className="mb-pct">{net >= 0 ? pct(net, collected) : "—"}</span>
           </li>

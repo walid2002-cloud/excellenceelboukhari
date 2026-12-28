@@ -49,3 +49,9 @@ it("n'accuse pas un inscrit de fin de mois, et oublie les départs de l'année p
   expect(status(result)[0]).toEqual(["avance:paid", "tard:next"]);
   expect([schoolYearStart("2026-12-01"), schoolYearStart("2027-01-01"), schoolYearStart("2027-09-01")]).toEqual(["2026-09-01", "2026-09-01", "2027-09-01"]);
 });
+
+it("montre l'élève gratuit sans le compter parmi les payés ni les impayés", () => {
+  const result = slotRosters({ month: JAN, students: [student("libre"), student("a")], free: new Set(["libre"]), members: [member("libre"), member("a")], enrollments: [svt("a")], installments: [] });
+  expect(status(result)[0]).toEqual(["a:unpaid", "libre:free"]);
+  expect(result.rosters[0]).toMatchObject({ paid: 0, unpaid: 1 });
+});

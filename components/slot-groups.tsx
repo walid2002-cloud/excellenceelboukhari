@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Clock, Phone, User, X } from "lucide-react";
+import { Check, Clock, Gift, Phone, User, X } from "lucide-react";
 import { useState } from "react";
 import type { SlotRoster, SlotStatus, SlotStudent } from "@/lib/domain/slot-roster";
 import { phoneToTelHref } from "@/lib/domain/teachers";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
 
-const STATUS: Record<SlotStatus, string> = { paid: "خلّص", unpaid: "ما خلّصش", next: "كيبدا الشهر الجاي" };
+const STATUS: Record<SlotStatus, string> = { paid: "خلّص", unpaid: "ما خلّصش", next: "كيبدا الشهر الجاي", free: "Gratuit" };
 const FEW = 8;
 type Filter = "all" | "paid" | "unpaid";
 const isUnpaid = (status: SlotStatus) => status === "unpaid";
@@ -44,7 +44,7 @@ function Student({ student, index }: { student: SlotStudent; index: number }) {
         ) : <span className="ch-phone">ما كايناش النمرة</span>}
       </div>
       <span className="ch-state">
-        {student.status === "paid" ? <Check strokeWidth={3} aria-hidden="true" /> : student.status === "next" ? <Clock aria-hidden="true" /> : <X strokeWidth={3} aria-hidden="true" />}
+        {student.status === "paid" ? <Check strokeWidth={3} aria-hidden="true" /> : student.status === "next" ? <Clock aria-hidden="true" /> : student.status === "free" ? <Gift aria-hidden="true" /> : <X strokeWidth={3} aria-hidden="true" />}
         {STATUS[student.status]}
       </span>
     </li>
@@ -75,7 +75,7 @@ export function SlotGroups({ rosters, withoutSlot }: { rosters: SlotRoster[]; wi
             <span className="ch-slot-number" aria-hidden="true">
               <svg viewBox="0 0 72 72">
                 <circle className="is-track" cx="36" cy="36" r="32" />
-                {paid > 0 ? <circle className="is-paid" cx="36" cy="36" r="32" pathLength={100} style={{ "--len": (paid / students.length) * 100 } as React.CSSProperties} /> : null}
+                {paid > 0 ? <circle className="is-paid" cx="36" cy="36" r="32" pathLength={100} style={{ "--len": (paid / Math.max(1, students.filter((student) => student.status !== "free").length)) * 100 } as React.CSSProperties} /> : null}
               </svg>
               <b>{slot.number}</b>
             </span>

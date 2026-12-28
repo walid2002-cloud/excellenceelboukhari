@@ -102,7 +102,7 @@ export function CollectionsChart({
     <section className="card collections-chart">
       <div className="chart-head">
         <div>
-          <h2 style={{ margin: 0 }}>شحال دخل للسنتر</h2>
+          <h2 style={{ margin: 0 }}>شحال دخل لـ Centre</h2>
           <p className="muted chart-total">
             المجموع: <strong>{formatDh(total)}</strong>
           </p>

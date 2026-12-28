@@ -24,7 +24,7 @@ export default async function TariffsPage({
           <p className="lead">ختار المستوى، بدّل الثمن وكليكي «سجّل». الثمن الجديد كيخدم غير مع التلامذ الجداد.</p>
         </div>
         <div className="row">
-          <Link className="btn-ghost" href="/parametres">إعدادات السنتر</Link>
+          <Link className="btn-ghost" href="/parametres">إعدادات Centre</Link>
           <Link className="btn-blue" href={`/tarifs?niveau=${selectedLevel}&nouveau=1`}>زيد عرض</Link>
         </div>
       </div>

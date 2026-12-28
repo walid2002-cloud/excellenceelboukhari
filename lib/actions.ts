@@ -2,6 +2,7 @@
 
 import { getDoubleStudents } from "@/lib/data";
 import { timingSafeEqual } from "node:crypto";
+import { canBeFree } from "@/lib/domain/class-slots";
 import { prorationFor } from "@/lib/domain/proration";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -162,6 +163,17 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const planIds = formData.getAll("plan_id").map(String).filter(Boolean);
   const groupIds = formData.getAll("group_id").map(String).filter(Boolean);
+  const free = formData.get("free") === "1";
+  if (free) {
+    if (profile.role !== "admin") return { error: "غير الادمين يقدر يزيد تلميذ Gratuit." };
+    const { data: chosen } = await supabase.from("plans").select("kind, level:levels(code), plan_subjects(subject:subjects(code))").in("id", planIds);
+    const plan = (chosen ?? [])[0] as { kind?: string; level?: { code?: string }; plan_subjects?: { subject?: { code?: string } }[] } | undefined;
+    if (planIds.length !== 1 || !plan || !canBeFree(plan.level?.code ?? "", (plan.plan_subjects ?? []).map((item) => item.subject?.code ?? ""))) {
+      return { error: "Gratuit كاين غير فالمادة ديال السي البخاري، الثانية باك." };
+    }
+    if (groupIds.length === 0) return { error: "ما كاين حتى كروب ديال هاد المادة." };
+    if (!formData.get("slot_id")) return { error: "ختار الكروب 1 ولا الكروب 2." };
+  }
   const { data, error } = await supabase.rpc("create_student", {
     p_first_name: String(formData.get("first_name") ?? ""),
     p_last_name: String(formData.get("last_name") ?? ""),
@@ -185,6 +197,17 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
   const slotId = String(formData.get("slot_id") ?? "");
   // L'élève est déjà créé : si son groupe échoue, on ouvre sa fiche où il se choisit aussi.
   if (slotId) await placeInSlot(createAdminClient(), studentId, slotId, profile.id).catch(() => null);
+  if (free) {
+    // Il reste dans la classe, sans inscription payante : aucune échéance, ni maintenant ni plus tard.
+    const admin = createAdminClient();
+    const dues = await admin.from("installments").delete().eq("student_id", studentId);
+    const plans = dues.error ? dues : await admin.from("enrollments").delete().eq("student_id", studentId);
+    if (plans.error) {
+      await supabase.rpc("delete_student", { p_student_id: studentId });
+      return { error: "التلميذ ما تسجلش. عاود." };
+    }
+    await admin.from("audit_log").insert({ actor_id: profile.id, action: "student_free", entity: "students", entity_id: studentId, details: {} });
+  }
   // « Seulement ce mois » : on retire les mois suivants créés automatiquement (du plus récent au plus ancien).
   let onlyMonth = String(formData.get("only_month") ?? "");
   // Inscription après le 25 : la facturation démarre le mois suivant (qui couvre aussi la fin du mois).
@@ -411,7 +434,7 @@ export async function applyStudentSubjectChange(
   ]);
 
   if (!student || student.status !== "active") {
-    return { error: "ما لقيناش التلميذ ولا خرج من السنتر." };
+    return { error: "ما لقيناش التلميذ ولا خرج من Centre." };
   }
 
   const { data: rawPlans } = await admin

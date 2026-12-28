@@ -6,7 +6,7 @@ import { todayInCasablanca } from "@/lib/dates";
 import { shiftDay } from "@/lib/domain/caisse";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = { title: "حساب السنتر" };
+export const metadata: Metadata = { title: "حساب Centre" };
 
 export default async function ChoufPage({ searchParams }: { searchParams: Promise<{ jour?: string }> }) {
   const [{ profile }, params] = await Promise.all([requireViewer(), searchParams]);

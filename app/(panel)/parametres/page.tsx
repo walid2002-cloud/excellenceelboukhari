@@ -23,7 +23,7 @@ const AUDIT_LABELS: Record<string, string> = {
   payment_voided: "خلاص تلغى",
   student_created: "تلميذ تسجل",
   student_updated: "معلومات تلميذ تبدلو",
-  student_archived: "تلميذ خرج من السنتر",
+  student_archived: "تلميذ خرج من Centre",
   student_deleted: "تلميذ تمسح",
   student_reduction_applied: "ريدكسيون تزادت",
   student_subject_change: "مادة تبدلات",

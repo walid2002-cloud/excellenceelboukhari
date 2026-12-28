@@ -62,7 +62,7 @@ function TeacherCard({ teacher, month }: { teacher: TeacherFollowUp; month: stri
           </summary>
           <ul>
             {teacher.unpaid.map((student) => {
-              const message = `السلام، معاكم Excellence Elboukhari. كنفكروكم بلي خلاص ${formatMonth(month)} ديال ${student.name} (${student.level}) مازال. عافاكم دوزو للسنتر. شكرا.`;
+              const message = `السلام، معاكم Excellence Elboukhari. كنفكروكم بلي خلاص ${formatMonth(month)} ديال ${student.name} (${student.level}) مازال. عافاكم دوزو لـ Centre. شكرا.`;
               const href = whatsappLink(student.parentPhone, message);
               return (
                 <li key={student.studentId}>
@@ -118,7 +118,7 @@ export default async function TeacherFollowUpPage({
       {teachers.length === 0 ? (
         <p className="muted">ما كاين حتى أستاذ عندو كروب.</p>
       ) : (
-        <section className="kpi-grid tf-kpis" aria-label="مجموع السنتر">
+        <section className="kpi-grid tf-kpis" aria-label="مجموع Centre">
           <article className="kpi-card kpi-highlight">
             <div className="kpi-net-text">
               <p className="kpi-label">التلامذ</p>

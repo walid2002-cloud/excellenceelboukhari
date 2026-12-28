@@ -6,6 +6,7 @@ type BannerStudent = {
   monthly: number;
   paid: number;
   paymentStatus: InstallmentStatus | "none";
+  free?: boolean;
 };
 
 type SubjectStat = { name: string; students: number; paid: number };
@@ -41,10 +42,11 @@ export function LevelStatsBanner({
 }) {
   const total = students.length;
   const paidCount = students.filter((student) => student.paymentStatus === "paid").length;
-  const unpaidCount = total - paidCount;
+  const payers = students.filter((student) => !student.free).length;
+  const unpaidCount = payers - paidCount;
   const collected = students.reduce((sum, student) => sum + student.paid, 0);
   const remaining = students.reduce((sum, student) => sum + Math.max(student.monthly - student.paid, 0), 0);
-  const paidRate = total > 0 ? Math.round((paidCount / total) * 100) : 0;
+  const paidRate = payers > 0 ? Math.round((paidCount / payers) * 100) : 0;
   const subjects = subjectStats(students);
 
   return (

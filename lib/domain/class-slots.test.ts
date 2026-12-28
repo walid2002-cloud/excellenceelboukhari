@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { computeTeacherShares, resolveAssignments } from "./billing";
-import { CLASS_SLOTS, mainGroupId, missingSlotSubject, slotsFor } from "./class-slots";
+import { CLASS_SLOTS, canBeFree, freeSubject, mainGroupId, missingSlotSubject, slotsFor } from "./class-slots";
 
 const main = { id: "svt", groupId: "svt", groupName: "SVT", teacherId: "el", teacherName: "El", levelCode: "2BAC", subjectCode: "SVT" };
 
@@ -26,4 +26,14 @@ it("dit à l'élève de 2BAC sans SVT pourquoi il n'a pas de groupe", () => {
   expect(missingSlotSubject("2BAC", ["MATH", "PC"])).toBe("SVT");
   expect(missingSlotSubject("2BAC", ["SVT"])).toBeNull();
   expect(missingSlotSubject("1BAC", ["FR"])).toBeNull();
+});
+
+it("gratuit : seulement la SVT de 2BAC, sans inscription payante", () => {
+  expect(canBeFree("2BAC", ["SVT"])).toBe(true);
+  expect(canBeFree("2BAC", ["MATH"])).toBe(false);
+  expect(canBeFree("2BAC", ["SVT", "MATH"])).toBe(false);
+  expect(canBeFree("1BAC", ["SVT"])).toBe(false);
+  expect(freeSubject({ levelCode: "2BAC", enrollments: 0, inClass: true })).toBe("SVT");
+  expect(freeSubject({ levelCode: "2BAC", enrollments: 1, inClass: true })).toBeNull();
+  expect(freeSubject({ levelCode: "2BAC", enrollments: 0, inClass: false })).toBeNull();
 });

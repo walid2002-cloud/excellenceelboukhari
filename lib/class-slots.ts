@@ -2,7 +2,7 @@ import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { currentMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
-import { missingSlotSubject, slotById, slotsFor, type ClassSlot } from "@/lib/domain/class-slots";
+import { freeSubject, missingSlotSubject, slotById, slotsFor, type ClassSlot } from "@/lib/domain/class-slots";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -28,6 +28,8 @@ export async function studentSlots(admin: Admin, studentId: string): Promise<Stu
       && (row.start_month <= month || (row.effective_on && row.effective_on <= today && row.start_month === shiftMonth(`${row.effective_on.slice(0, 7)}-01`, 1))))
     .flatMap((row) => ((row.plan?.plan_subjects ?? []) as Row[]).map((item) => item.subject?.code as string));
   const levelCode = (student as Row).level?.code ?? "";
+  const free = freeSubject({ levelCode, enrollments: (enrollments ?? []).length, inClass: (members ?? []).length > 0 });
+  if (free) subjects.push(free);
   const slots = slotsFor(levelCode, subjects);
   const ids = new Set(((members ?? []) as Row[]).map((row) => row.group_id as string));
   return { slots, current: slots.find((slot) => ids.has(slot.id))?.id ?? null, missingSubject: missingSlotSubject(levelCode, subjects) };

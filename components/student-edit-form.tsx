@@ -198,7 +198,7 @@ export function StudentEditForm({
                 الحالة
                 <select name="status" defaultValue={student.status}>
                   <option value="active">كيقرا</option>
-                  <option value="archived">خرج من السنتر</option>
+                  <option value="archived">خرج من Centre</option>
                 </select>
               </label>
               <label className="field sf-edit-more-notes">
@@ -228,7 +228,7 @@ export function StudentEditForm({
           />
         </div>
 
-        {canSeeMoney ? (
+        {canSeeMoney && !student.freeSubject ? (
           <aside className="sf-side-col">
             <section className="sf-card sf-payment-card">
               <div className="sf-payment-head">

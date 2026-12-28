@@ -8,7 +8,7 @@ export default async function NewStudentPage({
 }: {
   searchParams: Promise<{ niveau?: string; date?: string; seul?: string }>;
 }) {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const params = await searchParams;
   const [levels, plans, groups] = await Promise.all([
     getLevels(supabase),
@@ -18,7 +18,7 @@ export default async function NewStudentPage({
   return (
     <>
       <h1>سجّل تلميذ جديد</h1>
-        <StudentForm levels={levels} plans={plans} groups={groups} defaultLevelId={params.niveau}
+        <StudentForm levels={levels} plans={plans} groups={groups} allowFree={profile.role === "admin"} defaultLevelId={params.niveau}
           defaultEnrolledOn={params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined}
           onlyMonth={params.seul === "1" && params.date && /^\d{4}-\d{2}-01$/.test(params.date) ? params.date : undefined}
           onlyMonthLabel={params.seul === "1" && params.date && /^\d{4}-\d{2}-01$/.test(params.date) ? formatMonth(params.date) : undefined}

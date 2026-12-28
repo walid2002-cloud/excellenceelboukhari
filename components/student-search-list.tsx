@@ -26,6 +26,7 @@ export type StudentRow = {
   monthly: number;
   paid: number;
   paymentStatus: "paid" | "partial" | "pending" | "overdue" | "none";
+  free: boolean;
 };
 
 function normalize(value: string) {
@@ -177,7 +178,7 @@ export function StudentSearchList({
       ) : (
         <div className="student-rows">
           {filtered.map((student) => {
-            const st = statusMeta(student.paymentStatus);
+            const st = student.free ? { text: "Gratuit", cls: "free" } : statusMeta(student.paymentStatus);
             const slot = slotById(student.slotId);
             const photoSrc = student.hasPhoto
               ? `/api/photos/${student.id}?size=thumb&v=${encodeURIComponent(student.photoPath ?? "1")}`
@@ -208,7 +209,7 @@ export function StudentSearchList({
                     </div>
                     <p className="muted student-row-sub">
                       {student.formula}
-                      {canSeeMoney ? ` · ${formatDh(student.monthly)} فالشهر` : ""}
+                      {canSeeMoney ? (student.free ? " · كيقرا فابور" : ` · ${formatDh(student.monthly)} فالشهر`) : ""}
                     </p>
                   </div>
                 </Link>

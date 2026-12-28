@@ -88,7 +88,7 @@ export function MonthReview({
                   <Link href={`/eleves/${row.studentId}`} className="month-review-name">{row.name}</Link>
                   <span className="month-review-meta">
                     <span className="student-id-pill">{row.code}</span> {row.level}
-                    {row.archived ? <span className="pill pill-pending">خرج من السنتر</span> : null}
+                    {row.archived ? <span className="pill pill-pending">خرج من Centre</span> : null}
                   </span>
                 </div>
                 <div className="month-review-money">
@@ -132,7 +132,7 @@ export function MonthReview({
                   <Link href={`/eleves/${row.studentId}`} className="month-review-name">{row.name}</Link>
                   <span className="month-review-meta">
                     <span className="student-id-pill">{row.code}</span> {row.level}
-                    {row.archived ? <span className="pill pill-pending">خرج من السنتر</span> : null}
+                    {row.archived ? <span className="pill pill-pending">خرج من Centre</span> : null}
                   </span>
                 </div>
                 <div className="month-review-action month-review-action-wide">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { assignGroup } from "@/lib/actions";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
+import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
 import { formatDh } from "@/lib/format";
 import { SubjectChangeModal, type LevelGroupOption } from "@/components/subject-change-modal";
 import { FutureChangesCard } from "@/components/future-changes-card";
@@ -132,7 +133,7 @@ export function StudentSubjectsCard({
 
         {activeSubjects.length === 0 ? (
           <p className="sf-empty-text">
-            ما كيقرا حتى مادة دابا.
+            {student.freeSubject ? `كيقرا ${SUBJECT_NAMES[student.freeSubject] ?? student.freeSubject} فابور (Gratuit).` : "ما كيقرا حتى مادة دابا."}
           </p>
         ) : (
           <div className="sf-subject-list">

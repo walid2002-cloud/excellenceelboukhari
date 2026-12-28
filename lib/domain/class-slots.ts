@@ -28,3 +28,16 @@ export function mainGroupId(groupId: string, groups: Grouped[]): string {
   if (!slot) return groupId;
   return groups.find((group) => !slotById(group.id) && group.levelCode === slot.levelCode && group.subjectCode === slot.subjectCode)?.id ?? groupId;
 }
+
+/**
+ * « Gratuit » : l'élève est dans la classe du propriétaire (SVT 2BAC) sans aucune inscription payante.
+ * Sans inscription, il n'a ni échéance, ni retard, ni part de prof. Rend la matière suivie, sinon null.
+ */
+export function freeSubject(input: { levelCode: string; enrollments: number; inClass: boolean }): string | null {
+  if (input.enrollments > 0 || !input.inClass) return null;
+  return CLASS_SLOTS.find((slot) => slot.levelCode === input.levelCode)?.subjectCode ?? null;
+}
+
+/** Seule la classe du propriétaire peut être gratuite : ailleurs, un prof attend sa part. */
+export const canBeFree = (levelCode: string, subjectCodes: string[]): boolean =>
+  subjectCodes.length === 1 && CLASS_SLOTS.some((slot) => slot.levelCode === levelCode && slot.subjectCode === subjectCodes[0]);

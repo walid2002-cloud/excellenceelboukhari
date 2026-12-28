@@ -97,6 +97,7 @@ export default async function LevelGroupPage({
           monthly: student.monthly,
           paid: student.paid,
           paymentStatus: student.paymentStatus,
+          free: student.free,
         }))}
         canEdit={canEdit}
         canSeeMoney={canSeeMoney}

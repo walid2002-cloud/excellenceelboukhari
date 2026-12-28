@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { default: "Excellence Elboukhari", template: "%s · Excellence Elboukhari" },
-  description: "تسيير السنتر: التلامذ، الخلاص والأساتذة.",
+  description: "تسيير Centre: التلامذ، الخلاص والأساتذة.",
   robots: { index: false, follow: false },
 };
 

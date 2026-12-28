@@ -62,9 +62,9 @@ export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: She
   const boxes = owner
     ? [{ label: "فلوس تلامذك كاملة ليك", value: gainForOwner(teacher), fill: "e3f6ee", color: GREEN }]
     : [
-        { label: "شحال دخّل للسنتر", value: teacher.revenue, fill: "e3f6ee", color: GREEN },
+        { label: "شحال دخّل لـ Centre", value: teacher.revenue, fill: "e3f6ee", color: GREEN },
         { label: "الخلصة ديالو", value: teacher.salary, fill: "e6efff", color: BLUE },
-        { label: "شحال بقا للسنتر", value: gainForOwner(teacher), fill: "ffe3ad", color: NIGHT },
+        { label: "شحال بقا لـ Centre", value: gainForOwner(teacher), fill: "ffe3ad", color: NIGHT },
       ];
   const gap = 10, boxWidth = (R - M - gap * (boxes.length - 1)) / boxes.length;
   boxes.forEach((box, index) => {

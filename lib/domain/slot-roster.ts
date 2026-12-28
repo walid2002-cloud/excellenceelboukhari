@@ -1,7 +1,7 @@
 import { CLASS_SLOTS, type ClassSlot } from "@/lib/domain/class-slots";
 
-/** « next » : inscrit en fin de mois, son premier mois à payer est le suivant. */
-export type SlotStatus = "paid" | "unpaid" | "next";
+/** « next » : inscrit en fin de mois, son premier mois à payer est le suivant. « free » : il ne paie rien. */
+export type SlotStatus = "paid" | "unpaid" | "next" | "free";
 
 export type SlotStudent = {
   id: string;
@@ -18,6 +18,8 @@ type Input = {
   month: string;
   students: { id: string; name: string; phone: string | null; parentPhone: string | null; hasPhoto: boolean; active: boolean }[];
   members: { studentId: string; groupId: string; joinedOn: string; leftOn: string | null }[];
+  /** Élèves sans aucune inscription payante, dans la classe en ce moment. */
+  free?: Set<string>;
   enrollments: { studentId: string; levelCode: string; subjects: string[]; startMonth: string; endMonth: string | null }[];
   /** Mois en cours et suivants. */
   installments: { studentId: string; month: string; due: number; paid: number; paidInMonth?: boolean }[];
@@ -52,7 +54,9 @@ export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot:
   const now = (row: Input["enrollments"][number]) => row.startMonth <= month && (!row.endMonth || row.endMonth >= month);
   const later = (row: Input["enrollments"][number]) => row.startMonth > month;
 
+  const isFree = (studentId: string) => Boolean(input.free?.has(studentId)) && !last.get(studentId)?.leftOn;
   const statusOf = (studentId: string, slot: ClassSlot): SlotStatus => {
+    if (isFree(studentId)) return "free";
     const all = input.installments.filter((row) => row.studentId === studentId);
     if (follows(studentId, slot, now)) {
       // Même règle que le reste de l'app : dès qu'il a payé, le mois est réglé.
@@ -68,7 +72,7 @@ export function slotRosters(input: Input): { rosters: SlotRoster[]; withoutSlot:
   const rosters = CLASS_SLOTS.map((slot) => {
     const students = input.students
       .filter((student) => student.active && last.get(student.id)?.groupId === slot.id
-        && (follows(student.id, slot, now) || follows(student.id, slot, later)))
+        && (isFree(student.id) || follows(student.id, slot, now) || follows(student.id, slot, later)))
       .map(({ active: _active, ...student }): SlotStudent => ({
         ...student,
         status: statusOf(student.id, slot),

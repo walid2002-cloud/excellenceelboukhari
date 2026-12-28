@@ -9,7 +9,7 @@ import {
   type SharePolicy,
 } from "@/lib/domain/billing";
 import { CAISSE_START, computeCaisse, SALARY_CATEGORY_CODE, type CaisseSummary } from "@/lib/domain/caisse";
-import { CLASS_SLOTS, mainGroupId, slotById } from "@/lib/domain/class-slots";
+import { CLASS_SLOTS, freeSubject, mainGroupId, slotById } from "@/lib/domain/class-slots";
 import { slotRosters } from "@/lib/domain/slot-roster";
 import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
 import { doubleStudents, type DoubleStudent, type PaidRecord } from "@/lib/domain/doubles";
@@ -177,6 +177,8 @@ export type StudentListItem = {
   /** Groupe d'horaire choisi (SVT 2BAC), s'il y en a un. */
   slotId: string | null;
   paymentStatus: InstallmentStatus | "none";
+  /** Il étudie gratuitement dans la classe du propriétaire. */
+  free: boolean;
 };
 
 export async function listStudents(
@@ -231,6 +233,7 @@ export async function listStudents(
       .join(" · ");
     const slotId = (list(row.group_members).find((member) => member.left_on == null && slotById(member.group_id))?.group_id as string | undefined) ?? null;
     const level = row.level as Level;
+    const freeCode = freeSubject({ levelCode: level.code, enrollments: list(row.enrollments).length, inClass: list(row.group_members).some((member) => member.left_on == null) });
     const monthly = open.reduce((sum, enrollment) => sum + (enrollment.monthly_amount_dh as number), 0);
     const { paid, status: paymentStatus } = monthBalance({
       month,
@@ -249,8 +252,9 @@ export async function listStudents(
       parentName: row.parent_name as string | null,
       parentPhone: row.parent_phone as string | null,
       level,
-      formula: open.map((enrollment) => enrollment.plan?.name).filter(Boolean).join(" · ") || "Aucune formule",
-      subjects: subjectNames.join(" · ") || "—",
+      formula: open.map((enrollment) => enrollment.plan?.name).filter(Boolean).join(" · ") || freeCode || "Aucune formule",
+      subjects: subjectNames.join(" · ") || freeCode || "—",
+      free: Boolean(freeCode),
       monthly,
       paid,
       slotId,
@@ -312,6 +316,8 @@ export type FutureStudentChange = {
 };
 
 export type StudentFile = {
+  /** Matière suivie gratuitement (classe du propriétaire), sinon null. */
+  freeSubject: string | null;
   id: string;
   firstName: string;
   lastName: string;
@@ -505,7 +511,10 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
     agg.overpayment = Math.max(0, balance.paid - balance.due);
   }
 
+  const freeCode = freeSubject({ levelCode: (row.level as Level).code, enrollments: enrollmentList.length, inClass: list(memberships).length > 0 });
+
   return {
+    freeSubject: freeCode,
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
@@ -2221,17 +2230,19 @@ export async function getSlotRosters(db: Db, today: string): Promise<ReturnType<
     allRows((a, b) => db.from("group_members").select("id, student_id, group_id, joined_on, left_on").in("group_id", CLASS_SLOTS.map((slot) => slot.id)).order("id").range(a, b)),
     allRows((a, b) => db.from("enrollments")
       .select("id, student_id, start_month, end_month, plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))")
-      .or(`end_month.is.null,end_month.gte.${month}`).order("id").range(a, b)),
+      .order("id").range(a, b)),
     allRows((a, b) => db.from("installments").select("id, student_id, period_month, amount_due_dh, payments(amount_dh, voided_at, paid_on)").gte("period_month", month).order("id").range(a, b)),
   ]);
+  const paying = new Set(enrollments.map((row) => row.student_id as string));
   return slotRosters({
     month,
+    free: new Set(members.map((row) => row.student_id as string).filter((id) => !paying.has(id))),
     students: students.map((row) => ({
       id: row.id, name: [row.last_name, row.first_name].filter(Boolean).join(" "), phone: row.student_phone || null, parentPhone: row.parent_phone || null,
       hasPhoto: Boolean(row.photo_path), active: row.status === "active",
     })),
     members: members.map((row) => ({ studentId: row.student_id, groupId: row.group_id, joinedOn: row.joined_on, leftOn: row.left_on })),
-    enrollments: enrollments.map((row) => ({
+    enrollments: enrollments.filter((row) => !row.end_month || row.end_month >= month).map((row) => ({
       studentId: row.student_id, levelCode: row.plan?.level?.code ?? "", startMonth: row.start_month, endMonth: row.end_month,
       subjects: list(row.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
     })),
