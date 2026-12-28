@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Search } from "lucide-react";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
 import { parseWijdane, writeWijdane, type WijdaneGroup } from "@/lib/domain/wijdane";
-import { saveWijdane } from "@/lib/wijdane-actions";
+import { fillWijdane, saveWijdane } from "@/lib/wijdane-actions";
 
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[أإآ]/g, "ا").toLowerCase();
 const initials = (name: string) => name.split(" ").slice(0, 2).map((word) => word[0]).join("\u200c ");
@@ -16,6 +16,18 @@ function Editor({ groups, onClose }: { groups: WijdaneGroup[]; onClose: () => vo
   const [text, setText] = useState(() => (groups.length ? writeWijdane(groups) : ""));
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const [filling, startFilling] = useTransition();
+  // Le lien « #cle=… » enregistre la première liste tout seul.
+  useEffect(() => {
+    const key = /^#cle=([0-9a-f]+)$/.exec(window.location.hash)?.[1];
+    if (!key || groups.length > 0) return;
+    startFilling(async () => {
+      const result = await fillWijdane(key).catch(() => ({ error: "الليستة ما تسجلاتش. عاود." }));
+      if (result.error) return setError(result.error);
+      window.history.replaceState(null, "", window.location.pathname);
+      router.refresh();
+    });
+  }, [groups.length, router]);
   const read = useMemo(() => parseWijdane(text), [text]);
   const save = () => startSaving(async () => {
     const result = await saveWijdane(text).catch(() => ({ error: "الليستة ما تسجلاتش. عاود." }));
@@ -25,7 +37,7 @@ function Editor({ groups, onClose }: { groups: WijdaneGroup[]; onClose: () => vo
   });
   return (
     <section className="ch-block wj-edit">
-      <h2>{groups.length ? "بدّل الليستة" : "حط الليستة ديال التلامذ"}</h2>
+      <h2>{filling ? "كندخلو السميات…" : groups.length ? "بدّل الليستة" : "حط الليستة ديال التلامذ"}</h2>
       <p id="wj-help">كل سمية فسطر. باش تبدا كروب جديد، كتب « الكروب 2 » بوحدها فسطر.</p>
       <textarea value={text} onChange={(event) => { setText(event.target.value); setError(null); }} rows={12} aria-label="السميات" aria-describedby="wj-help" />
       <p className="wj-count" aria-live="polite">
@@ -33,7 +45,7 @@ function Editor({ groups, onClose }: { groups: WijdaneGroup[]; onClose: () => vo
       </p>
       {error ? <p className="wj-error" role="alert">{error}</p> : null}
       <div className="wj-actions">
-        <button type="button" className="ch-more" disabled={saving || read.length === 0} onClick={save}>{saving ? "كنسجلو…" : "سجّل الليستة"}</button>
+        <button type="button" className="ch-more" disabled={saving || filling || read.length === 0} onClick={save}>{saving ? "كنسجلو…" : "سجّل الليستة"}</button>
         {groups.length ? <button type="button" className="wj-plain" disabled={saving} onClick={onClose}>بلاش</button> : null}
       </div>
     </section>
