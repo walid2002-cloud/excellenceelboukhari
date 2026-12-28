@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Crown, FileDown, GraduationCap, LogOut, Wallet } from "lucide-react";
+import { CentreSwitch } from "@/components/centre-switch";
 import { PartyCard } from "@/components/chouf-motion";
 import { CountUp } from "@/components/count-up";
 import { InView } from "@/components/in-view";
@@ -169,7 +170,6 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
 
   return (
     <main className="ch-page ch-show" dir="rtl" lang="ar-MA">
-      <div className="ch-sky" aria-hidden="true"><i /><i /><i /><i /><i /></div>
       <RefreshOnReturn today={today} />
       <header className="ch-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -177,6 +177,14 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
         <h1>السلام خويا، ميسي ديال SVT <span className="ch-wave">👋</span></h1>
         {isAdmin ? <Link href="/" className="ch-back"><ArrowRight size={20} aria-hidden="true" /> رجع</Link> : null}
       </header>
+      <CentreSwitch current="excellence" />
+      <nav className="cs-jump" aria-label="سير لـ">
+        <a href="#ch-day">النهار</a>
+        <a href="#ch-month">الشهر</a>
+        <a href="#ch-all">الربح</a>
+        <a href="#ch-slots">الكروبات</a>
+        <a href="#ch-profs">الأساتذة</a>
+      </nav>
 
       <TodayCard overview={overview} day={day} yesterday={yesterday} show />
 

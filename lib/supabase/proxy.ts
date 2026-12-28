@@ -28,7 +28,7 @@ function allowed(role: Role, pathname: string): boolean {
   }
   // Compte « voir seulement » en darija : une seule page, ses PDF et ses photos, rien d'autre.
   if (role === "viewer") {
-    return pathname === "/chouf" || pathname.startsWith("/chouf/pdf/") || pathname.startsWith("/chouf/photo/");
+    return pathname === "/chouf" || pathname === "/chouf/wijdane" || pathname.startsWith("/chouf/pdf/") || pathname.startsWith("/chouf/photo/");
   }
   if (pathname.startsWith("/chouf")) {
     return role === "admin";

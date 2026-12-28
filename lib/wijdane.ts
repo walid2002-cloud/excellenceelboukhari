@@ -1,0 +1,34 @@
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { WijdaneGroup } from "@/lib/domain/wijdane";
+
+// Un fichier privé à part : ces élèves n'entrent dans aucune table du centre, et leurs noms ne sont pas dans le code (dépôt public).
+const BUCKET = "wijdane";
+const FILE = "eleves.json";
+
+const isMissing = (error: { message?: string; status?: number; statusCode?: string }) =>
+  String(error.statusCode ?? error.status) === "404" || /not.?found/i.test(error.message ?? "");
+
+/** La liste enregistrée ; vide si rien n'est encore enregistré. Une panne lève une erreur. */
+export async function readWijdane(): Promise<WijdaneGroup[]> {
+  const { data, error } = await createAdminClient().storage.from(BUCKET).download(FILE, { cacheNonce: String(Date.now()) });
+  if (error) {
+    if (isMissing(error)) return [];
+    throw new Error(error.message);
+  }
+  return (JSON.parse(await data.text()) as { groups: WijdaneGroup[] }).groups;
+}
+
+export async function writeWijdaneFile(groups: WijdaneGroup[]): Promise<boolean> {
+  const storage = createAdminClient().storage;
+  const body = new Blob([JSON.stringify({ groups })], { type: "application/json" });
+  const save = () => storage.from(BUCKET).upload(FILE, body, { upsert: true, cacheControl: "0", contentType: "application/json" });
+  const first = await save();
+  if (!first.error) return true;
+  if (!isMissing(first.error)) return false;
+  // Première fois : le dossier privé n'existe pas encore.
+  const created = await storage.createBucket(BUCKET, { public: false });
+  if (created.error) return false;
+  return !(await save()).error;
+}
