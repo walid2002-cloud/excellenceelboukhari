@@ -26,9 +26,17 @@ export async function writeWijdaneFile(groups: WijdaneGroup[]): Promise<boolean>
   const save = () => storage.from(BUCKET).upload(FILE, body, { upsert: true, cacheControl: "0", contentType: "application/json" });
   const first = await save();
   if (!first.error) return true;
-  if (!isMissing(first.error)) return false;
+  if (!isMissing(first.error)) {
+    console.error("Wijdane, enregistrement :", first.error.message);
+    return false;
+  }
   // Première fois : le dossier privé n'existe pas encore.
   const created = await storage.createBucket(BUCKET, { public: false });
-  if (created.error) return false;
-  return !(await save()).error;
+  if (created.error && !/exist/i.test(created.error.message)) {
+    console.error("Wijdane, dossier :", created.error.message);
+    return false;
+  }
+  const second = await save();
+  if (second.error) console.error("Wijdane, enregistrement :", second.error.message);
+  return !second.error;
 }

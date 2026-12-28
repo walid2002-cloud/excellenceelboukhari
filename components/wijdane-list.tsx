@@ -11,23 +11,42 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").r
 const initials = (name: string) => name.split(" ").slice(0, 2).map((word) => word[0]).join("\u200c ");
 const total = (groups: WijdaneGroup[]) => groups.reduce((sum, group) => sum + group.length, 0);
 
+/** La clé dans un lien ou un code collé. */
+const keyIn = (value: string) => /(?:^|cle=)\s*([0-9a-f]{32})\b/.exec(value.trim())?.[1];
+
 function Editor({ groups, onClose }: { groups: WijdaneGroup[]; onClose: () => void }) {
   const router = useRouter();
   const [text, setText] = useState(() => (groups.length ? writeWijdane(groups) : ""));
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [filling, startFilling] = useTransition();
-  // Le lien « #cle=… » enregistre la première liste tout seul.
+  const fill = (key: string) => startFilling(async () => {
+    setError(null);
+    const result = await fillWijdane(key).catch(() => ({ error: "الليستة ما تسجلاتش. عاود." }));
+    if (result.error) return setError(result.error);
+    window.history.replaceState(null, "", window.location.pathname);
+    router.refresh();
+  });
+  // Le lien « #cle=… » enregistre la première liste tout seul, même si la page était déjà ouverte.
+  const empty = groups.length === 0;
   useEffect(() => {
-    const key = /^#cle=([0-9a-f]+)$/.exec(window.location.hash)?.[1];
-    if (!key || groups.length > 0) return;
-    startFilling(async () => {
-      const result = await fillWijdane(key).catch(() => ({ error: "الليستة ما تسجلاتش. عاود." }));
-      if (result.error) return setError(result.error);
-      window.history.replaceState(null, "", window.location.pathname);
-      router.refresh();
-    });
-  }, [groups.length, router]);
+    if (!empty) return;
+    const open = () => {
+      const key = keyIn(window.location.hash);
+      if (key) fill(key);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empty]);
+  // Le code (ou le lien) collé dans la case marche aussi.
+  const change = (value: string) => {
+    setError(null);
+    const key = empty ? keyIn(value) : undefined;
+    setText(key ? "" : value);
+    if (key) fill(key);
+  };
   const read = useMemo(() => parseWijdane(text), [text]);
   const save = () => startSaving(async () => {
     const result = await saveWijdane(text).catch(() => ({ error: "الليستة ما تسجلاتش. عاود." }));
@@ -39,7 +58,7 @@ function Editor({ groups, onClose }: { groups: WijdaneGroup[]; onClose: () => vo
     <section className="ch-block wj-edit">
       <h2>{filling ? "كندخلو السميات…" : groups.length ? "بدّل الليستة" : "حط الليستة ديال التلامذ"}</h2>
       <p id="wj-help">كل سمية فسطر. باش تبدا كروب جديد، كتب « الكروب 2 » بوحدها فسطر.</p>
-      <textarea value={text} onChange={(event) => { setText(event.target.value); setError(null); }} rows={12} aria-label="السميات" aria-describedby="wj-help" />
+      <textarea value={text} disabled={filling} onChange={(event) => change(event.target.value)} rows={12} aria-label="السميات" aria-describedby="wj-help" />
       <p className="wj-count" aria-live="polite">
         {read.length ? `غيتسجلو ${studentsInDarija(total(read))}: ${read.map((group, index) => `الكروب ${index + 1} فيه ${group.length}`).join("، ")}` : "مازال ما كاين حتى سمية."}
       </p>

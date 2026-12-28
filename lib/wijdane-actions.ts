@@ -14,6 +14,9 @@ export async function saveWijdane(text: string): Promise<{ ok?: string; error?: 
   if (count === 0) return { error: "ما لقينا حتى سمية. حط السميات، كل وحدة فسطر." };
   if (count > MAX_STUDENTS) return { error: `بزاف ديال السميات. الحد هو ${MAX_STUDENTS}.` };
   if (!(await writeWijdaneFile(groups).catch(() => false))) return { error: "الليستة ما تسجلاتش. عاود." };
+  // On relit : « enregistré » seulement si la liste est vraiment là.
+  const saved = await readWijdane().catch(() => []);
+  if (saved.length === 0) return { error: "الليستة تصيفطات ولكن ما لقيناهاش من بعد. عاود." };
   revalidatePath("/chouf/wijdane");
   return { ok: "الليستة تسجلات." };
 }
