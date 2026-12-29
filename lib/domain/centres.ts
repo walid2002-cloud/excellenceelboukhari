@@ -72,6 +72,11 @@ export function cleanPhone(value: string): string | null {
 }
 
 export const cleanName = (value: string): string => value.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+/** Le nom qu'un élève écrit lui-même : prénom et nom, avec des lettres. Null sinon. */
+export function fullName(value: string): string | null {
+  const name = cleanName(value);
+  return /^[\p{L}\p{M}'’.\- ]+$/u.test(name) && name.split(" ").filter((word) => /\p{L}/u.test(word)).length >= 2 ? name : null;
+}
 /** Pour comparer deux noms : sans accents ni variantes de lettres. */
 export const plainName = (value: string): string =>
   value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim().toLowerCase();

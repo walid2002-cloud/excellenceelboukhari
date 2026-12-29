@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
 import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, setPhoto, setValue, type Access, type Opened } from "@/lib/centres";
-import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
+import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, fullName, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -78,6 +78,36 @@ export async function saveStudent(access: Access, studentId: string, name: strin
     if (cleanPhone(own) !== student.phone) await setValue(centreId, student.id, "s", encodePhone(cleanPhone(own)));
     if (cleanPhone(parent) !== student.parentPhone) await setValue(centreId, student.id, "p", encodePhone(cleanPhone(parent)));
     return { ok: "تسجّل." };
+  });
+}
+
+const NAME_RULE: Result = { error: "كتب السمية والكنية بالحروف." };
+const TAKEN: Result = { error: "هاد السمية كاينة ديجا. قلّب عليها فالليستة." };
+
+/** Un élève absent de la liste s'ajoute lui-même. */
+export async function joinCentre(access: Access, name: string): Promise<Result> {
+  return run(access, ALL, async (centreId) => {
+    const clean = fullName(String(name ?? ""));
+    if (!clean) return NAME_RULE;
+    const known = await centreStudents(centreId);
+    if (known.some((student) => plainName(student.name) === plainName(clean))) return TAKEN;
+    if (known.length >= MAX_STUDENTS) return { error: `الحد هو ${MAX_STUDENTS} تلميذ.` };
+    const [id] = await addNames(centreId, [{ name: clean, check: false }]);
+    return { ok: "تزادت السمية ديالك.", id };
+  });
+}
+
+/** L'élève corrige son nom, par exemple pour l'écrire en français. */
+export async function renameStudent(access: Access, studentId: string, name: string): Promise<Result> {
+  return run(access, ALL, async (centreId) => {
+    const clean = fullName(String(name ?? ""));
+    if (!clean) return NAME_RULE;
+    const known = await centreStudents(centreId);
+    const student = known.find((item) => item.id === String(studentId));
+    if (!student) return GONE;
+    if (known.some((item) => item.id !== student.id && plainName(item.name) === plainName(clean))) return TAKEN;
+    await setValue(centreId, student.id, "n", encodeName(clean));
+    return { ok: "السمية تبدلات." };
   });
 }
 

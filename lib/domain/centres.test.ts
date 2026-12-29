@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cleanPhone, encodeName, encodeOption, isPassword, latest, loginEmail, makeSlug, plainPassword, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
+import { cleanPhone, encodeName, encodeOption, fullName, isPassword, latest, loginEmail, makeSlug, plainPassword, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
 
 const T = 1767000000000;
 const n = (at: number, id: string, name: string, check = false) => recordFile(T + at, id, "n", encodeName(name, check));
@@ -49,4 +49,8 @@ it("garde l'option de l'élève : SVT, PC ou rien", () => {
   const option = (at: number, value: string) => recordFile(T + at, "student01", "o", value);
   const read = (...files: string[]) => toStudents([n(1, "student01", "أمل"), ...files])[0].option;
   expect([read(), read(option(2, encodeOption("svt"))), read(option(2, "svt"), option(3, "pc")), read(option(2, "pc"), option(3, encodeOption(null))), read(option(2, "autre"))]).toEqual([null, "svt", "pc", null, null]);
+});
+
+it("demande prénom et nom, en arabe ou en français", () => {
+  expect(["  Prénom   D'Essai ", "تجربة التلميذ", "seul", "Test 123", "x@y z", ""].map(fullName)).toEqual(["Prénom D'Essai", "تجربة التلميذ", null, null, null, null]);
 });

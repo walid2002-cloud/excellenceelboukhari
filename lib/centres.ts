@@ -132,12 +132,14 @@ export const changePassword = (id: string, role: CentreRole, chosen?: string) =>
   write(CONFIG, id, role === "staff" ? "k" : "e", seal(chosen ?? newPassword(role === "staff" ? STAFF_GROUPS : STUDENT_GROUPS)));
 export const hideCentre = (id: string) => write(CONFIG, id, "x", "1");
 
-export async function addNames(centreId: string, names: { name: string; check: boolean }[], option: StudentOption | null = null): Promise<void> {
+export async function addNames(centreId: string, names: { name: string; check: boolean }[], option: StudentOption | null = null): Promise<string[]> {
   const at = Date.now();
+  const ids = names.map((_, index) => `${at.toString(36)}${index.toString(36).padStart(3, "0")}${randomBytes(2).toString("hex")}`);
   await putAll(studentsFolder(centreId), names.flatMap(({ name, check }, index) => {
-    const id = `${at.toString(36)}${index.toString(36).padStart(3, "0")}${randomBytes(2).toString("hex")}`;
+    const id = ids[index];
     return [...(option ? [recordFile(at, id, "o", encodeOption(option))] : []), recordFile(at, id, "n", encodeName(name, check))];
   }));
+  return ids;
 }
 export const setValue = (centreId: string, studentId: string, kind: "n" | "s" | "p" | "o", value: string) => write(studentsFolder(centreId), studentId, kind, value);
 

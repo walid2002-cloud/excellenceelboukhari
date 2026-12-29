@@ -37,10 +37,10 @@
 .ct-add label { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 700; }
 .ct-add > .ct-link { justify-self: start; }
 .ct-add > .ct-msg { grid-column: 1 / -1; }
-.ct-add input, .ct-add textarea, .ct-edit input, .ct-me input, .ct-rename input { width: 100%; min-height: 54px; padding: 0 16px; border: 2px solid var(--line); border-radius: 16px; background: #fbfbff; color: var(--ink); font: inherit; font-size: 19px; }
+.ct-add input, .ct-add textarea, .ct-edit input, .ct-me input, .ct-name input, .ct-rename input { width: 100%; min-height: 54px; padding: 0 16px; border: 2px solid var(--line); border-radius: 16px; background: #fbfbff; color: var(--ink); font: inherit; font-size: 19px; }
 .ct-add textarea { padding: 14px 16px; line-height: 1.7; }
 .ct input[dir="ltr"] { text-align: left; }
-.ct-add :is(input, textarea):focus, .ct-edit input:focus, .ct-me input:focus, .ct-rename input:focus { border-color: var(--c); outline: 0; }
+.ct-add :is(input, textarea):focus, .ct-edit input:focus, .ct-me input:focus, .ct-name input:focus, .ct-rename input:focus { border-color: var(--c); outline: 0; }
 .ct-main, .ct-plain, .ct-danger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 0 24px; border: 2px solid transparent; border-radius: 16px; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; transition: transform .15s; }
 .ct-main { background: var(--c); color: #fff; }
 .ct-plain { border-color: var(--line); background: #fff; color: var(--ink); }
@@ -149,3 +149,9 @@
 .ct-filters button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--tint); color: var(--c); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .ct-filters button[aria-pressed="true"] { background: var(--c); color: #fff; }
 .ct-filters b { margin-inline-start: 4px; font-weight: 800; }
+
+.ct-my-name { display: grid; justify-items: center; text-align: center; }
+.ct-join { width: 100%; margin-bottom: 8px; border-color: var(--c); color: var(--c); }
+.ct-name { display: grid; gap: 8px; width: 100%; margin-bottom: 10px; padding: 16px; border-radius: 20px; background: var(--tint); }
+.ct-name label { display: grid; gap: 6px; font-size: 18px; font-weight: 700; }
+.ct-name .ct-link { justify-self: center; }

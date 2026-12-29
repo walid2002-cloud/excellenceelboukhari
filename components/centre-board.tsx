@@ -2,11 +2,11 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ImageOff, Phone, Search, Trash2, UserPlus } from "lucide-react";
+import { Check, ChevronDown, ImageOff, Pencil, Phone, Search, Trash2, UserPlus } from "lucide-react";
 import { Face, PhotoButton } from "@/components/centre-photo";
 import { KeepFresh } from "@/components/keep-fresh";
 import { OptionButtons, OptionPicker } from "@/components/option-picker";
-import { addStudents, deletePhoto, deleteStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
+import { addStudents, deletePhoto, deleteStudent, joinCentre, renameStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
 import { plainName, type CentreStudent, type StudentOption } from "@/lib/domain/centres";
 import { phoneToTelHref } from "@/lib/domain/teachers";
@@ -154,6 +154,33 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
   );
 }
 
+/** Un champ pour un nom : s'ajouter à la liste, ou corriger le sien. */
+function NameForm({ start, label, action, save, onDone, onCancel }: {
+  start: string; label: string; action: string; save: (name: string) => Promise<Result>; onDone: (result: Result) => void; onCancel: () => void;
+}) {
+  const [name, setName] = useState(start);
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  return (
+    <form className="ct-name" onSubmit={(event) => {
+      event.preventDefault();
+      if (!name.trim() || saving) return;
+      startSaving(async () => {
+        const next = await save(name).catch(() => LOST);
+        if (next.error) setResult(next);
+        else onDone(next);
+      });
+    }}>
+      <label>{label}
+        <input value={name} onChange={(event) => setName(event.target.value)} dir="auto" maxLength={60} autoComplete="off" autoCapitalize="words" placeholder="السمية والكنية" autoFocus />
+      </label>
+      <Message result={result} />
+      <button type="submit" className="ct-main" disabled={saving || !name.trim()}>{saving ? "كنسجلو…" : action}</button>
+      <button type="button" className="ct-link" disabled={saving} onClick={onCancel}>بلاش</button>
+    </form>
+  );
+}
+
 export type SpaceStudent = { id: string; name: string; photo: string | null; option: StudentOption | null; hasPhone: boolean; hasParent: boolean };
 
 /** L'espace des élèves : trouver son nom, mettre sa photo et son numéro. Les numéros des autres n'arrivent jamais ici. */
@@ -162,6 +189,8 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [me, setMe] = useState<string | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [nameResult, setNameResult] = useState<Result | null>(null);
   const [phone, setPhone] = useState("");
   const [parent, setParent] = useState("");
   const [optionResult, setOptionResult] = useState<Result | null>(null);
@@ -171,6 +200,8 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
   const student = students.find((item) => item.id === me);
   const choose = (id: string | null) => {
     setMe(id);
+    setNaming(false);
+    setNameResult(null);
     setPhone("");
     setParent("");
     setOptionResult(null);
@@ -192,7 +223,16 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
     return (
       <section className="ct-card ct-me">
         <Face base={base} photo={student.photo} big />
-        <h2><bdi>{student.name}</bdi></h2>
+        {naming ? (
+          <NameForm start={student.name} label="السمية ديالك (بالفرونسي ولا بالعربية)" action="سجّل السمية" save={(name) => renameStudent(access, student.id, name)}
+            onDone={(result) => { setNaming(false); setNameResult(result); router.refresh(); }} onCancel={() => setNaming(false)} />
+        ) : (
+          <div className="ct-my-name">
+            <h2><bdi>{student.name}</bdi></h2>
+            <button type="button" className="ct-link" onClick={() => { setNaming(true); setNameResult(null); }}><Pencil size={18} aria-hidden="true" /> بدّل السمية</button>
+            <Message result={nameResult} />
+          </div>
+        )}
         <PhotoButton access={access} studentId={student.id} has={Boolean(student.photo)} onDone={(result) => { setPhotoResult(result); if (result.ok) router.refresh(); }} />
         <Message result={photoResult} />
         <div className="ct-me-option">
@@ -224,7 +264,11 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
         <Search size={22} aria-hidden="true" />
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="كتب السمية ديالك" aria-label="كتب السمية ديالك" autoComplete="off" />
       </label>
-      {shown.length === 0 ? <p className="ct-empty">ما لقيناش هاد السمية. سول الادمين ديالكم يزيدك.</p> : (
+      {naming ? (
+        <NameForm start={query} label="السمية ديالك (بالفرونسي ولا بالعربية)" action="زيد سميتي" save={(name) => joinCentre(access, name)}
+          onDone={(result) => { choose(result.id ?? null); setNameResult(result); router.refresh(); }} onCancel={() => setNaming(false)} />
+      ) : <button type="button" className="ct-plain ct-join" onClick={() => setNaming(true)}><UserPlus size={22} aria-hidden="true" /> ما لقيتيش سميتك؟ زيدها</button>}
+      {shown.length === 0 ? <p className="ct-empty">ما لقيناش هاد السمية فالليستة.</p> : (
         <ul className="ct-list ct-pick">
           {shown.map((item) => (
             <li key={item.id}>
