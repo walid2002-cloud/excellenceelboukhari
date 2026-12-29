@@ -17,6 +17,13 @@
 .ct-go { position: absolute; top: 26px; left: 22px; }
 .ct-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; padding: 26px; border-radius: 28px; background: linear-gradient(130deg, var(--c), var(--c2)); color: #fff; }
 .ch-show .ct-hero h1 { margin: 0; color: #fff; font-size: clamp(27px, 6vw, 42px); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.ct-hero > div { flex: 1; min-width: 0; }
+.ct-tools { display: flex; flex: none; gap: 8px; }
+.ct-exit { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 48px; padding: 0 16px; border: 2px solid #f3c3ba; border-radius: 14px; background: #fff; color: #a12a14; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: transform .15s, background .15s; }
+.ct-exit:hover { background: #ffeae6; }
+.ct-exit:active { transform: scale(.96); }
+.ct-exit:disabled { opacity: .7; cursor: default; }
+.ct-hero .ct-exit-form { flex: none; }
 .ct-hero p { margin: 2px 0 0; font-size: 19px; color: #fff; }
 
 .ct-card, .ct-add { margin-bottom: 16px; padding: 22px; border-radius: 26px; background: #fff; box-shadow: 0 12px 34px -26px rgb(27 23 100 / 50%); }
@@ -109,7 +116,9 @@
   .ct-card, .ct-add { padding: 18px 14px; }
   .ct-stats dt { font-size: 14px; }
   .ct-stats dd { font-size: 29px; }
-  .ct-hero { padding: 20px 18px; }
+  .ct-hero { flex-wrap: wrap; gap: 14px; padding: 20px 18px; }
+  .ct-hero .ct-exit-form { flex: 1 0 100%; }
+  .ct-tools { flex-direction: column; }
   .ct-row { gap: 10px; }
   .ct-number { display: none; }
   .ct-face:not(.is-big) { width: 52px; height: 52px; }

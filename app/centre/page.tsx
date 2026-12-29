@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogOut, School } from "lucide-react";
+import { School } from "lucide-react";
 import { CentreBoard, CentreSpace } from "@/components/centre-board";
+import { ExitButton } from "@/components/exit-button";
 import { logoutCentre } from "@/lib/centre-actions";
 import { centreStudents, openCentre } from "@/lib/centres";
 
@@ -21,13 +22,11 @@ export default async function CentrePage() {
           <h1><bdi>{centre.name}</bdi></h1>
           <p>{role === "staff" ? "الليستة ديال التلامذ" : "حط التصويرة والنمرة ديالك"}</p>
         </div>
+        <ExitButton action={logoutCentre} />
       </header>
       {role === "staff" ? <CentreBoard access={{ by: "centre" }} students={students} base="/centre/photo" /> : (
         <CentreSpace base="/centre/photo" students={students.map(({ id, name, photo, phone, parentPhone }) => ({ id, name, photo, hasPhone: Boolean(phone), hasParent: Boolean(parentPhone) }))} />
       )}
-      <form action={logoutCentre} className="ch-exit">
-        <button type="submit"><LogOut size={18} aria-hidden="true" /> خرج</button>
-      </form>
     </main>
   );
 }
