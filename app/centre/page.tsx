@@ -20,12 +20,12 @@ export default async function CentrePage() {
         <span className="ct-badge" aria-hidden="true"><School /></span>
         <div>
           <h1><bdi>{centre.name}</bdi></h1>
-          <p>{role === "staff" ? "الليستة ديال التلامذ" : "حط التصويرة والنمرة ديالك"}</p>
+          <p>{role === "staff" ? "الليستة ديال التلامذ" : "دير التصويرة، Option والنمرة ديالك"}</p>
         </div>
         <ExitButton action={logoutCentre} />
       </header>
       {role === "staff" ? <CentreBoard access={{ by: "centre" }} students={students} base="/centre/photo" /> : (
-        <CentreSpace base="/centre/photo" students={students.map(({ id, name, photo, phone, parentPhone }) => ({ id, name, photo, hasPhone: Boolean(phone), hasParent: Boolean(parentPhone) }))} />
+        <CentreSpace base="/centre/photo" students={students.map(({ id, name, photo, option, phone, parentPhone }) => ({ id, name, photo, option, hasPhone: Boolean(phone), hasParent: Boolean(parentPhone) }))} />
       )}
     </main>
   );

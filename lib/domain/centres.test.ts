@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { cleanPhone, encodeName, isPassword, latest, loginEmail, makeSlug, plainPassword, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
+import { cleanPhone, encodeName, encodeOption, isPassword, latest, loginEmail, makeSlug, plainPassword, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
 
 const T = 1767000000000;
 const n = (at: number, id: string, name: string, check = false) => recordFile(T + at, id, "n", encodeName(name, check));
 
 it("garde la dernière valeur de chaque information", () => {
   const files = [n(1, "student01", "أمل"), n(5, "student01", "أمل تجربة", true), recordFile(T + 2, "student01", "s", "0612345678"), recordFile(T + 3, "student01", "f", "jpg")];
-  expect(toStudents(files.reverse())).toEqual([{ id: "student01", name: "أمل تجربة", check: true, phone: "0612345678", parentPhone: null, photo: `${T + 3}-student01` }]);
+  expect(toStudents(files.reverse())).toEqual([{ id: "student01", name: "أمل تجربة", check: true, phone: "0612345678", parentPhone: null, option: null, photo: `${T + 3}-student01` }]);
 });
 
 it("efface la photo, le numéro et l'élève", () => {
@@ -43,4 +43,10 @@ it("donne une adresse à chaque centre et la relit", () => {
 it("accepte un mot de passe simple choisi à la main", () => {
   expect(plainPassword(" Exemple ٧ 8 ")).toBe("exemple78");
   expect(["exemple78", "court", "كلمةالسر", "a/../../b"].map(isPassword)).toEqual([true, false, false, false]);
+});
+
+it("garde l'option de l'élève : SVT, PC ou rien", () => {
+  const option = (at: number, value: string) => recordFile(T + at, "student01", "o", value);
+  const read = (...files: string[]) => toStudents([n(1, "student01", "أمل"), ...files])[0].option;
+  expect([read(), read(option(2, encodeOption("svt"))), read(option(2, "svt"), option(3, "pc")), read(option(2, "pc"), option(3, encodeOption(null))), read(option(2, "autre"))]).toEqual([null, "svt", "pc", null, null]);
 });

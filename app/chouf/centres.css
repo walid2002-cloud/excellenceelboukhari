@@ -132,3 +132,20 @@
   .ct-centres li:nth-child(2) { animation-delay: .07s; }
   .ct-centres li:nth-child(n+3) { animation-delay: .14s; }
 }
+
+/* Option SVT ou PC : la feuille verte et l'atome bleu, avec leur nom. */
+.ct-option { display: inline-flex; gap: 6px; margin-top: 4px; }
+.ct-option button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; padding: 0 13px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--soft); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+.ct-option button:active { transform: scale(.95); }
+.ct-option [data-option="svt"][aria-pressed="true"] { border-color: #0a6b45; background: #0a6b45; color: #fff; }
+.ct-option [data-option="pc"][aria-pressed="true"] { border-color: #2450b8; background: #2450b8; color: #fff; }
+.ct-option.is-big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ct-option.is-big button { flex-direction: column; min-height: 92px; border-radius: 20px; font-size: 19px; }
+.ct-me-option { width: 100%; text-align: center; }
+.ct-me-option h3 { margin: 0 0 8px; font-size: 21px; font-weight: 700; }
+.ct-add-option { display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+.ct-add-option .ct-option { margin: 0; }
+.ct-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.ct-filters button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--tint); color: var(--c); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.ct-filters button[aria-pressed="true"] { background: var(--c); color: #fff; }
+.ct-filters b { margin-inline-start: 4px; font-weight: 800; }

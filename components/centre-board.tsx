@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ImageOff, Phone, Search, Trash2, UserPlus } from "lucide-react";
 import { Face, PhotoButton } from "@/components/centre-photo";
 import { KeepFresh } from "@/components/keep-fresh";
+import { OptionButtons, OptionPicker } from "@/components/option-picker";
 import { addStudents, deletePhoto, deleteStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
-import { plainName, type CentreStudent } from "@/lib/domain/centres";
+import { plainName, type CentreStudent, type StudentOption } from "@/lib/domain/centres";
 import { phoneToTelHref } from "@/lib/domain/teachers";
 
 const spaced = (phone: string) => phone.replace(/(\d{2})(?=\d)/g, "$1 ");
@@ -22,10 +23,11 @@ function AddBox({ access }: { access: Access }) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [many, setMany] = useState(false);
+  const [option, setOption] = useState<StudentOption | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [saving, startSaving] = useTransition();
   const add = () => startSaving(async () => {
-    const next = await addStudents(access, text).catch(() => LOST);
+    const next = await addStudents(access, text, option).catch(() => LOST);
     setResult(next);
     if (next.error) return;
     setText("");
@@ -39,6 +41,10 @@ function AddBox({ access }: { access: Access }) {
       {many ? <textarea id="ct-new" rows={7} value={text} onChange={(event) => setText(event.target.value)} placeholder="كل سمية فسطر" />
         : <input id="ct-new" ref={input} value={text} onChange={(event) => setText(event.target.value)} placeholder="السمية الكاملة" autoComplete="off" maxLength={80} />}
       <button type="submit" className="ct-main" disabled={saving || !text.trim()}>{saving ? "كنزيدو…" : "زيد"}</button>
+      <div className="ct-add-option">
+        <span>Option</span>
+        <OptionButtons value={option} onPick={(next) => setOption(next === option ? null : next)} />
+      </div>
       <button type="button" className="ct-link" onClick={() => setMany(!many)}>{many ? "زيد غير واحد" : "زيد بزاف دقة وحدة"}</button>
       <Message result={result} />
     </form>
@@ -92,8 +98,10 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [gone, setGone] = useState<Result | null>(null);
+  const [filter, setFilter] = useState<StudentOption | "none" | null>(null);
   const wanted = plainName(query);
-  const shown = students.map((student, index) => ({ student, number: index + 1 })).filter(({ student }) => plainName(student.name).includes(wanted) || (wanted.length > 2 && student.phone?.includes(wanted)));
+  const shown = students.map((student, index) => ({ student, number: index + 1 })).filter(({ student }) => !filter || (student.option ?? "none") === filter)
+    .filter(({ student }) => plainName(student.name).includes(wanted) || (wanted.length > 2 && student.phone?.includes(wanted)));
   const count = (test: (student: CentreStudent) => unknown) => students.filter(test).length;
   return (
     <>
@@ -109,8 +117,13 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
           <Search size={22} aria-hidden="true" />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="قلّب على تلميذ" aria-label="قلّب على تلميذ" autoComplete="off" />
         </label>
+        <div className="ct-filters" role="group" aria-label="Option">
+          {([[null, "كاملين", students.length], ["svt", "SVT", count((student) => student.option === "svt")], ["pc", "PC", count((student) => student.option === "pc")], ["none", "ما ختاروش", count((student) => !student.option)]] as const).map(([id, label, total]) => (
+            <button key={label} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} <b>{total}</b></button>
+          ))}
+        </div>
         <Message result={gone} />
-        {shown.length === 0 ? <p className="ct-empty">{students.length ? "ما لقينا حتى تلميذ بهاد السمية." : "مازال ما كاين حتى تلميذ. زيد الأول من الفوق."}</p> : (
+        {shown.length === 0 ? <p className="ct-empty">{students.length ? (query ? "ما لقينا حتى تلميذ بهاد السمية." : "ما كاين حتى تلميذ هنا.") : "مازال ما كاين حتى تلميذ. زيد الأول من الفوق."}</p> : (
           <ol className="ct-list">
             {shown.map(({ student, number }) => {
               const phone = student.phone ?? student.parentPhone;
@@ -123,6 +136,7 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
                       <strong><bdi>{student.name}</bdi></strong>
                       {student.check ? <small className="is-check">تأكد من السمية</small> : null}
                       {phone && href ? <a href={href}><Phone size={15} aria-hidden="true" /> <bdi dir="ltr">{spaced(phone)}</bdi>{student.phone ? null : " (الوالدين)"}</a> : <small>ما كايناش النمرة</small>}
+                      <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} clearable onDone={(result) => setGone(result.error ? result : null)} />
                     </div>
                     <span className="ct-number">{number}</span>
                     <button type="button" className="ct-open" aria-expanded={open === student.id} aria-label={`بدّل ${student.name}`} onClick={() => { setOpen(open === student.id ? null : student.id); setGone(null); }}>
@@ -140,7 +154,7 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
   );
 }
 
-export type SpaceStudent = { id: string; name: string; photo: string | null; hasPhone: boolean; hasParent: boolean };
+export type SpaceStudent = { id: string; name: string; photo: string | null; option: StudentOption | null; hasPhone: boolean; hasParent: boolean };
 
 /** L'espace des élèves : trouver son nom, mettre sa photo et son numéro. Les numéros des autres n'arrivent jamais ici. */
 export function CentreSpace({ students, base }: { students: SpaceStudent[]; base: string }) {
@@ -150,6 +164,7 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
   const [me, setMe] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [parent, setParent] = useState("");
+  const [optionResult, setOptionResult] = useState<Result | null>(null);
   const [photoResult, setPhotoResult] = useState<Result | null>(null);
   const [phoneResult, setPhoneResult] = useState<Result | null>(null);
   const [saving, startSaving] = useTransition();
@@ -158,6 +173,7 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
     setMe(id);
     setPhone("");
     setParent("");
+    setOptionResult(null);
     setPhotoResult(null);
     setPhoneResult(null);
     setQuery("");
@@ -179,6 +195,11 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
         <h2><bdi>{student.name}</bdi></h2>
         <PhotoButton access={access} studentId={student.id} has={Boolean(student.photo)} onDone={(result) => { setPhotoResult(result); if (result.ok) router.refresh(); }} />
         <Message result={photoResult} />
+        <div className="ct-me-option">
+          <h3>شنو هي Option ديالك؟</h3>
+          <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} big onDone={setOptionResult} />
+          <Message result={optionResult} />
+        </div>
         <form onSubmit={(event) => { event.preventDefault(); savePhone(); }}>
           <label>النمرة ديالك {student.hasPhone ? <em><Check size={16} aria-hidden="true" /> مسجلة</em> : null}
             <input type="tel" dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={student.hasPhone ? "كتب نمرة جديدة إلا تبدلات" : "06 12 34 56 78"} autoComplete="off" />
@@ -210,7 +231,7 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
               <button type="button" onClick={() => choose(item.id)}>
                 <Face base={base} photo={item.photo} />
                 <strong><bdi>{item.name}</bdi></strong>
-                {item.photo && item.hasPhone ? <em><Check size={18} aria-hidden="true" /> سالا</em> : <span>باقي</span>}
+                {item.photo && item.hasPhone && item.option ? <em><Check size={18} aria-hidden="true" /> سالا</em> : <span>باقي</span>}
               </button>
             </li>
           ))}

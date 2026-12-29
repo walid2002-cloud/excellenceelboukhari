@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import { cookies } from "next/headers";
 import sharp from "sharp";
 import { requireViewer } from "@/lib/auth";
-import { encodeName, latest, makeSlug, plainPassword, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind } from "@/lib/domain/centres";
+import { encodeName, encodeOption, latest, makeSlug, plainPassword, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind, type StudentOption } from "@/lib/domain/centres";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serviceKey } from "@/lib/supabase/env";
 import { readWijdane } from "@/lib/wijdane";
@@ -132,12 +132,14 @@ export const changePassword = (id: string, role: CentreRole, chosen?: string) =>
   write(CONFIG, id, role === "staff" ? "k" : "e", seal(chosen ?? newPassword(role === "staff" ? STAFF_GROUPS : STUDENT_GROUPS)));
 export const hideCentre = (id: string) => write(CONFIG, id, "x", "1");
 
-export async function addNames(centreId: string, names: { name: string; check: boolean }[]): Promise<void> {
+export async function addNames(centreId: string, names: { name: string; check: boolean }[], option: StudentOption | null = null): Promise<void> {
   const at = Date.now();
-  await putAll(studentsFolder(centreId), names.map(({ name, check }, index) =>
-    recordFile(at, `${at.toString(36)}${index.toString(36).padStart(3, "0")}${randomBytes(2).toString("hex")}`, "n", encodeName(name, check))));
+  await putAll(studentsFolder(centreId), names.flatMap(({ name, check }, index) => {
+    const id = `${at.toString(36)}${index.toString(36).padStart(3, "0")}${randomBytes(2).toString("hex")}`;
+    return [...(option ? [recordFile(at, id, "o", encodeOption(option))] : []), recordFile(at, id, "n", encodeName(name, check))];
+  }));
 }
-export const setValue = (centreId: string, studentId: string, kind: "n" | "s" | "p", value: string) => write(studentsFolder(centreId), studentId, kind, value);
+export const setValue = (centreId: string, studentId: string, kind: "n" | "s" | "p" | "o", value: string) => write(studentsFolder(centreId), studentId, kind, value);
 
 export async function removeStudentFiles(centreId: string, studentId: string): Promise<void> {
   const folder = studentsFolder(centreId);

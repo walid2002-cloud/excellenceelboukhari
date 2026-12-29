@@ -56,7 +56,7 @@ function Account({ access, role, email, password, centre }: { access: Access; ro
   return (
     <div className="ct-account">
       <h3>{role === "staff" ? <KeyRound size={22} aria-hidden="true" /> : <Users size={22} aria-hidden="true" />} {role === "staff" ? "الادمين ديال هاد Centre" : "كاع التلامذ"}</h3>
-      <p>{role === "staff" ? "كيزيد ويبدّل التلامذ. عطيه غير للادمين." : "كونط واحد ليهم كاملين: كيحطو التصويرة والنمرة."}</p>
+      <p>{role === "staff" ? "كيزيد ويبدّل التلامذ. عطيه غير للادمين." : "كونط واحد ليهم كاملين: كيديرو التصويرة، Option والنمرة."}</p>
       <dl>
         <div><dt>الإيميل</dt><dd><bdi dir="ltr">{email}</bdi></dd></div>
         <div><dt>المودباس</dt><dd><bdi dir="ltr">{password ?? "بدّلو باش يبان"}</bdi></dd></div>

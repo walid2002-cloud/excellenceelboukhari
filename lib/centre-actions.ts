@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
 import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, setPhoto, setValue, type Access, type Opened } from "@/lib/centres";
-import { cleanName, cleanPhone, encodeName, encodePhone, isPassword, MAX_STUDENTS, plainName, plainPassword } from "@/lib/domain/centres";
+import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -49,7 +49,7 @@ function seedText(key: string): string | null {
   }
 }
 
-export async function addStudents(access: Access, input: string): Promise<Result> {
+export async function addStudents(access: Access, input: string, option: StudentOption | null = null): Promise<Result> {
   return run(access, TEAM, async (centreId) => {
     const typed = String(input ?? "").slice(0, 60_000);
     const text = /^[0-9a-f]{32}$/.test(typed.trim()) ? seedText(typed.trim()) ?? "" : typed;
@@ -60,7 +60,7 @@ export async function addStudents(access: Access, input: string): Promise<Result
     const fresh = wanted.filter((row) => !seen.has(plainName(row.name)) && Boolean(seen.add(plainName(row.name))));
     if (fresh.length === 0) return { error: wanted.length === 1 ? "هاد التلميذ كاين ديجا فالليستة." : "هاد التلامذ كاينين ديجا فالليستة." };
     if (known.length + fresh.length > MAX_STUDENTS) return { error: `الحد هو ${MAX_STUDENTS} تلميذ.` };
-    await addNames(centreId, fresh);
+    await addNames(centreId, fresh, isOption(option) ? option : null);
     const skipped = wanted.length - fresh.length;
     return { ok: `${fresh.length === 1 ? `${fresh[0].name} تزاد.` : `تزادو ${fresh.length}.`}${skipped ? ` ${skipped} كانو ديجا.` : ""}` };
   });
@@ -92,6 +92,17 @@ export async function savePhones(access: Access, studentId: string, phone: strin
     if (own) await setValue(centreId, student.id, "s", encodePhone(cleanPhone(own)));
     if (parent) await setValue(centreId, student.id, "p", encodePhone(cleanPhone(parent)));
     return { ok: "النمرة تسجلات." };
+  });
+}
+
+/** L'élève ou le secrétariat choisit SVT ou PC ; seul le secrétariat peut retirer le choix. */
+export async function chooseOption(access: Access, studentId: string, option: StudentOption | null): Promise<Result> {
+  return run(access, isOption(option) ? ALL : TEAM, async (centreId) => {
+    if (option !== null && !isOption(option)) return FAILED;
+    const student = await find(centreId, studentId);
+    if (!student) return GONE;
+    await setValue(centreId, student.id, "o", encodeOption(option));
+    return { ok: option ? `Option ${option.toUpperCase()} تسجلات.` : `Option ديال ${student.name} تحيدات.` };
   });
 }
 

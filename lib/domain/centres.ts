@@ -2,10 +2,10 @@
  * Les autres centres où enseigne M. Elboukhari. Chaque information est un petit fichier privé dont le NOM porte la valeur :
  * « heure.id.sorte.valeur ». On ne réécrit jamais une liste entière, donc trente élèves peuvent enregistrer en même temps.
  */
-export type RecordKind = "n" | "s" | "p" | "f" | "k" | "e" | "c" | "t" | "x";
+export type RecordKind = "n" | "s" | "p" | "f" | "k" | "e" | "c" | "t" | "o" | "x";
 export type StoredRecord = { file: string; at: number; id: string; kind: RecordKind; value: string };
 
-const FILE = /^(\d{13})\.([a-z0-9]{7,24})\.([nspfkectx])\.([A-Za-z0-9_-]+)$/;
+const FILE = /^(\d{13})\.([a-z0-9]{7,24})\.([nspfkectox])\.([A-Za-z0-9_-]+)$/;
 export const CENTRE_ID = /^[a-z0-9]{7,24}$/;
 export const MAX_STUDENTS = 600;
 export const MAX_NAME = 60;
@@ -40,14 +40,18 @@ const decodeName = (value: string) => {
 export const encodePhone = (phone: string | null): string => phone ?? NONE;
 const decodePhone = (record?: StoredRecord) => (record && /^0\d{9}$/.test(record.value) ? record.value : null);
 
-export type CentreStudent = { id: string; name: string; check: boolean; phone: string | null; parentPhone: string | null; /** Fichier de la photo : « heure-id ». */ photo: string | null };
+export type StudentOption = "svt" | "pc";
+export const isOption = (value: unknown): value is StudentOption => value === "svt" || value === "pc";
+export const encodeOption = (option: StudentOption | null): string => option ?? NONE;
+
+export type CentreStudent = { id: string; name: string; check: boolean; phone: string | null; parentPhone: string | null; option: StudentOption | null; /** Fichier de la photo : « heure-id ». */ photo: string | null };
 export type Centre = { id: string; name: string; /** Mots de passe chiffrés. */ staffPass: string; studentPass: string; /** « wijdane » → admin@wijdane.centre */ slug: string; theme: number };
 
 export function toStudents(files: string[]): CentreStudent[] {
   const students: CentreStudent[] = [];
   for (const [id, own] of latest(files)) {
     if (!own.n || own.x) continue;
-    students.push({ id, ...decodeName(own.n.value), phone: decodePhone(own.s), parentPhone: decodePhone(own.p), photo: own.f && own.f.value !== NONE ? `${own.f.at}-${id}` : null });
+    students.push({ id, ...decodeName(own.n.value), phone: decodePhone(own.s), parentPhone: decodePhone(own.p), option: isOption(own.o?.value) ? own.o.value : null, photo: own.f && own.f.value !== NONE ? `${own.f.at}-${id}` : null });
   }
   return students.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
