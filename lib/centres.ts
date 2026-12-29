@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import { cookies } from "next/headers";
 import sharp from "sharp";
 import { requireViewer } from "@/lib/auth";
-import { encodeName, latest, makeSlug, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind } from "@/lib/domain/centres";
+import { encodeName, latest, makeSlug, plainPassword, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind } from "@/lib/domain/centres";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serviceKey } from "@/lib/supabase/env";
 import { readWijdane } from "@/lib/wijdane";
@@ -127,8 +127,9 @@ export async function createCentre(name: string, known: Centre[]): Promise<strin
   return id;
 }
 export const renameCentre = (id: string, name: string) => write(CONFIG, id, "n", encodeName(name));
-export const renewPassword = (id: string, role: CentreRole) =>
-  write(CONFIG, id, role === "staff" ? "k" : "e", seal(newPassword(role === "staff" ? STAFF_GROUPS : STUDENT_GROUPS)));
+/** Le mot de passe choisi, sinon un nouveau tiré au hasard. */
+export const changePassword = (id: string, role: CentreRole, chosen?: string) =>
+  write(CONFIG, id, role === "staff" ? "k" : "e", seal(chosen ?? newPassword(role === "staff" ? STAFF_GROUPS : STUDENT_GROUPS)));
 export const hideCentre = (id: string) => write(CONFIG, id, "x", "1");
 
 export async function addNames(centreId: string, names: { name: string; check: boolean }[]): Promise<void> {
@@ -172,7 +173,7 @@ export async function enterCentre(email: string, password: string): Promise<bool
   const centre = (await listCentres()).find((item) => item.slug === login.slug);
   const known = centre ? passwords(centre)[login.role] : null;
   // On compare même sans centre : la réponse ne dit pas si l'adresse existe.
-  const right = same(password.trim().toLowerCase(), known ?? randomBytes(16).toString("hex"));
+  const right = same(plainPassword(password), known ?? randomBytes(16).toString("hex"));
   if (!centre || !known || !right) return false;
   const until = Date.now() + DAYS[login.role] * 86_400_000;
   (await cookies()).set(COOKIE, `${centre.id}.${login.role}.${until}.${sign(centre, login.role, until)}`, {

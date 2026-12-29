@@ -96,3 +96,9 @@ export function makeSlug(name: string, taken: string[]): string {
   for (let count = 2; taken.includes(next); count += 1) next = `${slug}${count}`;
   return next;
 }
+
+/** Un mot de passe se compare sans espaces ni majuscules, et avec les chiffres arabes acceptés : moins d'erreurs au téléphone. */
+export const plainPassword = (text: string): string =>
+  text.normalize("NFKC").replace(/\s+/g, "").replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660)).toLowerCase();
+/** Celui que le propriétaire choisit : lettres françaises et chiffres, faciles à taper partout. */
+export const isPassword = (text: string): boolean => /^[a-z0-9._-]{6,30}$/.test(text);

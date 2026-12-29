@@ -32,6 +32,7 @@ function Account({ access, role, email, password, centre }: { access: Access; ro
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [sure, setSure] = useState(false);
+  const [text, setText] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [saving, startSaving] = useTransition();
   const copy = async () => {
@@ -44,11 +45,13 @@ function Account({ access, role, email, password, centre }: { access: Access; ro
       setResult({ error: "ما تكوباش. كوبيه بيدك." });
     }
   };
-  const renew = () => startSaving(async () => {
-    const next = await newPassword(access, role).catch(() => LOST);
+  const renew = (chosen?: string) => startSaving(async () => {
+    const next = await newPassword(access, role, chosen).catch(() => LOST);
     setResult(next);
+    if (next.error) return;
     setSure(false);
-    if (next.ok) router.refresh();
+    setText("");
+    router.refresh();
   });
   return (
     <div className="ct-account">
@@ -60,12 +63,16 @@ function Account({ access, role, email, password, centre }: { access: Access; ro
       </dl>
       <button type="button" className="ct-main" disabled={!password} onClick={copy}>{copied ? <><Check size={20} aria-hidden="true" /> تكوبا</> : <><Copy size={20} aria-hidden="true" /> كوبي وصيفطو</>}</button>
       {sure ? (
-        <div className="ct-sure" key="sure">
-          <p>المودباس القديم غيوقف، واللي داخلين بيه غيخرجو.</p>
-          <button type="button" className="ct-danger" disabled={saving} onClick={renew}>{saving ? "كنبدلو…" : "آه، بدّلو"}</button>
-          <button type="button" className="ct-plain" disabled={saving} onClick={() => setSure(false)}>لا</button>
-        </div>
-      ) : <button type="button" key="ask" className="ct-link" onClick={() => setSure(true)}>بدّل المودباس</button>}
+        <form className="ct-pass" key="sure" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !saving) renew(text); }}>
+          <label>كتب المودباس اللي بغيتي
+            <input dir="ltr" value={text} onChange={(event) => setText(event.target.value)} maxLength={40} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          </label>
+          <small>6 ديال الحروف ولا الأرقام على الأقل. القديم غيوقف، واللي داخلين بيه غيخرجو.</small>
+          <button type="submit" className="ct-main" disabled={saving || !text.trim()}>{saving ? "كنبدلو…" : "سجّل المودباس"}</button>
+          <button type="button" className="ct-link" disabled={saving} onClick={() => renew()}>ختار ليا واحد صعيب</button>
+          <button type="button" className="ct-link" disabled={saving} onClick={() => { setSure(false); setResult(null); }}>بلاش</button>
+        </form>
+      ) : <button type="button" key="ask" className="ct-link" onClick={() => { setSure(true); setResult(null); }}>بدّل المودباس</button>}
       <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
     </div>
   );

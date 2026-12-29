@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cleanPhone, encodeName, latest, loginEmail, makeSlug, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
+import { cleanPhone, encodeName, isPassword, latest, loginEmail, makeSlug, plainPassword, readLogin, readRecord, recordFile, toCentres, toStudents } from "./centres";
 
 const T = 1767000000000;
 const n = (at: number, id: string, name: string, check = false) => recordFile(T + at, id, "n", encodeName(name, check));
@@ -38,4 +38,9 @@ it("donne une adresse à chaque centre et la relit", () => {
   expect(readLogin(` ${loginEmail("wijdane", "staff").toUpperCase()} `)).toEqual({ role: "staff", slug: "wijdane" });
   expect(readLogin(loginEmail("alnjah2", "eleve"))).toEqual({ role: "eleve", slug: "alnjah2" });
   expect(["admin@gmail.com", "admin@a.centre.com", "autre@wijdane.centre", "admin@../x.centre"].map(readLogin)).toEqual([null, null, null, null]);
+});
+
+it("accepte un mot de passe simple choisi à la main", () => {
+  expect(plainPassword(" Exemple ٧ 8 ")).toBe("exemple78");
+  expect(["exemple78", "court", "كلمةالسر", "a/../../b"].map(isPassword)).toEqual([true, false, false, false]);
 });

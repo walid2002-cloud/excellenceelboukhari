@@ -4,8 +4,8 @@ import { createDecipheriv } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
-import { addNames, centreStudents, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, removeStudentFiles, renameCentre, renewPassword, setPhoto, setValue, type Access, type Opened } from "@/lib/centres";
-import { cleanName, cleanPhone, encodeName, encodePhone, MAX_STUDENTS, plainName } from "@/lib/domain/centres";
+import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, setPhoto, setValue, type Access, type Opened } from "@/lib/centres";
+import { cleanName, cleanPhone, encodeName, encodePhone, isPassword, MAX_STUDENTS, plainName, plainPassword } from "@/lib/domain/centres";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -155,10 +155,17 @@ export async function changeCentreName(access: Access, name: string): Promise<Re
     return { ok: "السمية تبدلات." };
   });
 }
-export async function newPassword(access: Access, role: "staff" | "eleve"): Promise<Result> {
+/** Avec un texte : le mot de passe choisi. Sans texte : un nouveau au hasard. */
+export async function newPassword(access: Access, role: "staff" | "eleve", text?: string): Promise<Result> {
   return run(access, OWNER, async (id) => {
     if (role !== "staff" && role !== "eleve") return FAILED;
-    await renewPassword(id, role);
+    const chosen = text === undefined ? undefined : plainPassword(String(text));
+    if (chosen !== undefined) {
+      if (!isPassword(chosen)) return { error: "دير من 6 حتى 30: حروف بالفرونسي وأرقام." };
+      const centre = (await listCentres()).find((item) => item.id === id);
+      if (centre && passwords(centre)[role === "staff" ? "eleve" : "staff"] === chosen) return { error: "دير مودباس آخر: هادا ديجا خدام فالكونط الآخر." };
+    }
+    await changePassword(id, role, chosen);
     return { ok: "المودباس تبدّل. القديم ما بقاش خدام." };
   });
 }
