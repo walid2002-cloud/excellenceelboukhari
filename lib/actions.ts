@@ -20,6 +20,8 @@ import { placeInSlot } from "@/lib/class-slots";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { serviceKey } from "@/lib/supabase/env";
+import { enterCentre } from "@/lib/centres";
+import { readLogin } from "@/lib/domain/centres";
 import { notifyDashboard } from "@/lib/live";
 
 function sameSecret(input: string, expected: string) {
@@ -34,6 +36,29 @@ const loginCredentials = z.object({
   password: z.string().min(1, "كتب كلمة السر."),
 });
 
+const misses = new Map<string, { count: number; until: number }>();
+/** Rend un message d'erreur, ou null si la personne est entrée. Dix essais ratés bloquent l'adresse dix minutes. */
+async function tryCentre(email: string, password: string): Promise<string | null> {
+  const key = email.toLowerCase();
+  const now = Date.now();
+  const miss = misses.get(key);
+  const open = miss && miss.until > now ? miss : undefined;
+  if (open && open.count >= 10) return "بزاف ديال المحاولات. عاود من بعد 10 دقايق.";
+  try {
+    if (await enterCentre(email, password)) {
+      misses.delete(key);
+      return null;
+    }
+  } catch (error) {
+    console.error("Entrée centre :", error instanceof Error ? error.message : error);
+    return "وقع مشكل. عاود.";
+  }
+  if (misses.size > 500) misses.clear();
+  misses.set(key, { count: (open?.count ?? 0) + 1, until: now + 600_000 });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return "الإيميل ولا كلمة السر غالطين.";
+}
+
 const newAccountCredentials = z.object({
   email: z.string().trim().email("كتب إيميل صحيح."),
   password: z.string().min(8, "كلمة السر خاصها 8 حروف على الأقل."),
@@ -45,6 +70,12 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
     password: formData.get("password"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  // Compte d'un autre centre : aucune session Excellence n'est créée.
+  if (readLogin(parsed.data.email)) {
+    const problem = await tryCentre(parsed.data.email, parsed.data.password);
+    if (problem) return { error: problem };
+    redirect("/centre");
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "الإيميل ولا كلمة السر غالطين." };

@@ -1,0 +1,108 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Copy, KeyRound, Plus, Users } from "lucide-react";
+import { addCentre, changeCentreName, newPassword, removeCentre, type Result } from "@/lib/centre-actions";
+import type { Access } from "@/lib/centres";
+
+const LOST: Result = { error: "ما تسجلش. شوف الأنترنيت وعاود." };
+
+export function AddCentre() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  const add = () => startSaving(async () => {
+    const next = await addCentre(name).catch(() => LOST);
+    setResult(next);
+    if (next.id) router.push(`/chouf/centre/${next.id}`);
+  });
+  return (
+    <form className="ct-add" onSubmit={(event) => { event.preventDefault(); if (name.trim() && !saving) add(); }}>
+      <label htmlFor="ct-centre"><Plus size={24} aria-hidden="true" /> زيد Centre جديد</label>
+      <input id="ct-centre" value={name} onChange={(event) => setName(event.target.value)} placeholder="السمية ديالو" autoComplete="off" maxLength={60} />
+      <button type="submit" className="ct-main" disabled={saving || !name.trim()}>{saving ? "كنزيدو…" : "زيد"}</button>
+      <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
+    </form>
+  );
+}
+
+function Account({ access, role, email, password, centre }: { access: Access; role: "staff" | "eleve"; email: string; password: string | null; centre: string }) {
+  const router = useRouter();
+  const [copied, setCopied] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  const copy = async () => {
+    const text = `${centre}\nالسيت: ${window.location.origin}/login\nالإيميل: ${email}\nالمودباس: ${password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setResult({ error: "ما تكوباش. كوبيه بيدك." });
+    }
+  };
+  const renew = () => startSaving(async () => {
+    const next = await newPassword(access, role).catch(() => LOST);
+    setResult(next);
+    setSure(false);
+    if (next.ok) router.refresh();
+  });
+  return (
+    <div className="ct-account">
+      <h3>{role === "staff" ? <KeyRound size={22} aria-hidden="true" /> : <Users size={22} aria-hidden="true" />} {role === "staff" ? "الادمين ديال هاد Centre" : "كاع التلامذ"}</h3>
+      <p>{role === "staff" ? "كيزيد ويبدّل التلامذ. عطيه غير للادمين." : "كونط واحد ليهم كاملين: كيحطو التصويرة والنمرة."}</p>
+      <dl>
+        <div><dt>الإيميل</dt><dd><bdi dir="ltr">{email}</bdi></dd></div>
+        <div><dt>المودباس</dt><dd><bdi dir="ltr">{password ?? "بدّلو باش يبان"}</bdi></dd></div>
+      </dl>
+      <button type="button" className="ct-main" disabled={!password} onClick={copy}>{copied ? <><Check size={20} aria-hidden="true" /> تكوبا</> : <><Copy size={20} aria-hidden="true" /> كوبي وصيفطو</>}</button>
+      {sure ? (
+        <div className="ct-sure" key="sure">
+          <p>المودباس القديم غيوقف، واللي داخلين بيه غيخرجو.</p>
+          <button type="button" className="ct-danger" disabled={saving} onClick={renew}>{saving ? "كنبدلو…" : "آه، بدّلو"}</button>
+          <button type="button" className="ct-plain" disabled={saving} onClick={() => setSure(false)}>لا</button>
+        </div>
+      ) : <button type="button" key="ask" className="ct-link" onClick={() => setSure(true)}>بدّل المودباس</button>}
+      <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
+    </div>
+  );
+}
+
+/** Les deux comptes d'un centre, à donner. Visible seulement dans « شوف ». */
+export function CentreAccounts({ access, centre, staff, eleve, empty }: {
+  access: Access; centre: string; staff: { email: string; password: string | null }; eleve: { email: string; password: string | null }; empty: boolean;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(centre);
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  return (
+    <details className="ct-card ct-accounts">
+      <summary><KeyRound size={22} aria-hidden="true" /> الإيميلات والمودباسات</summary>
+      <div className="ct-two">
+        <Account access={access} role="staff" centre={centre} {...staff} />
+        <Account access={access} role="eleve" centre={centre} {...eleve} />
+      </div>
+      <form className="ct-rename" onSubmit={(event) => {
+        event.preventDefault();
+        startSaving(async () => {
+          const next = await changeCentreName(access, name).catch(() => LOST);
+          setResult(next);
+          if (next.ok) router.refresh();
+        });
+      }}>
+        <label>السمية ديال هاد Centre<input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} /></label>
+        <button type="submit" className="ct-plain" disabled={saving || !name.trim() || name.trim() === centre}>بدّل السمية</button>
+        {empty ? <button type="button" className="ct-link is-red" disabled={saving} onClick={() => startSaving(async () => {
+          const next = await removeCentre(access).catch(() => LOST);
+          setResult(next);
+          if (next.ok) router.push("/chouf/centres");
+        })}>مسح هاد Centre</button> : null}
+        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
+      </form>
+    </details>
+  );
+}

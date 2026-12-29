@@ -28,7 +28,7 @@ function allowed(role: Role, pathname: string): boolean {
   }
   // Compte « voir seulement » en darija : une seule page, ses PDF et ses photos, rien d'autre.
   if (role === "viewer") {
-    return pathname === "/chouf" || pathname === "/chouf/wijdane" || pathname.startsWith("/chouf/pdf/") || pathname.startsWith("/chouf/photo/");
+    return pathname === "/chouf" || pathname === "/chouf/wijdane" || pathname === "/chouf/centres" || pathname.startsWith("/chouf/centre/") || pathname.startsWith("/chouf/pdf/") || pathname.startsWith("/chouf/photo/");
   }
   if (pathname.startsWith("/chouf")) {
     return role === "admin";
@@ -66,6 +66,9 @@ function allowed(role: Role, pathname: string): boolean {
 }
 
 export async function updateSession(request: NextRequest) {
+  // Comptes des autres centres : aucune session Supabase. La page vérifie elle-même son cookie signé.
+  const { pathname: path } = request.nextUrl;
+  if (path === "/centre" || path.startsWith("/centre/")) return NextResponse.next({ request });
   const env = publicEnv();
   if (!env) {
     if (OPEN.some((path) => request.nextUrl.pathname.startsWith(path))) {
