@@ -209,6 +209,12 @@ export async function centrePhoto(access: Access, file: string): Promise<Respons
   if (!match || !centre) return NOT_FOUND();
   const { data } = await bucket().download(`${studentsFolder(centre.id)}/${recordFile(Number(match[1]), match[2], "f", "jpg")}`);
   if (!data) return NOT_FOUND();
-  const small = await sharp(Buffer.from(await data.arrayBuffer())).resize(240, 240, { fit: "cover" }).jpeg({ quality: 78 }).toBuffer();
+  const image = sharp(Buffer.from(await data.arrayBuffer()));
+  const { width = 1, height = 1 } = await image.metadata();
+  const side = Math.min(width, height);
+  // Un carré pris vers le haut sur une photo debout : le visage n'est pas coupé.
+  const small = await image
+    .extract({ left: Math.round((width - side) / 2), top: Math.round((height - side) * 0.25), width: side, height: side })
+    .resize(400, 400, { withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
   return new Response(new Uint8Array(small), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } });
 }

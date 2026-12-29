@@ -57,7 +57,7 @@
 .is-open > .ct-row { padding-inline: 12px; }
 .ct-face { display: grid; flex: none; place-items: center; overflow: hidden; width: 58px; height: 58px; border-radius: var(--shape); background: var(--tint); color: var(--c); }
 .ct-face img { width: 100%; height: 100%; object-fit: cover; }
-.ct-face.is-big { width: 118px; height: 118px; }
+.ct-face.is-big { width: 160px; height: 160px; border: 5px solid #fff; box-shadow: 0 0 0 3px var(--c), 0 16px 30px -18px rgb(27 23 100 / 60%); }
 .ct-face.is-big svg { width: 50px; height: 50px; }
 .ct-who { flex: 1; display: grid; min-width: 0; }
 .ct-who strong { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
