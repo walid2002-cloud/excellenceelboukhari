@@ -11,7 +11,10 @@ export const PAY_KINDS: { value: PayKind; label: string; days: number | null }[]
   { value: "avance", label: "Avance", days: null },
 ];
 
-export const isPayKind = (value: unknown): value is PayKind => PAY_KINDS.some((kind) => kind.value === value);
+/** Ce qu'on propose à l'écran. Il n'y a pas de demi-mois au centre ; « ½ mois » reste seulement lisible sur un ancien paiement. */
+export const PAY_CHOICES = PAY_KINDS.filter((kind) => kind.value !== "demi");
+
+export const isPayKind = (value: unknown): value is PayKind => PAY_CHOICES.some((kind) => kind.value === value);
 
 const REST = " + reste";
 const NOTE = /^(Mois|½ mois|10 jours|Semaine|Avance)( \+ reste)?(?: · |$)/;

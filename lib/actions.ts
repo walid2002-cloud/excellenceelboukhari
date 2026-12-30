@@ -450,9 +450,9 @@ export async function applyStudentSubjectChange(
   }
   if (kind === "change" && effectiveMonth !== currMonth) return { error: "تبديل المادة كيكون غير فهاد الشهر." };
 
-  // L'administrateur choisit : le mois entier ou la moitié. La base lit ce choix dans le jour envoyé (14 : entier, 15 : moitié).
+  // Pas de demi-mois au centre : le 14 envoyé à la base veut toujours dire « mois entier ».
   const today = todayInCasablanca();
-  const effectiveOn = `${currMonth.slice(0, 8)}${formData.get("share") === "half" ? "15" : "14"}`;
+  const effectiveOn = `${currMonth.slice(0, 8)}14`;
   const usesDateRule = kind === "add" && effectiveMonth === currMonth;
 
   const admin = createAdminClient();
@@ -576,7 +576,7 @@ export async function applyStudentSubjectChange(
   const targetSubjectName =
     levelPlans.flatMap((p) => p.subjects).find((s) => s.id === subjectId)?.name ?? "المادة";
 
-  // Il avait payé ½ mois, 10 jours ou une semaine : ce qui manquait à l'ancien prix n'est pas réclamé avec la nouvelle matière.
+  // Il avait payé 10 jours ou une semaine : ce qui manquait à l'ancien prix n'est pas réclamé avec la nouvelle matière.
   const before = await loadMonth(supabase, studentId, effectiveMonth);
   const oldPrice = before.error === undefined ? Math.min(currentDue, before.items.reduce((sum, row) => sum + row.due, 0)) : 0;
   const forgiven = before.error === undefined && before.balance.paid > 0 && before.balance.remaining === 0 ? Math.max(0, oldPrice - before.balance.paid) : 0;
@@ -1189,9 +1189,7 @@ export async function applyStudentSubjectChange(
     const covered =
       rpcInfo?.billing_rule === "two_months"
         ? ` · على ${formatMonth(effectiveMonth)} و${formatMonth(collectMonth)}`
-        : rpcInfo?.billing_rule === "half"
-          ? " · نص الثمن هاد الشهر"
-          : "";
+        : "";
     return {
       ok: `${actionLabel} · خلّص ${formatDh(collectedNow)}${covered}${receiptSuffix}`,
     };
@@ -1394,7 +1392,7 @@ function readPayment(formData: FormData): PaymentInput | { error: string } {
 
 /**
  * Encaisse un mois choisi par l'administrateur. « Mois » pour moins que le prix : c'est une réduction.
- * ½ mois, 10 jours, semaine et avance ne changent jamais le prix de l'élève.
+ * 10 jours, semaine et avance ne changent jamais le prix de l'élève.
  */
 async function collectMonth(supabase: Supabase, input: PaymentInput & { studentId: string; month: string }) {
   const { studentId, month, kind } = input;

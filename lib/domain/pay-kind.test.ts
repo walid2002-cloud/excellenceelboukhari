@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayInMonth, moneyMonth, monthForNew } from "./money-month";
 import { nextDue } from "./next-due";
-import { defaultNextDue, keepsRest, payNote, proposedAmount, readPayNote, withRest } from "./pay-kind";
+import { defaultNextDue, isPayKind, keepsRest, payNote, proposedAmount, readPayNote, withRest } from "./pay-kind";
 
 describe("type de paiement", () => {
   it("garde le type et la suite dans la note", () => {
@@ -58,4 +58,9 @@ it("propose le mois suivant à partir du 22", () => {
   expect(monthForNew("2026-12-22", "2026-12-01")).toBe("2027-01-01");
   expect(monthForNew("2026-12-30", "2027-01-01")).toBe("2027-01-01");
   expect(monthForNew("2027-01-22", "2027-01-01")).toBe("2027-02-01");
+});
+
+it("ne propose pas de demi-mois", () => {
+  expect(isPayKind("demi")).toBe(false);
+  expect(["mois", "dix", "semaine", "avance"].every(isPayKind)).toBe(true);
 });

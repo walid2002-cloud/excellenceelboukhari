@@ -6,7 +6,6 @@ import { applyStudentSubjectChange } from "@/lib/actions";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { formatDh } from "@/lib/format";
 import { formatDay, formatMonth, monthEnd, shiftMonth, todayInCasablanca } from "@/lib/dates";
-import { firstMonthAmount, prorationFor } from "@/lib/domain/proration";
 import type { ActionState } from "@/lib/result";
 
 export type LevelGroupOption = {
@@ -51,11 +50,7 @@ const MONTHS_FR = [
 
 type PreviewWithRule = {
   newRemaining: number;
-  dateRule: {
-    rule: ReturnType<typeof prorationFor>;
-    added: number;
-    charge: number;
-  };
+  dateRule: { added: number };
 };
 
 function validPreviewForRule(preview: unknown): preview is PreviewWithRule {
@@ -112,8 +107,6 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
   const [customMonth, setCustomMonth] = useState<string>(nextParts[1]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "transfer" | "check">("cash");
   const todayIso = todayInCasablanca();
-  // L'administrateur choisit : le mois entier, ou la moitié. Le site ne décide plus selon le jour.
-  const [half, setHalf] = useState(false);
   const calendarMonth = `${todayIso.slice(0, 7)}-01`;
   const [idempotencyKey] = useState<string>(() => crypto.randomUUID());
   // « بدّل » corrige une erreur : le mois prend le vrai prix, la case montre l'argent qui bouge.
@@ -162,27 +155,21 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
 
     const monthMoney = monthTotals[effectiveMonth];
     const paid = monthMoney?.paid ?? 0;
-    // ½ mois déjà payé : le reste de l'ancien prix n'est pas réclamé.
+    // 10 jours ou une semaine déjà payés : le reste de l'ancien prix n'est pas réclamé.
     const forgiven = paid > 0 && monthMoney?.remaining === 0 ? Math.max(0, currentMonthlyDue - paid) : 0;
     let newRemaining = Math.max(0, pricing.monthlyTotal - paid - forgiven);
     const newOverpayment = Math.max(0, paid - pricing.monthlyTotal);
 
     // Ajout dans le mois en cours : règle selon la date (même calcul que la base).
     let dateRule: {
-      rule: ReturnType<typeof prorationFor>;
       added: number;
-      charge: number;
     } | null = null;
     if (mode === "add" && effectiveMonth === calendarMonth) {
-      const rule = prorationFor(`${calendarMonth.slice(0, 8)}${half ? "15" : "14"}`);
       const added = Math.max(0, pricing.monthlyTotal - currentMonthlyDue);
-      const charge = firstMonthAmount(added, rule);
       const billed = monthMoney?.due ?? currentMonthlyDue;
-      newRemaining = Math.max(0, billed + charge - paid);
+      newRemaining = Math.max(0, billed + added - paid);
       dateRule = {
-        rule,
         added,
-        charge,
       };
     }
 
@@ -208,7 +195,6 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
     monthTotals,
     effectiveMonth,
     currentMonthlyDue,
-    half,
     calendarMonth,
   ]);
 
@@ -312,7 +298,6 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
           {mode === "change" ? <input type="hidden" name="old_subject_id" value={initialSubjectId ?? ""} /> : null}
           <input type="hidden" name="group_id" value={mode === "remove" ? "" : groupId} />
           <input type="hidden" name="effective_month" value={effectiveMonth} />
-          <input type="hidden" name="share" value={half ? "half" : "full"} />
           <input type="hidden" name="collect_payment" value={shouldCollect ? "1" : "0"} />
           <input type="hidden" name="refund_overpayment" value={shouldRefund ? "1" : "0"} />
           <input type="hidden" name="payment_method" value={paymentMethod} />
@@ -487,24 +472,13 @@ function SubjectChangeModalInner(props: Omit<SubjectChangeModalProps, "open">) {
             ) : null}
           </fieldset>}
 
-          {mode === "add" && effectiveMonth === calendarMonth && canSeeMoney ? (
-            <div className="nf-paid" role="group" aria-label="شحال من هاد الشهر">
-              <button type="button" aria-pressed={!half} onClick={() => setHalf(false)}>الشهر كامل</button>
-              <button type="button" aria-pressed={half} onClick={() => setHalf(true)}>نص الشهر</button>
-            </div>
-          ) : null}
-
           {canSeeMoney && validPreviewForRule(preview) ? (
             <div className="prorata-box" aria-live="polite">
               <dl className="prorata-grid">
-                <div><dt>الثمن العادي فالشهر</dt><dd>{formatDh(preview.dateRule.added)}</dd></div>
-                <div><dt>ثمن هاد المادة</dt><dd>{formatDh(preview.dateRule.charge)}</dd></div>
+                <div><dt>ثمن هاد المادة</dt><dd>{formatDh(preview.dateRule.added)}</dd></div>
                 <div className="is-strong"><dt>خاصو يخلّص دابا</dt><dd>{formatDh(preview.newRemaining)}</dd></div>
                 <div><dt>شحال يبقى من بعد</dt><dd>{formatDh(0)}</dd></div>
               </dl>
-              {half ? (
-                <p className="prorata-note">من {formatMonth(shiftMonth(currentMonth, 1))}، الثمن العادي {formatDh(preview.dateRule.added)} هو اللي كيتحسب.</p>
-              ) : null}
             </div>
           ) : null}
 

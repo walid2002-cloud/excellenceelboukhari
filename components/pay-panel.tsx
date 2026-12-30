@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { payChosen, type PayNowResult } from "@/lib/actions";
 import { formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
-import { defaultNextDue, keepsRest, PAY_KINDS, proposedAmount, type PayKind } from "@/lib/domain/pay-kind";
+import { defaultNextDue, keepsRest, PAY_CHOICES, proposedAmount, type PayKind } from "@/lib/domain/pay-kind";
 import { formatDh } from "@/lib/format";
 import { useWorkingMonth } from "@/components/working-month";
 
@@ -12,7 +12,7 @@ export type Bills = { month: string; left: number; paid: number }[];
 const num = (month: string) => Number(month.slice(5, 7));
 
 /**
- * Tout ce que l'administrateur choisit pour un paiement : sur quel mois, quoi (Mois, ½ mois…), combien,
+ * Tout ce que l'administrateur choisit pour un paiement : sur quel mois, quoi (Mois, 10 jours…), combien,
  * et quand l'élève revient payer. Les champs portent les noms lus par le serveur.
  */
 export function PayFields({ monthly, bills, choices, dueDay = 5, month, onMonth, children }: {
@@ -62,7 +62,7 @@ export function PayFields({ monthly, bills, choices, dueDay = 5, month, onMonth,
       <fieldset>
         <legend>شنو خلّص؟</legend>
         <div className="pp-kinds" dir="ltr">
-          {PAY_KINDS.map((item) => (
+          {PAY_CHOICES.map((item) => (
             <button key={item.value} type="button" aria-pressed={kind === item.value} onClick={() => setKind(item.value)}>{item.label}</button>
           ))}
         </div>
