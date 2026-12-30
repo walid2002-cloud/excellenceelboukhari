@@ -7,8 +7,9 @@ import { Face, PhotoButton } from "@/components/centre-photo";
 import { PaidChip, timesInDarija, type MonthView } from "@/components/centre-book";
 import { KeepFresh } from "@/components/keep-fresh";
 import { OptionButtons, OptionPicker } from "@/components/option-picker";
-import { addStudents, deletePhoto, deleteStudent, joinCentre, renameStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
+import { addStudents, deletePhoto, deleteStudent, importList, joinCentre, renameStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
+import { readList } from "@/lib/domain/centre-month";
 import { plainName, type CentreStudent, type StudentOption } from "@/lib/domain/centres";
 import { phoneToTelHref } from "@/lib/domain/teachers";
 
@@ -27,8 +28,10 @@ function AddBox({ access }: { access: Access }) {
   const [option, setOption] = useState<StudentOption | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [saving, startSaving] = useTransition();
+  // Une liste préparée, collée ici : les élèves entrent avec leur option et leur mois payé.
+  const ready = access.by === "chouf" && text.includes("zid=") ? readList(text.slice(text.indexOf("zid=") + 4).trim()) : null;
   const add = () => startSaving(async () => {
-    const next = await addStudents(access, text, option).catch(() => LOST);
+    const next = await (ready ? importList(ready, access.by === "chouf" ? access.id : null) : addStudents(access, text, option)).catch(() => LOST);
     setResult(next);
     if (next.error) return;
     setText("");
@@ -40,8 +43,8 @@ function AddBox({ access }: { access: Access }) {
     <form className="ct-add" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !saving) add(); }}>
       <label htmlFor="ct-new"><UserPlus size={24} aria-hidden="true" /> زيد تلميذ</label>
       {many ? <textarea id="ct-new" rows={7} value={text} onChange={(event) => setText(event.target.value)} placeholder="كل سمية فسطر" />
-        : <input id="ct-new" ref={input} value={text} onChange={(event) => setText(event.target.value)} placeholder="السمية الكاملة" autoComplete="off" maxLength={80} />}
-      <button type="submit" className="ct-main" disabled={saving || !text.trim()}>{saving ? "كنزيدو…" : "زيد"}</button>
+        : <input id="ct-new" ref={input} value={text} onChange={(event) => setText(event.target.value)} placeholder="السمية الكاملة" autoComplete="off" maxLength={access.by === "chouf" ? 30_000 : 80} />}
+      <button type="submit" className="ct-main" disabled={saving || !text.trim()}>{saving ? "كنزيدو…" : ready ? `دخّل ${ready.names.length} تلميذ` : "زيد"}</button>
       <div className="ct-add-option">
         <span>Option</span>
         <OptionButtons value={option} onPick={(next) => setOption(next === option ? null : next)} />
