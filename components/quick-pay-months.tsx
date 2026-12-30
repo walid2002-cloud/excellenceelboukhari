@@ -1,105 +1,41 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
-import { Check, Wallet } from "lucide-react";
-import { payMonthAction } from "@/lib/actions";
-import type { ActionState } from "@/lib/result";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Banknote, Check } from "lucide-react";
+import { formatDh } from "@/lib/format";
+import { PayPanel, type Bills } from "@/components/pay-panel";
 
-export type QuickPayMonth = { month: string; label: string; remaining: number; past: boolean; dueLabel: string };
-
-function money(value: number) {
-  return `${new Intl.NumberFormat("fr-FR").format(value).replace(/ /g, " ")} DH`;
-}
-
-function MonthRow({ studentId, item }: { studentId: string; item: QuickPayMonth }) {
-  const [open, setOpen] = useState(false);
-  const [state, formAction, pending] = useActionState(payMonthAction, {} as ActionState);
-
-  useEffect(() => {
-    if (!state.ok) return;
-    try {
-      sessionStorage.removeItem("ee:overdue-counts");
-    } catch {
-      // stockage indisponible
-    }
-    window.dispatchEvent(new Event("ee:data-changed"));
-  }, [state]);
-
-  if (state.ok) {
-    return (
-      <div className="qp-row is-done">
-        <span className="qp-month">{item.label}</span>
-        <span className="qp-done"><Check size={15} aria-hidden="true" /> {state.ok}</span>
-        <Link className="qp-receipts" href={`/paiements?eleve=${studentId}`}>الوصولات</Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className={open ? "qp-row is-open" : "qp-row"}>
-      <div className="qp-line">
-        <div className="qp-info">
-          <span className="qp-month">{item.label}</span>
-          <span className={item.past ? "qp-left is-late" : "qp-left"}>{money(item.remaining)}</span>
-        </div>
-        {!open ? (
-          <button type="button" className="btn-blue qp-btn" onClick={() => setOpen(true)}>
-            <Wallet size={15} aria-hidden="true" /> خلّص {money(item.remaining)}
-          </button>
-        ) : null}
-      </div>
-      {open ? (
-        <form action={formAction} className="qp-form">
-          <input type="hidden" name="student_id" value={studentId} />
-          <input type="hidden" name="month" value={item.month} />
-          <div className="qp-choices" role="radiogroup" aria-label="كيفاش خلّص">
-            {[
-              ["cash", "نقدا"],
-              ["transfer", "تحويل"],
-              ["check", "شيك"],
-            ].map(([value, label], index) => (
-              <label key={value} className="qp-chip">
-                <input type="radio" name="method" value={value} defaultChecked={index === 0} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-          {item.past ? (
-            <div className="qp-choices" role="radiogroup" aria-label="نهار الخلاص">
-              <label className="qp-chip">
-                <input type="radio" name="date_mode" value="month" defaultChecked />
-                <span>محسوب ف {item.label} ({item.dueLabel})</span>
-              </label>
-              <label className="qp-chip">
-                <input type="radio" name="date_mode" value="today" />
-                <span>خلّص اليوم</span>
-              </label>
-            </div>
-          ) : (
-            <input type="hidden" name="date_mode" value="today" />
-          )}
-          <div className="qp-actions">
-            <button type="submit" className="btn-blue" disabled={pending}>
-              {pending ? "…" : `أكّد ${money(item.remaining)}`}
-            </button>
-            <button type="button" className="btn-quiet" onClick={() => setOpen(false)} disabled={pending}>لغي</button>
-          </div>
-          {state.error ? <p className="form-error">{state.error}</p> : null}
-        </form>
-      ) : null}
-    </div>
-  );
-}
-
-/** Encaissement rapide : un bouton par mois non réglé, toutes les matières en une fois. */
-export function QuickPayMonths({ studentId, months }: { studentId: string; months: QuickPayMonth[] }) {
-  if (months.length === 0) return null;
+/** Sur la fiche de l'élève : les mois pas soldés, et l'encaissement avec tous les choix. */
+export function QuickPay({ studentId, monthly, bills, choices, dueDay, wanted }: { studentId: string; monthly: number; bills: Bills; choices: string[]; dueDay: number; wanted: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<string | null>(null);
+  const [done, setDone] = useState<{ amount: number; month: string; id?: string; warning?: string } | null>(null);
+  const owed = bills.filter((row) => row.left > 0 && choices.includes(row.month));
   return (
     <div className="qp-box">
-      <p className="qp-title">خاصو يخلّص</p>
-      {months.map((item) => <MonthRow key={item.month} studentId={studentId} item={item} />)}
-      <Link className="qp-detail" href={`/paiements?eleve=${studentId}&nouveau=1`}>عطى قل من هاد الثمن؟ (ريدكسيون) ←</Link>
+      {done ? (
+        <p className="form-ok"><Check size={16} aria-hidden="true" /> خلّص {formatDh(done.amount)} على شهر {Number(done.month.slice(5, 7))}. {done.id ? <a href={`/api/reports/recu?id=${done.id}`}>هبّط الوصل</a> : null} {done.warning}</p>
+      ) : null}
+      {open ? (
+        <PayPanel key={open} studentId={studentId} monthly={monthly} bills={bills} choices={choices} wanted={open} dueDay={dueDay} onClose={() => setOpen(null)}
+          onDone={(result) => {
+            setOpen(null);
+            setDone({ amount: result.amount, month: result.month, id: result.ids[0], warning: result.warning });
+            try { sessionStorage.removeItem("ee:overdue-counts"); } catch { /* stockage indisponible */ }
+            window.dispatchEvent(new Event("ee:data-changed"));
+            router.refresh();
+          }} />
+      ) : (
+        <div className="qp-list">
+          {owed.map((row) => (
+            <button key={row.month} type="button" className="pb-paid" onClick={() => { setDone(null); setOpen(row.month); }}>
+              <Banknote size={20} aria-hidden="true" /> شهر {Number(row.month.slice(5, 7))} · {formatDh(row.left)}
+            </button>
+          ))}
+          <button type="button" className="btn-ghost" onClick={() => { setDone(null); setOpen(wanted); }}>{owed.length > 0 ? "خلّص شهر آخر" : "خلّص شهر"}</button>
+        </div>
+      )}
     </div>
   );
 }

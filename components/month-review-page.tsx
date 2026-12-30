@@ -1,6 +1,7 @@
+import { pageMonth } from "@/lib/billing-months";
 import { requireRoles } from "@/lib/auth";
 import { getLevels } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth, shiftMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
 import { levelLabel, studentCode } from "@/lib/format";
 import { MonthToolbar } from "@/components/toolbar";
 import { MonthReview, type BilledRow, type CandidateRow } from "@/components/month-review";
@@ -26,7 +27,7 @@ export default async function MonthReviewPage({ searchParams }: { searchParams: 
   const { supabase } = await requireRoles(["admin"]);
   const requested = (await searchParams).mois;
   // Par défaut : le mois précédent (c'est en général lui qu'on vérifie).
-  const month = requested ? parseMonth(requested) : shiftMonth(parseMonth(undefined), -1);
+  const month = requested ? (await pageMonth(requested)) : shiftMonth((await pageMonth(undefined)), -1);
   const previous = shiftMonth(month, -1);
   const [levels, studentsRes, enrollmentsRes, installmentsRes] = await Promise.all([
     getLevels(supabase),

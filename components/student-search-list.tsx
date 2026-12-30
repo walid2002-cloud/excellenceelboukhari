@@ -4,6 +4,8 @@ import { slotById } from "@/lib/domain/class-slots";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDh, matchesStudentCode, studentCode } from "@/lib/format";
+import { formatDay, monthInputValue } from "@/lib/dates";
+import type { NextDue } from "@/lib/domain/next-due";
 import type { Messages } from "@/lib/i18n/messages";
 import { StudentActionsMenu } from "@/components/student-actions-menu";
 
@@ -27,6 +29,8 @@ export type StudentRow = {
   paid: number;
   paymentStatus: "paid" | "partial" | "pending" | "overdue" | "none";
   free: boolean;
+  /** Quand il doit revenir payer. */
+  next: NextDue | null;
 };
 
 function normalize(value: string) {
@@ -52,6 +56,7 @@ function storageKey(levelId: string) {
 export function StudentSearchList({
   levelId,
   levelCode,
+  month,
   students,
   canEdit,
   canSeeMoney,
@@ -59,6 +64,7 @@ export function StudentSearchList({
 }: {
   levelId: string;
   levelCode?: string;
+  month: string;
   students: StudentRow[];
   canEdit: boolean;
   canSeeMoney: boolean;
@@ -186,7 +192,7 @@ export function StudentSearchList({
             return (
               <div key={student.id} className="student-row-card">
                 <Link
-                  href={`/eleves/${student.id}`}
+                  href={`/eleves/${student.id}?mois=${monthInputValue(month)}`}
                   className="student-row-main"
                   onClick={savePosition}
                 >
@@ -211,12 +217,16 @@ export function StudentSearchList({
                       {student.formula}
                       {canSeeMoney ? (student.free ? " · كيقرا فابور" : ` · ${formatDh(student.monthly)} فالشهر`) : ""}
                     </p>
+                    {canSeeMoney && student.next ? <p className="student-row-next">غيعاود يخلّص: <b>{formatDay(student.next.date)}</b></p> : null}
                   </div>
                 </Link>
 
                 <div className="student-row-actions">
                   {canSeeMoney ? (
                     <span className={`pill pill-${st.cls}`}>{st.text}</span>
+                  ) : null}
+                  {canEdit && canSeeMoney && !student.free && student.paymentStatus !== "paid" ? (
+                    <Link href={`/paiements?eleve=${student.id}&nouveau=1&mois=${monthInputValue(month)}`} className="btn-blue student-row-pay" onClick={savePosition}>خلّصو</Link>
                   ) : null}
                   {canEdit ? (
                     <Link

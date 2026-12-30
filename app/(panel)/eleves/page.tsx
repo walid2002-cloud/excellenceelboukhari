@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Archive, CalendarCheck, FileDown, UserPlus } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, getLevelsMonthMoney } from "@/lib/data";
-import { currentMonth, formatMonth, monthInputValue } from "@/lib/dates";
+import { pageMonth } from "@/lib/billing-months";
+import { formatMonth, monthInputValue } from "@/lib/dates";
 import { formatDh, levelLabel } from "@/lib/format";
 import { LevelBadge } from "@/components/ui";
 import { GlobalStudentSearch } from "@/components/global-student-search";
@@ -13,7 +14,7 @@ import { getLocale } from "@/lib/i18n/server";
 export default async function StudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ supprime?: string }>;
+  searchParams: Promise<{ supprime?: string; mois?: string }>;
 }) {
   const [{ supabase, profile }, locale, query] = await Promise.all([
     requireRoles(["admin", "secretary"]),
@@ -21,7 +22,7 @@ export default async function StudentsPage({
     searchParams,
   ]);
   const sf = getMessages(locale).studentFile;
-  const month = currentMonth();
+  const month = await pageMonth(query.mois);
   const mois = monthInputValue(month);
   const [levels, money, archivedRes] = await Promise.all([
     getLevels(supabase),
@@ -52,7 +53,7 @@ export default async function StudentsPage({
               <strong><CountUp value={totals.collected} /> درهم</strong> تخلصو ف {formatMonth(month)}
             </span>
             {totals.remaining > 0 ? (
-              <Link href="/retards" className="head-pill head-pill-warn">
+              <Link href={`/retards?mois=${mois}`} className="head-pill head-pill-warn">
                 <strong>{formatDh(totals.remaining)}</strong> ما تخلصوش · {totals.unpaid} تلميذ
               </Link>
             ) : (
@@ -70,7 +71,7 @@ export default async function StudentsPage({
             <Archive size={16} /> {sf.archivedFilter}
             {archivedCount > 0 ? <span className="btn-count">{archivedCount}</span> : null}
           </Link>
-          <Link className="btn-blue" href="/eleves/nouveau">
+          <Link className="btn-blue" href={`/eleves/nouveau?mois=${mois}`}>
             <UserPlus size={16} /> سجّل تلميذ جديد
           </Link>
         </div>
@@ -96,7 +97,7 @@ export default async function StudentsPage({
             const progress = stats.due > 0 ? Math.min(100, Math.round((stats.collected / stats.due) * 100)) : 0;
             return (
               <article key={level.id} className="level-card" style={{ ["--level" as string]: level.color }}>
-                <Link href={`/eleves/niveaux/${level.id}`} className="level-card-link" aria-label={`حل ${levelLabel(level.code)}`}>
+                <Link href={`/eleves/niveaux/${level.id}?mois=${mois}`} className="level-card-link" aria-label={`حل ${levelLabel(level.code)}`}>
                   <div className="level-card-top">
                     <LevelBadge code={level.code} color={level.color} />
                     <div className="level-card-title">

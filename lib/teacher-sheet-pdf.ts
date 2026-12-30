@@ -11,15 +11,14 @@ const NOTES: Partial<Record<SheetRow["status"], string>> = {
   other: "خلاص ديال شهر آخر",
 };
 
-export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: SheetRow[]; today: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
-  const { teacher, today, photos } = input;
+export async function teacherSheetPdf(input: { teacher: SimpleTeacher; rows: SheetRow[]; today: string; month: string; photos?: Map<string, Uint8Array> }): Promise<Uint8Array> {
+  const { teacher, today, month, photos } = input;
   // Seulement ceux qui ont payé : les autres restent dans « ما خلصوش » et « ما بقاوش معانا ».
   const rows = input.rows.filter((row) => row.status !== "unpaid" && row.status !== "partial");
-  const month = `${today.slice(0, 7)}-01`;
   // Leur argent est dans « شحال دخّل », sans leur nom : une petite ligne explique la différence.
   const unfinished = input.rows.reduce((sum, row) => sum + (row.status === "partial" ? row.counted : 0), 0);
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${teacher.name} - ${today.slice(0, 7)}`);
+  pdf.setTitle(`${teacher.name} - ${month.slice(0, 7)}`);
   const { write, face, logo } = await darijaPen(pdf);
 
   const W = 595, H = 842, M = 32, R = W - M;

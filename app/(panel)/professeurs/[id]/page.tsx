@@ -1,7 +1,8 @@
+import { pageMonth } from "@/lib/billing-months";
 import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
 import { getTeacherReport, listTeachers } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
 import { PayoutForm } from "@/components/payout-form";
 
@@ -13,7 +14,7 @@ export default async function TeacherPage({
   searchParams: Promise<{ mois?: string }>;
 }) {
   const { id } = await params;
-  const month = parseMonth((await searchParams).mois);
+  const month = (await pageMonth((await searchParams).mois));
   const { supabase, profile } = await requireRoles(["admin", "associate"]);
   const [teachers, report] = await Promise.all([
     listTeachers(supabase),

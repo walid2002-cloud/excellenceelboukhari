@@ -4,7 +4,7 @@ import { CountUp } from "@/components/count-up";
 import { DashboardInsights } from "@/components/dashboard-insights";
 import type { MoneyTrend } from "@/lib/domain/insights";
 import type { MonthKpis } from "@/lib/data";
-import { formatDay, formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
+import { formatDay, formatMonth, monthInputValue } from "@/lib/dates";
 import { studentsInDarija } from "@/lib/domain/simple-overview";
 import { levelLabel } from "@/lib/format";
 
@@ -44,7 +44,6 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
   recent: DashboardPayment[];
 }) {
   const mois = monthInputValue(month);
-  const monthHref = (delta: number) => `/?mois=${monthInputValue(shiftMonth(month, delta))}`;
   const payments = staff ? `/paiements?mois=${mois}` : undefined;
   const monthTitle = isCurrentMonth ? "هاد الشهر" : formatMonth(month, "ar-MA");
 
@@ -52,12 +51,7 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
     <div className="ch-page ch-dash" dir="rtl" lang="ar-MA">
       <header className="ch-head">
         <h1>السلام <bdi>{name}</bdi> 👋</h1>
-        <nav className="ch-months" aria-label="الشهر">
-          <Link href={monthHref(-1)} aria-label="الشهر اللي فات"><ChevronRight size={22} aria-hidden="true" /></Link>
-          <strong>{formatMonth(month, "ar-MA")}</strong>
-          <Link href={monthHref(1)} aria-label="الشهر الجاي"><ChevronLeft size={22} aria-hidden="true" /></Link>
-          {isCurrentMonth ? null : <Link href="/" className="ch-now">رجع لهاد الشهر</Link>}
-        </nav>
+        <p className="ch-date">{formatMonth(month, "ar-MA")}</p>
       </header>
 
       {showOverdue ? (
@@ -65,10 +59,10 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
           <div className="ch-title"><h2 id="d-day">اليوم</h2></div>
           <div className="ch-month ch-split">
             {staff && isCurrentMonth ? <Box tone="ch-in" title="شحال دخل اليوم" href={payments}><Money value={today} /></Box> : null}
-            <Box tone="ch-out" title="خاصنا نعيطو ليهم" hint="فايتين 5 أيام وما خلصوش" href="/partis">
+            <Box tone="ch-out" title="خاصنا نعيطو ليهم" hint="فايتين 5 أيام وما خلصوش" href={`/partis?mois=${mois}`}>
               <span className="ch-money"><CountUp value={overdue.toCall} /> <small>{overdue.toCall > 2 && overdue.toCall <= 10 ? "تلامذ" : "تلميذ"}</small></span>
             </Box>
-            <Box tone="ch-box" title="شحال ما خلصوش" hint={`عند ${studentsInDarija(overdue.students)}`} href="/retards"><Money value={overdue.amount} /></Box>
+            <Box tone="ch-box" title="شحال ما خلصوش" hint={`عند ${studentsInDarija(overdue.students)}`} href={`/retards?mois=${mois}`}><Money value={overdue.amount} /></Box>
           </div>
         </section>
       ) : null}

@@ -1,6 +1,7 @@
+import { pageMonth } from "@/lib/billing-months";
 import { requireRoles } from "@/lib/auth";
 import { getSalaryCharges, getSimpleOverview, getTeacherReport } from "@/lib/data";
-import { formatMonth, monthEnd, monthInputValue, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { formatMonth, monthEnd, monthInputValue, todayInCasablanca } from "@/lib/dates";
 import { gainForOwner } from "@/lib/domain/simple-overview";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { levelLabel } from "@/lib/format";
@@ -36,14 +37,14 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
     getLocale(),
   ]);
   const m = getMessages(locale);
-  const month = parseMonth((await searchParams).mois);
+  const month = (await pageMonth((await searchParams).mois));
   // Même calcul que la page de consultation, jusqu'à aujourd'hui ou jusqu'à la fin d'un mois passé.
   const today = todayInCasablanca();
   const until = monthEnd(month) < today ? monthEnd(month) : today;
   const [report, { byTeacher: charges }, overview] = await Promise.all([
     getTeacherReport(supabase, month),
     getSalaryCharges(supabase, month),
-    month <= today ? getSimpleOverview(createAdminClient(), until, until) : null,
+    getSimpleOverview(createAdminClient(), until, today, month),
   ]);
   // Un salaire saisi dans les charges du mois est déjà payé : on ne le propose pas une deuxième fois.
   const { data: payouts } = await supabase.from("teacher_payouts").select("id, teacher_id, amount_dh, paid_on")

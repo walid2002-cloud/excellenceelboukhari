@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Camera, Check, FileDown, MessageCircle, Phone, Search, Tag, User } from "lucide-react";
+import { Banknote, Camera, Check, FileDown, MessageCircle, Phone, Search, Tag, User } from "lucide-react";
 import { fixReductionAction, payNow, saveStudentNoteAction, undoPayNow } from "@/lib/actions";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { ActionState } from "@/lib/result";
+import type { NextDue as Next } from "@/lib/domain/next-due";
+import { PayPanel, type Bills } from "@/components/pay-panel";
+import { NextDueDate } from "@/components/next-due";
 import { phoneToTelHref } from "@/lib/domain/teachers";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -22,7 +25,12 @@ export type PayCard = {
   reduction: number;
   /** Réduction pas encore écrite sur sa fiche : elle ne compterait pas le mois prochain. */
   unsaved: boolean;
-  payments: { id: string; receipt: string; day: string }[];
+  payments: { id: string; receipt: string; day: string; kind: string | null }[];
+  /** Prix normal d'un mois, et tous ses mois avec ce qui reste. */
+  monthly: number;
+  bills: Bills;
+  /** Quand il doit revenir payer. */
+  next: Next | null;
   daysLate: number;
   lateMonths: string[];
   /** Sa photo est prise : le centre a déjà vérifié son paiement. */
@@ -37,7 +45,7 @@ export type PayCard = {
   twin: { id: string; code: string } | null;
 };
 
-export type PayMode = "paid" | "late" | "gone" | "double";
+export type PayMode = "paid" | "late" | "gone" | "double" | "waiting";
 const PAGE = 30;
 const plain = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const days = (count: number) => (count === 1 ? "نهار" : count === 2 ? "يوماين" : count <= 10 ? `${count} أيام` : `${count} يوم`);
@@ -77,7 +85,7 @@ function Why({ card }: { card: PayCard }) {
   );
 }
 
-type Done = { studentId: string; name: string; amount: number; ids: string[]; full: boolean; warning?: string };
+type Done = { studentId: string; name: string; amount: number; ids: string[]; month: string; warning?: string };
 
 /** Le menu recompte ses pastilles. */
 function dataChanged() {
@@ -89,50 +97,20 @@ function dataChanged() {
   window.dispatchEvent(new Event("ee:data-changed"));
 }
 
-/** Un clic et c'est payé, sans quitter la page. « عطى قل » n'ouvre qu'une case, pour une réduction. */
-function PayButton({ card, onDone }: { card: PayCard; onDone: (done: Done) => void }) {
-  const [key, setKey] = useState("");
-  const [less, setLess] = useState(false);
-  const [given, setGiven] = useState("");
-  const [error, setError] = useState("");
-  const [pending, start] = useTransition();
-  const pay = (amount?: number) => {
-    // La même clé si on réessaie le même montant : un double clic ne compte jamais deux fois.
-    const id = key || crypto.randomUUID();
-    setKey(id);
-    setError("");
-    start(async () => {
-      try {
-        const result = await payNow({ studentId: card.id, months: card.lateMonths, amount, key: id });
-        if ("error" in result) {
-          setError(result.error);
-          return;
-        }
-        onDone({ studentId: card.id, name: card.name, amount: result.amount, ids: result.ids, full: amount === undefined, warning: result.warning });
-        dataChanged();
-      } catch {
-        setError("الكونيكسيون تقطعات. عاود حل الصفحة وشوف واش تسجل.");
-      }
-    });
-  };
+/** « Encaisser » : le mois, le type, le montant et la prochaine date se choisissent sans quitter la page. */
+function PayButton({ card, month, choices, dueDay, onDone }: { card: PayCard; month: string; choices: string[]; dueDay: number; onDone: (done: Done) => void }) {
+  const [open, setOpen] = useState(false);
+  const wanted = card.lateMonths[0] ?? month;
+  if (!open) {
+    return <button type="button" className="pb-paid" onClick={() => setOpen(true)}><Banknote size={22} aria-hidden="true" /> خلّصو · {formatDh(card.amount)}</button>;
+  }
   return (
-    <div className="pb-pay">
-      {less ? (
-        <form onSubmit={(event) => { event.preventDefault(); pay(Number(given)); }}>
-          <label htmlFor={`given-${card.id}`}>شحال عطى؟</label>
-          <input id={`given-${card.id}`} type="number" inputMode="numeric" min={1} max={card.amount - 1} required autoFocus value={given} onChange={(event) => { setGiven(event.target.value); setKey(""); }} />
-          <button type="submit" className="pb-paid" disabled={pending}><Check size={20} aria-hidden="true" /> {pending ? "…" : "خلّص"}</button>
-          <button type="button" className="pb-link" onClick={() => { setLess(false); setKey(""); }} disabled={pending}>رجع</button>
-          {Number(given) > 0 && Number(given) < card.amount ? <p>ريدكسيون {formatDh(card.amount - Number(given))}، غتبقى حتى الشهور الجايين.</p> : null}
-        </form>
-      ) : (
-        <>
-          <button type="button" className="pb-paid" onClick={() => pay()} disabled={pending}><Check size={20} aria-hidden="true" /> {pending ? "…" : `خلّص ${formatDh(card.amount)}`}</button>
-          {card.lateMonths.length === 1 ? <button type="button" className="pb-link" onClick={() => { setLess(true); setKey(""); }} disabled={pending}>عطى قل؟</button> : null}
-        </>
-      )}
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-    </div>
+    <PayPanel studentId={card.id} monthly={card.monthly} bills={card.bills} choices={choices} wanted={wanted} dueDay={dueDay} onClose={() => setOpen(false)}
+      onDone={(result) => {
+        setOpen(false);
+        onDone({ studentId: card.id, name: card.name, amount: result.amount, ids: result.ids, month: result.month, warning: result.warning });
+        dataChanged();
+      }} />
   );
 }
 
@@ -208,9 +186,9 @@ function PaidToast({ done, admin, onClose }: { done: Done; admin: boolean; onClo
   return (
     <div className="pb-toast" role="status">
       <span className="pb-toast-icon" aria-hidden="true"><Check size={26} /></span>
-      <p><strong>{done.name}</strong> خلّص {formatDh(done.amount)}{done.warning ? <small>{done.warning}</small> : null}{error ? <small>{error}</small> : null}</p>
+      <p><strong>{done.name}</strong> خلّص {formatDh(done.amount)} على شهر {Number(done.month.slice(5, 7))}{done.warning ? <small>{done.warning}</small> : null}{error ? <small>{error}</small> : null}</p>
       {done.ids[0] ? <a href={`/api/reports/recu?id=${done.ids[0]}`}>الوصل</a> : null}
-      {admin && done.full ? (
+      {admin ? (
         <button type="button" disabled={pending} onClick={() => start(async () => {
           const result = await undoPayNow(done.studentId, done.ids);
           if (result.error) return setError(result.error);
@@ -222,7 +200,7 @@ function PaidToast({ done, admin, onClose }: { done: Done; admin: boolean; onClo
   );
 }
 
-function Card({ card, mode, month, staff, index, onDone }: { card: PayCard; mode: PayMode; month: string; staff: boolean; index: number; onDone: (done: Done) => void }) {
+function Card({ card, mode, month, staff, admin, choices, dueDay, index, onDone }: { card: PayCard; mode: PayMode; month: string; staff: boolean; admin: boolean; choices: string[]; dueDay: number; index: number; onDone: (done: Done) => void }) {
   const message = mode === "gone"
     ? `السلام، معاكم Centre Excellence Elboukhari. ما بقيناش كنشوفو ${card.name}. لاباس؟ بغينا غير نعرفو واش غيكمل معانا. شكرا 🙏`
     : `السلام، معاكم Centre Excellence Elboukhari. كنفكروكم بالخلاص ديال ${card.name}: ${formatDh(card.amount)}. شكرا 🙏`;
@@ -253,7 +231,7 @@ function Card({ card, mode, month, staff, index, onDone }: { card: PayCard; mode
         {mode === "late" ? <span className="pb-days" role="img" aria-label={`${card.daysLate} من 5 أيام`}>{[1, 2, 3, 4, 5].map((day) => <i key={day} className={day <= card.daysLate ? "is-on" : undefined} style={{ ["--i" as string]: day }} />)}</span> : null}
         {mode === "paid" ? card.payments.map((payment) => (
           <a key={payment.id} className="pb-receipt" href={`/api/reports/recu?id=${payment.id}`} title={payment.receipt}>
-            <FileDown size={14} aria-hidden="true" /> الوصل · {payment.day}
+            <FileDown size={14} aria-hidden="true" /> الوصل · {payment.kind ? <bdi dir="ltr">{payment.kind}</bdi> : null} {payment.day}
           </a>
         )) : null}
       </div>
@@ -265,7 +243,8 @@ function Card({ card, mode, month, staff, index, onDone }: { card: PayCard; mode
         </div>
       ) : null}
 
-      {staff && (mode === "late" || mode === "gone") ? <PayButton card={card} onDone={onDone} /> : null}
+      {card.next && mode !== "double" ? <NextDueDate studentId={card.id} next={card.next} admin={admin} /> : null}
+      {staff && (mode === "late" || mode === "gone" || mode === "waiting") ? <PayButton card={card} month={month} choices={choices} dueDay={dueDay} onDone={onDone} /> : null}
       {staff && (mode === "late" || mode === "gone") ? (
         <div className="pb-actions">
           {card.phone ? <a className="pb-call" href={phoneToTelHref(card.phone) ?? undefined}><Phone size={16} aria-hidden="true" /> {mode === "gone" ? "صوني ليهم" : "عيّط"} <bdi dir="ltr">{card.phone}</bdi></a> : <span className="muted">ما عندنا حتى نمرة</span>}
@@ -278,7 +257,7 @@ function Card({ card, mode, month, staff, index, onDone }: { card: PayCard; mode
   );
 }
 
-export function PayCards({ cards, mode, month, staff, admin = false, empty }: { cards: PayCard[]; mode: PayMode; month: string; staff: boolean; admin?: boolean; empty?: React.ReactNode }) {
+export function PayCards({ cards, mode, month, staff, admin = false, choices, dueDay, empty }: { cards: PayCard[]; mode: PayMode; month: string; staff: boolean; admin?: boolean; choices: string[]; dueDay: number; empty?: React.ReactNode }) {
   const [done, setDone] = useState<Done | null>(null);
   const close = useCallback(() => setDone(null), []);
   const [query, setQuery] = useState("");
@@ -294,7 +273,7 @@ export function PayCards({ cards, mode, month, staff, admin = false, empty }: { 
   const filters = mode === "paid" || cards.length > 8;
   return (
     <>
-      {staff && mode !== "paid" && mode !== "double" ? <PhotoPay cards={cards.filter((card) => card.photoPaid)} /> : null}
+      {staff && (mode === "late" || mode === "gone") ? <PhotoPay cards={cards.filter((card) => card.photoPaid)} /> : null}
       {filters ? (
         <div className="pb-filters">
           <label className="pb-search">
@@ -314,7 +293,7 @@ export function PayCards({ cards, mode, month, staff, admin = false, empty }: { 
       ) : null}
       {found.length === 0 ? (cards.length === 0 && empty) || <p className="muted">ما لقينا حتى تلميذ.</p> : (
         <ul className={`pb-list is-${mode}`}>
-          {found.slice(0, limit).map((card, index) => <Card key={card.id} card={card} mode={mode} month={month} staff={staff} index={index} onDone={setDone} />)}
+          {found.slice(0, limit).map((card, index) => <Card key={card.id} card={card} mode={mode} month={month} staff={staff} admin={admin} choices={choices} dueDay={dueDay} index={index} onDone={setDone} />)}
         </ul>
       )}
       {found.length > limit ? (

@@ -1,7 +1,8 @@
+import { pageMonth } from "@/lib/billing-months";
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { getCollectionsSeries, getMonthlyStatement, getSalaryCharges, listCenterExpenses } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue } from "@/lib/dates";
 import { SALARY_CATEGORY_CODE } from "@/lib/domain/caisse";
 import { formatDh, policyLabel } from "@/lib/format";
 import { CollectionsChart } from "@/components/collections-chart";
@@ -10,7 +11,7 @@ import { MoneyBreakdown } from "@/components/money-breakdown";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireRoles(["admin", "associate"]);
-  const month = parseMonth((await searchParams).mois);
+  const month = (await pageMonth((await searchParams).mois));
   const [statement, series, expenses, salaryCharges] = await Promise.all([
     getMonthlyStatement(supabase, month, profile.role),
     getCollectionsSeries(supabase, 12, month),

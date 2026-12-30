@@ -127,6 +127,8 @@ export function computeSimpleOverview(input: {
   /** Dernier jour compté du mois : aujourd'hui, ou la fin du mois s'il est passé. */
   monthTo: string;
   entries: Movement[];
+  /** L'argent compté sur ce mois par l'administrateur ; sinon, celui entré pendant le mois. */
+  monthIncome?: number;
   expenses: (Movement & { categoryCode: string | null })[];
   teachers: TeacherInput[];
   unattributed: number;
@@ -158,7 +160,7 @@ export function computeSimpleOverview(input: {
     .sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || b.students - a.students || a.name.localeCompare(b.name, "fr"));
 
   const add = (pick: (teacher: SimpleTeacher) => number) => teachers.reduce((total, teacher) => total + pick(teacher), 0);
-  const month_ = figures(sum(input.entries, month, monthTo), sum(charges, month, monthTo));
+  const month_ = figures(input.monthIncome ?? sum(input.entries, month, monthTo), sum(charges, month, monthTo));
   const salaries = add((teacher) => teacher.cost) + input.unassignedSalaries;
   const profit = month_.in - salaries - month_.out;
   const owner = teachers.find((teacher) => teacher.isOwner);

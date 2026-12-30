@@ -8,6 +8,8 @@ export type MonthInstallment = {
   dueDate: string;
   /** Faux : payé seulement avant le début du mois (matière ajoutée en avance), le reste du mois est encore à payer. */
   paidInMonth?: boolean;
+  /** Il a payé ½ mois, 10 jours ou une semaine : ce n'est pas une réduction. */
+  part?: boolean;
 };
 export type MonthEnrollment = { monthly_amount_dh: number; start_month: string; end_month: string | null };
 
@@ -66,7 +68,7 @@ export function monthBalance(input: {
     due,
     paid,
     remaining,
-    discount: settled ? Math.max(0, price - paid) : 0,
+    discount: settled && !installments.some((row) => row.part) ? Math.max(0, price - paid) : 0,
     dueDate,
     daysLate: status === "overdue" ? daysBetween(dueDate, today) : 0,
   };

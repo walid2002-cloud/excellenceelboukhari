@@ -1,9 +1,10 @@
 "use server";
 
-import { getDoubleStudents } from "@/lib/data";
+import { getDoubleStudents, getMonthReview } from "@/lib/data";
 import { timingSafeEqual } from "node:crypto";
 import { canBeFree } from "@/lib/domain/class-slots";
-import { prorationFor } from "@/lib/domain/proration";
+import { defaultNextDue, dueDayOf, isPayKind, keepsRest, payNote, proposedAmount, readPayNote, type PayKind } from "@/lib/domain/pay-kind";
+import { billMonth, dueDay, followSubjects, getWorkingMonth, joinFrom, markMonthChosen, monthChoices, moveStudentMonth, nextToStart, openMonth, setDueDate } from "@/lib/billing-months";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -205,19 +206,38 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     if (groupIds.length === 0) return { error: "ما كاين حتى كروب ديال هاد المادة." };
     if (!formData.get("slot_id")) return { error: "ختار الكروب 1 ولا الكروب 2." };
   }
+  // L'administrateur choisit le mois : la base facture ce mois en entier, sans règle selon le jour.
+  const enrolledOn = pastOrToday(formData.get("enrolled_on"));
+  const month = String(formData.get("month") ?? "") || `${enrolledOn.slice(0, 7)}-01`;
+  if (!monthChoices(await getWorkingMonth()).includes(month)) return { error: "ختار شهر صحيح." };
+  const payNowToo = !free && formData.get("pay") === "1";
+  const payment = payNowToo ? readPayment(formData) : null;
+  if (payment && "error" in payment) return { error: payment.error };
   const { data, error } = await supabase.rpc("create_student", {
     p_first_name: String(formData.get("first_name") ?? ""),
     p_last_name: String(formData.get("last_name") ?? ""),
     p_level_id: String(formData.get("level_id") ?? ""),
     p_parent_name: String(formData.get("parent_name") ?? ""),
     p_parent_phone: String(formData.get("parent_phone") ?? ""),
-    p_enrolled_on: String(formData.get("enrolled_on") ?? todayInCasablanca()),
+    p_enrolled_on: month,
     p_notes: String(formData.get("notes") ?? ""),
     p_plan_ids: planIds,
   });
   if (error) return { error: dbMessage(error) };
   const studentId = String(one(data) ?? data ?? "");
   if (!studentId) return { error: "التلميذ ما تسجلش." };
+  const base = createAdminClient();
+  const day = dueDayOf(month, await dueDay(base));
+  const dated = await Promise.all([
+    base.from("students").update({ enrolled_on: enrolledOn }).eq("id", studentId),
+    base.from("enrollments").update({ effective_on: enrolledOn }).eq("student_id", studentId),
+    base.from("installments").update({ due_date: enrolledOn > day ? enrolledOn : day }).eq("student_id", studentId).eq("period_month", month),
+  ]);
+  if (dated.some((step) => step.error)) {
+    await supabase.rpc("delete_student", { p_student_id: studentId });
+    return { error: "التلميذ ما تسجلش. عاود." };
+  }
+  await markMonthChosen(base, profile.id, studentId, month);
   for (const groupId of groupIds) {
     const assigned = await supabase.rpc("assign_group", {
       p_student_id: studentId,
@@ -227,10 +247,11 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
   }
   const slotId = String(formData.get("slot_id") ?? "");
   // L'élève est déjà créé : si son groupe échoue, on ouvre sa fiche où il se choisit aussi.
-  if (slotId) await placeInSlot(createAdminClient(), studentId, slotId, profile.id).catch(() => null);
+  if (slotId) await placeInSlot(base, studentId, slotId, profile.id).catch(() => null);
+  await joinFrom(base, studentId, month);
   if (free) {
     // Il reste dans la classe, sans inscription payante : aucune échéance, ni maintenant ni plus tard.
-    const admin = createAdminClient();
+    const admin = base;
     const dues = await admin.from("installments").delete().eq("student_id", studentId);
     const plans = dues.error ? dues : await admin.from("enrollments").delete().eq("student_id", studentId);
     if (plans.error) {
@@ -240,11 +261,7 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     await admin.from("audit_log").insert({ actor_id: profile.id, action: "student_free", entity: "students", entity_id: studentId, details: {} });
   }
   // « Seulement ce mois » : on retire les mois suivants créés automatiquement (du plus récent au plus ancien).
-  let onlyMonth = String(formData.get("only_month") ?? "");
-  // Inscription après le 25 : la facturation démarre le mois suivant (qui couvre aussi la fin du mois).
-  const enrolledOn = String(formData.get("enrolled_on") ?? todayInCasablanca());
-  const rule = prorationFor(enrolledOn);
-  if (onlyMonth === rule.month && rule.rule === "two_months") onlyMonth = rule.billedMonth;
+  const onlyMonth = formData.get("only_month") ? month : "";
   if (/^\d{4}-\d{2}-01$/.test(onlyMonth)) {
     const { data: later } = await supabase
       .from("installments")
@@ -263,9 +280,13 @@ export async function createStudent(_state: ActionState, formData: FormData): Pr
     }
   }
   const photoError = await savePhoto(studentId, formData, null);
-  revalidatePath("/eleves");
-  revalidatePath("/");
-  notifyDashboard();
+  refreshPayments(studentId);
+  if (payment && !("error" in payment)) {
+    const paid = await collectMonth(supabase, { ...payment, studentId, month });
+    refreshPayments(studentId);
+    // L'élève est déjà créé : son paiement se refait depuis l'écran de paiement, sans l'inscrire deux fois.
+    if (paid.error !== undefined) redirect(`/paiements?eleve=${studentId}&nouveau=1`);
+  }
   if (photoError) redirect(`/eleves/${studentId}?photo=erreur`);
   redirect(`/eleves/${studentId}`);
 }
@@ -407,7 +428,6 @@ export async function applyStudentSubjectChange(
   const groupId = String(formData.get("group_id") ?? "").trim() || null;
   const rawMonth = String(formData.get("effective_month") ?? "").trim();
   const collectPayment = formData.get("collect_payment") === "1";
-  const rawEffectiveOn = String(formData.get("effective_on") ?? "").trim();
   const rawMethod = String(formData.get("payment_method") ?? "cash").trim();
   const paymentMethod: "cash" | "transfer" | "check" =
     rawMethod === "transfer" || rawMethod === "check" ? rawMethod : "cash";
@@ -430,12 +450,9 @@ export async function applyStudentSubjectChange(
   }
   if (kind === "change" && effectiveMonth !== currMonth) return { error: "تبديل المادة كيكون غير فهاد الشهر." };
 
-  // Date d'ajout (dans le mois en cours) : décide de la règle 100 % / 50 % / deux mois.
+  // L'administrateur choisit : le mois entier ou la moitié. La base lit ce choix dans le jour envoyé (14 : entier, 15 : moitié).
   const today = todayInCasablanca();
-  const effectiveOn =
-    /^\d{4}-\d{2}-\d{2}$/.test(rawEffectiveOn) && `${rawEffectiveOn.slice(0, 7)}-01` === currMonth
-      ? rawEffectiveOn
-      : today;
+  const effectiveOn = `${currMonth.slice(0, 8)}${formData.get("share") === "half" ? "15" : "14"}`;
   const usesDateRule = kind === "add" && effectiveMonth === currMonth;
 
   const admin = createAdminClient();
@@ -559,6 +576,11 @@ export async function applyStudentSubjectChange(
   const targetSubjectName =
     levelPlans.flatMap((p) => p.subjects).find((s) => s.id === subjectId)?.name ?? "المادة";
 
+  // Il avait payé ½ mois, 10 jours ou une semaine : ce qui manquait à l'ancien prix n'est pas réclamé avec la nouvelle matière.
+  const before = await loadMonth(supabase, studentId, effectiveMonth);
+  const oldPrice = before.error === undefined ? Math.min(currentDue, before.items.reduce((sum, row) => sum + row.due, 0)) : 0;
+  const forgiven = before.error === undefined && before.balance.paid > 0 && before.balance.remaining === 0 ? Math.max(0, oldPrice - before.balance.paid) : 0;
+
   // 1. Try atomic Postgres RPC first (when migration 20261210120000 is applied)
   const rpcResult = await supabase.rpc("apply_student_subject_change", {
     p_student_id: studentId,
@@ -571,6 +593,21 @@ export async function applyStudentSubjectChange(
     p_subject_name: targetSubjectName,
     p_effective_on: usesDateRule ? effectiveOn : null,
   });
+  if (!rpcResult.error) {
+    if (usesDateRule) {
+      await admin.from("installments").update({ due_date: today }).eq("student_id", studentId).eq("period_month", currMonth).eq("due_date", effectiveOn);
+      await admin.from("enrollments").update({ effective_on: today }).eq("student_id", studentId).eq("effective_on", effectiveOn);
+    }
+    // Il commence le mois choisi et l'a déjà payé : l'ancienne formule s'arrête à ce mois, la nouvelle la remplace.
+    const replaced = effectiveEnrollments.filter((row) => row.start_month >= effectiveMonth).map((row) => row.id);
+    if (effectiveMonth > currMonth && replaced.length > 0) {
+      const closed = await admin.from("enrollments").update({ end_month: effectiveMonth }).in("id", replaced);
+      if (closed.error) return { error: dbMessage(closed.error) };
+    }
+    await followSubjects(admin, studentId, effectiveMonth > currMonth ? effectiveMonth : shiftMonth(currMonth, 1));
+    // Un mois déjà ouvert au centre est facturé tout de suite avec les nouvelles matières.
+    if (effectiveMonth > currMonth && effectiveMonth <= await getWorkingMonth()) await billMonth(admin, studentId, effectiveMonth);
+  }
   const rpcInfo = (rpcResult.error ? null : one(rpcResult.data) ?? rpcResult.data) as {
     effective_month?: string;
     billing_rule?: "full" | "half" | "two_months";
@@ -951,7 +988,7 @@ export async function applyStudentSubjectChange(
     // Montant réellement facturé pour le mois (règle 100 % / 50 % déjà appliquée en base),
     // moins ce qui est déjà payé : on n'encaisse jamais deux fois.
     const billedForMonth = allMonthInsts.reduce((sum, inst) => sum + Number(inst.amount_due_dh || 0), 0);
-    let remainingToCollect = Math.max(0, Math.min(activeMonthlyDue, billedForMonth) - alreadyPaidForMonth);
+    let remainingToCollect = Math.max(0, Math.min(activeMonthlyDue, billedForMonth) - alreadyPaidForMonth - forgiven);
     if (kind === "add" && rpcInfo?.billing_rule === "two_months") {
       // Après le 25 : on encaisse seulement le tarif de la matière ajoutée (les autres matières
       // du mois suivant restent dues à leur échéance normale).
@@ -1287,14 +1324,14 @@ type MonthRow = {
   due_date: string;
   amount_due_dh: number;
   enrollment: { id: string; monthly_amount_dh: number; start_month: string; end_month: string | null; plan: { price_dh: number } | null } | null;
-  payments: { amount_dh: number; voided_at: string | null; paid_on: string }[] | null;
+  payments: { amount_dh: number; voided_at: string | null; paid_on: string; notes: string | null }[] | null;
 };
 
 /** Le mois d'un élève : ses échéances, ce qu'il a déjà donné, et le solde selon la règle unique de l'app. */
 async function loadMonth(supabase: Supabase, studentId: string, month: string) {
   const [rows, plans] = await Promise.all([
     supabase.from("installments")
-      .select("id, due_date, amount_due_dh, enrollment:enrollments(id, monthly_amount_dh, start_month, end_month, plan:plans(price_dh)), payments(amount_dh, voided_at, paid_on)")
+      .select("id, due_date, amount_due_dh, enrollment:enrollments(id, monthly_amount_dh, start_month, end_month, plan:plans(price_dh)), payments(amount_dh, voided_at, paid_on, notes)")
       .eq("student_id", studentId).eq("period_month", month).order("due_date"),
     supabase.from("enrollments").select("monthly_amount_dh, start_month, end_month").eq("student_id", studentId),
   ]);
@@ -1302,7 +1339,7 @@ async function loadMonth(supabase: Supabase, studentId: string, month: string) {
   if (plans.error) return { error: dbMessage(plans.error) };
   const items = (rows.data as unknown as MonthRow[]).map((row) => {
     const valid = (row.payments ?? []).filter((payment) => !payment.voided_at);
-    return { ...row, due: row.amount_due_dh, paid: valid.reduce((sum, payment) => sum + payment.amount_dh, 0), dueDate: row.due_date, paidInMonth: valid.some((payment) => payment.paid_on >= month) };
+    return { ...row, due: row.amount_due_dh, paid: valid.reduce((sum, payment) => sum + payment.amount_dh, 0), dueDate: row.due_date, paidInMonth: valid.some((payment) => readPayNote(payment.notes)?.settles ?? payment.paid_on >= month) };
   });
   return { items, balance: monthBalance({ month, today: todayInCasablanca(), installments: items, enrollments: plans.data ?? [] }) };
 }
@@ -1329,23 +1366,56 @@ async function storeReduction(supabase: Supabase, studentId: string, month: stri
 }
 
 function refreshPayments(studentId: string) {
-  ["/", "/paiements", "/retards", "/partis", "/profs", "/absences", "/professeurs", "/bilans", `/eleves/${studentId}`].forEach((path) => revalidatePath(path));
+  ["/", "/chouf", "/paiements", "/retards", "/partis", "/profs", "/absences", "/professeurs", "/bilans", `/eleves/${studentId}`].forEach((path) => revalidatePath(path));
   revalidatePath("/eleves", "layout");
   notifyDashboard();
 }
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** Encaisse un mois. Au centre personne ne paie en plusieurs fois : donner moins que le prix, c'est une réduction. */
-async function collectMonth(supabase: Supabase, input: { studentId: string; month: string; amount?: number; paidOn: string; method: string; notes: string; key: string }) {
-  const { studentId, month } = input;
+type PaymentInput = { kind: PayKind; amount?: number; paidOn: string; method: string; notes: string; nextDue?: string; key: string };
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lit le paiement choisi à l'écran : type, montant, jour, et quand l'élève revient payer. */
+function readPayment(formData: FormData): PaymentInput | { error: string } {
+  const kind = String(formData.get("kind") ?? "mois");
+  const amount = Number(formData.get("amount"));
+  const method = String(formData.get("method") ?? "cash");
+  const nextDue = String(formData.get("next_due") ?? "");
+  const key = String(formData.get("idempotency_key") ?? "");
+  if (!isPayKind(kind)) return { error: "ختار شنو خلّص." };
+  if (!Number.isInteger(amount) || amount <= 0) return { error: "كتب شحال عطى." };
+  if (!["cash", "transfer", "check"].includes(method)) return { error: "طريقة الخلاص غالطة." };
+  if (nextDue && !DAY_RE.test(nextDue)) return { error: "النهار غالط." };
+  if (!UUID_RE.test(key)) return { error: "عاود حل الصفحة." };
+  return { kind, amount, method, nextDue: nextDue || undefined, key, paidOn: safePaidOn(String(formData.get("paid_on") ?? "")), notes: String(formData.get("notes") ?? "") };
+}
+
+/**
+ * Encaisse un mois choisi par l'administrateur. « Mois » pour moins que le prix : c'est une réduction.
+ * ½ mois, 10 jours, semaine et avance ne changent jamais le prix de l'élève.
+ */
+async function collectMonth(supabase: Supabase, input: PaymentInput & { studentId: string; month: string }) {
+  const { studentId, month, kind } = input;
+  const admin = createAdminClient();
+  // Double clic : le même paiement n'est jamais compté deux fois.
+  const { data: known } = await supabase.from("payments").select("id, amount_dh").eq("idempotency_key", input.key).maybeSingle();
+  if (known) return { ids: [known.id as string], amount: known.amount_dh as number, reductionFailed: false };
+  if (!monthChoices(await getWorkingMonth()).includes(month)) return { error: "ختار شهر صحيح." };
+  const closed = await openMonth(admin, studentId, month);
+  if (closed) return { error: closed };
   const state = await loadMonth(supabase, studentId, month);
   if (state.error !== undefined) return { error: state.error };
   const price = state.balance.remaining;
-  const amount = input.amount ?? price;
+  const amount = input.amount ?? proposedAmount(kind, price);
   if (price <= 0) return { error: "هاد التلميذ خلّص هاد الشهر من قبل." };
+  if (amount === null) return { error: "كتب شحال عطى." };
   if (amount > price) return { error: `الثمن ديالو هو ${formatDh(price)}. ما يمكنش تكتب كثر.` };
 
+  const usual = defaultNextDue({ kind, month, paidOn: input.paidOn, dueDay: await dueDay(admin) });
+  const nextDue = input.nextDue ?? usual;
+  const rest = amount < price && keepsRest(kind, month, nextDue);
   const open = state.items.filter((row) => row.due > row.paid);
   const parts = splitAmount(amount, open.map((row) => row.due - row.paid));
   const ids: string[] = [];
@@ -1356,14 +1426,17 @@ async function collectMonth(supabase: Supabase, input: { studentId: string; mont
       p_amount: parts[index],
       p_method: input.method,
       p_paid_on: input.paidOn,
-      p_notes: input.notes,
+      p_notes: payNote(kind, rest, input.notes),
       p_idempotency_key: ids.length > 0 ? crypto.randomUUID() : input.key,
     });
     if (error) return { error: dbMessage(error) };
     const id = (one(data) as { id?: string } | null)?.id;
     if (id) ids.push(id);
   }
-  const failed = amount < price ? await storeReduction(supabase, studentId, month) : null;
+  const failed = kind === "mois" && amount < price ? await storeReduction(supabase, studentId, month) : null;
+  // Le reste de ce mois, ou le mois suivant : c'est à cette date qu'on le lui demandera.
+  if (rest) await setDueDate(admin, studentId, month, nextDue);
+  else if (input.nextDue && nextDue !== usual) await setDueDate(admin, studentId, shiftMonth(month, 1), nextDue);
   return { ids, amount, reductionFailed: Boolean(failed) };
 }
 
@@ -1371,38 +1444,42 @@ export async function recordPayment(_state: ActionState, formData: FormData): Pr
   const { supabase } = await requireRoles(["admin", "secretary"]);
   const studentId = String(formData.get("student_id") ?? "");
   const month = String(formData.get("month") ?? "");
-  const amount = Number(formData.get("amount"));
-  if (!studentId) return { error: "ختار التلميذ." };
+  if (!UUID_RE.test(studentId)) return { error: "ختار التلميذ." };
   if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
-  if (!Number.isInteger(amount) || amount <= 0) return { error: "كتب شحال عطى." };
-  const result = await collectMonth(supabase, {
-    studentId,
-    month,
-    amount,
-    paidOn: safePaidOn(String(formData.get("paid_on") ?? todayInCasablanca())),
-    method: String(formData.get("method") ?? "cash"),
-    notes: String(formData.get("notes") ?? ""),
-    key: String(formData.get("idempotency_key") ?? ""),
-  });
+  const payment = readPayment(formData);
+  if ("error" in payment) return payment;
+  const result = await collectMonth(supabase, { ...payment, studentId, month });
   if (result.error !== undefined) return { error: result.error };
   refreshPayments(studentId);
   redirect(`/paiements?mois=${month.slice(0, 7)}&recu=${result.ids[0] ?? ""}${result.reductionFailed ? "&avis=1" : ""}`);
 }
 
-export type PayNowResult = { error: string } | { ids: string[]; amount: number; warning?: string };
+export type PayNowResult = { error: string } | { ids: string[]; amount: number; month: string; warning?: string };
 
-/** Le bouton « خلّص » des listes : un clic, le prix affiché est encaissé en espèces, aujourd'hui. */
-export async function payNow(input: { studentId: string; months: string[]; amount?: number; key: string }): Promise<PayNowResult> {
+/** « خلّص » dans les listes et sur la fiche : tout ce que l'administrateur a choisi, sans quitter la page. */
+export async function payChosen(formData: FormData): Promise<PayNowResult> {
+  const { supabase } = await requireRoles(["admin", "secretary"]);
+  const studentId = String(formData.get("student_id") ?? "");
+  const month = String(formData.get("month") ?? "");
+  if (!UUID_RE.test(studentId) || !/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
+  const payment = readPayment(formData);
+  if ("error" in payment) return payment;
+  const result = await collectMonth(supabase, { ...payment, studentId, month });
+  if (result.error !== undefined) return { error: result.error };
+  refreshPayments(studentId);
+  return { ids: result.ids, amount: result.amount, month, warning: result.reductionFailed ? "الريدكسيون ما تسجلاتش للشهر الجاي." : undefined };
+}
+
+/** Plusieurs élèves d'un coup (ceux qui ont leur photo) : le prix entier de leurs mois en retard. */
+export async function payNow(input: { studentId: string; months: string[]; key: string }): Promise<PayNowResult> {
   const { supabase } = await requireRoles(["admin", "secretary"]);
   const months = [...new Set(input.months)].sort();
   if (!input.studentId || months.length === 0 || !months.every((month) => /^\d{4}-\d{2}-01$/.test(month))) return { error: "الشهر غالط." };
-  if (input.amount !== undefined && (!Number.isInteger(input.amount) || input.amount <= 0 || months.length > 1)) return { error: "كتب شحال عطى." };
   const ids: string[] = [];
   let amount = 0;
-  let warning: string | undefined;
   for (const [index, month] of months.entries()) {
     const result = await collectMonth(supabase, {
-      studentId: input.studentId, month, amount: input.amount, paidOn: todayInCasablanca(), method: "cash", notes: "", key: index === 0 ? input.key : crypto.randomUUID(),
+      studentId: input.studentId, month, kind: "mois", paidOn: todayInCasablanca(), method: "cash", notes: "", key: index === 0 ? input.key : crypto.randomUUID(),
     });
     if (result.error !== undefined) {
       if (ids.length > 0) refreshPayments(input.studentId);
@@ -1410,10 +1487,71 @@ export async function payNow(input: { studentId: string; months: string[]; amoun
     }
     ids.push(...result.ids);
     amount += result.amount;
-    if (result.reductionFailed) warning = "الريدكسيون ما تسجلاتش للشهر الجاي.";
   }
   refreshPayments(input.studentId);
-  return { ids, amount, warning };
+  return { ids, amount, month: months[0] };
+}
+
+/** « بدا شهر … » : tout le centre passe au mois suivant, personne n'a encore payé. */
+export async function startMonth(month: string): Promise<ActionState> {
+  const { supabase, profile } = await requireRoles(["admin"]);
+  if (nextToStart(await getWorkingMonth()) !== month) return { error: "هاد الشهر راه بدا من قبل. عاود حل الصفحة." };
+  const { error } = await supabase.rpc("ensure_installments", { p_through: month });
+  if (error) return { error: dbMessage(error) };
+  const saved = await createAdminClient().from("audit_log").insert({ actor_id: profile.id, action: "month_started", entity: "months", details: { month } });
+  if (saved.error) return { error: dbMessage(saved.error) };
+  revalidatePath("/", "layout");
+  notifyDashboard();
+  return { ok: `بدا ${formatMonth(month)}.` };
+}
+
+/** L'administrateur change la date où l'élève revient payer. */
+export async function changeNextDue(input: { studentId: string; month: string; date: string }): Promise<ActionState> {
+  const { profile } = await requireRoles(["admin"]);
+  const { studentId, month, date } = input;
+  if (!UUID_RE.test(studentId) || !/^\d{4}-\d{2}-01$/.test(month) || !DAY_RE.test(date) || Number.isNaN(Date.parse(date))) return { error: "النهار غالط." };
+  const admin = createAdminClient();
+  const failed = await setDueDate(admin, studentId, month, date);
+  if (failed) return { error: failed };
+  await admin.from("audit_log").insert({ actor_id: profile.id, action: "next_due_changed", entity: "students", entity_id: studentId, details: { month, date } });
+  refreshPayments(studentId);
+  return { ok: "تسجل." };
+}
+
+/** L'administrateur change le mois où l'argent d'un élève est compté. */
+export async function changePaidMonth(input: { studentId: string; from: string; to: string; free: boolean }): Promise<ActionState> {
+  const { profile } = await requireRoles(["admin"]);
+  const { studentId, from, to, free } = input;
+  if (!UUID_RE.test(studentId) || !/^\d{4}-\d{2}-01$/.test(from) || !monthChoices(await getWorkingMonth()).includes(to)) return { error: "الشهر غالط." };
+  const failed = await moveStudentMonth(createAdminClient(), { actorId: profile.id, studentId, from, to, free: Boolean(free) });
+  if (failed) return { error: failed };
+  refreshPayments(studentId);
+  return { ok: `دابا محسوبة على ${formatMonth(to)}.` };
+}
+
+/** Page « فلوس آخر الشهر » : l'administrateur confirme le mois de chaque élève entré à la fin du mois. */
+export async function confirmMonths(choices: { studentId: string; to: string }[]): Promise<{ done: string[]; errors: { studentId: string; error: string }[] }> {
+  const { profile } = await requireRoles(["admin"]);
+  const admin = createAdminClient();
+  const waiting = new Map((await getMonthReview(admin)).map((row) => [row.id, row]));
+  const done: string[] = [];
+  const errors: { studentId: string; error: string }[] = [];
+  for (const { studentId, to } of choices.slice(0, 20)) {
+    const row = waiting.get(studentId);
+    if (!row) continue;
+    try {
+      if (to !== row.month && !row.choices.includes(to)) throw new Error("الشهر غالط.");
+      const failed = await moveStudentMonth(admin, { actorId: profile.id, studentId, from: row.month, to, free: true });
+      if (failed) throw new Error(failed);
+      await markMonthChosen(admin, profile.id, studentId, to);
+      done.push(studentId);
+    } catch (error) {
+      errors.push({ studentId, error: error instanceof Error ? error.message : "وقع مشكل." });
+    }
+  }
+  revalidatePath("/", "layout");
+  notifyDashboard();
+  return { done, errors };
 }
 
 /** « غلطت » juste après un clic : annule ce qui vient d'être encaissé (administrateur). */
@@ -1474,65 +1612,6 @@ export async function saveStudentNoteAction(_state: ActionState, formData: FormD
   revalidatePath("/partis");
   revalidatePath(`/eleves/${studentId}`);
   return { ok: "تسجل." };
-}
-
-/** Encaisse en une fois tout ce qui reste à payer pour un mois (toutes les matières de l'élève). */
-export async function payMonthAction(_state: ActionState, formData: FormData): Promise<ActionState> {
-  const { supabase } = await requireRoles(["admin", "secretary"]);
-  const studentId = String(formData.get("student_id") ?? "");
-  const month = String(formData.get("month") ?? "");
-  const method = String(formData.get("method") ?? "cash");
-  const datedInMonth = formData.get("date_mode") === "month";
-  if (!/^\d{4}-\d{2}-01$/.test(month)) return { error: "الشهر غالط." };
-  if (!["cash", "transfer", "check"].includes(method)) return { error: "طريقة الخلاص غالطة." };
-
-  const { data, error } = await supabase
-    .from("installments")
-    .select("id, due_date, amount_due_dh, payments(amount_dh, voided_at)")
-    .eq("student_id", studentId)
-    .eq("period_month", month)
-    .order("due_date");
-  if (error) return { error: dbMessage(error) };
-
-  const today = todayInCasablanca();
-  const open = (data ?? [])
-    .map((row) => {
-      const paid = (row.payments ?? [])
-        .filter((p: { voided_at: string | null }) => !p.voided_at)
-        .reduce((sum: number, p: { amount_dh: number }) => sum + p.amount_dh, 0);
-      return { id: row.id as string, due: row.due_date as string, remaining: (row.amount_due_dh as number) - paid };
-    })
-    .filter((row) => row.remaining > 0);
-  if (open.length === 0) return { ok: "هاد الشهر مخلّص من قبل." };
-
-  let total = 0;
-  for (const row of open) {
-    // Mois passé « daté dans le mois » : le paiement compte dans la caisse de ce mois (jour d'échéance).
-    const paidOn = datedInMonth && row.due < today ? row.due : today;
-    const { error: payError } = await supabase.rpc("record_payment", {
-      p_installment_id: row.id,
-      p_amount: row.remaining,
-      p_method: method,
-      p_paid_on: paidOn,
-      p_notes: "",
-      p_idempotency_key: crypto.randomUUID(),
-    });
-    if (payError) {
-      return { error: total > 0 ? `تسجل ${formatDh(total)}، ومن بعد وقع مشكل: ${dbMessage(payError)}` : dbMessage(payError) };
-    }
-    total += row.remaining;
-  }
-
-  revalidatePath("/paiements");
-  revalidatePath("/");
-  notifyDashboard();
-  revalidatePath("/retards");
-  revalidatePath("/partis");
-  revalidatePath("/eleves", "layout");
-  revalidatePath("/profs");
-  revalidatePath("/professeurs");
-  revalidatePath("/bilans");
-  return { ok: `تخلّص ${formatDh(total)} على ${formatMonth(month)}.` };
 }
 
 export async function voidPayment(formData: FormData) {

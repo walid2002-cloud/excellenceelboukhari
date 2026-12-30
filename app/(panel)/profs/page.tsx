@@ -1,8 +1,9 @@
+import { pageMonth } from "@/lib/billing-months";
 import Link from "next/link";
 import { CheckCircle2, ChevronDown } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getTeacherFollowUp, type TeacherFollowUp } from "@/lib/data";
-import { formatMonth, parseMonth } from "@/lib/dates";
+import { formatMonth } from "@/lib/dates";
 import { levelLabel } from "@/lib/format";
 import { whatsappLink } from "@/lib/whatsapp";
 import { CountUp } from "@/components/count-up";
@@ -91,7 +92,7 @@ export default async function TeacherFollowUpPage({
   searchParams: Promise<{ mois?: string }>;
 }) {
   const [{ supabase, profile }, locale] = await Promise.all([requireRoles(["admin", "secretary"]), getLocale()]);
-  const month = parseMonth((await searchParams).mois);
+  const month = (await pageMonth((await searchParams).mois));
   const teachers = await getTeacherFollowUp(supabase, month);
 
   // Un élève inscrit chez plusieurs profs n'est compté qu'une fois.

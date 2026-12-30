@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
@@ -39,6 +39,7 @@ import { isStaff, type Role } from "@/lib/roles";
 import { CommandPalette, openCommandPalette } from "@/components/command-palette";
 import { getOverdueCounts } from "@/lib/overdue-actions";
 import { Logo } from "@/components/ui";
+import { followsMonth } from "@/components/month-bar";
 import { MotionEffects } from "@/components/motion-effects";
 
 type NavItem = {
@@ -141,6 +142,7 @@ function crumbsFor(pathname: string, role: Role, m: Messages): Crumb[] {
   let trail: Crumb[] | null = null;
   if (pathname.startsWith("/eleves/nouveau")) trail = deep("groups", m.crumbs.inscription);
   else if (pathname.startsWith("/eleves/archives")) trail = deep("groups", m.studentFile.archivedFilter);
+  else if (pathname.startsWith("/eleves/argent-mois")) trail = deep("groups", "فلوس آخر الشهر");
   else if (pathname.startsWith("/eleves/mois")) trail = deep("groups", "راجع شهر");
   else if (pathname.startsWith("/eleves/niveaux/")) trail = deep("groups", m.crumbs.group);
   else if (pathname.startsWith("/eleves/classes/") || pathname.startsWith("/groupes/")) trail = deep("groups", m.crumbs.class);
@@ -207,6 +209,15 @@ function useOverdueCount(enabled: boolean, pathname: string) {
   return count;
 }
 
+/** Le mois choisi en haut reste choisi quand on passe d'une page à l'autre. */
+function useMonthHref() {
+  const mois = useSearchParams().get("mois");
+  return (href: string) => {
+    const [path, query] = href.split("?");
+    return mois && followsMonth(path) ? `${path}?${query ? `${query}&` : ""}mois=${mois}` : href;
+  };
+}
+
 function SideNav({
   profile,
   onNavigate,
@@ -223,6 +234,7 @@ function SideNav({
   m: Messages;
 }) {
   const pathname = usePathname();
+  const monthHref = useMonthHref();
   const effectivePath = pendingHref ?? pathname;
   return (
     <>
@@ -240,7 +252,7 @@ function SideNav({
                   return (
                     <Link
                       key={item.id}
-                      href={item.href}
+                      href={monthHref(item.href)}
                       className={active ? "nav-link active" : "nav-link"}
                       aria-current={active ? "page" : undefined}
                       onClick={() => {
@@ -296,6 +308,7 @@ function SideNav({
 
 function OpsMenu({ staff, m }: { staff: boolean; m: Messages }) {
   const [open, setOpen] = useState(false);
+  const monthHref = useMonthHref();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -313,8 +326,8 @@ function OpsMenu({ staff, m }: { staff: boolean; m: Messages }) {
       </button>
       {open ? (
         <div className="ops-panel">
-          <Link href="/eleves/nouveau" onClick={() => setOpen(false)}>{m.ops.enroll}</Link>
-          <Link href="/paiements?nouveau=1" onClick={() => setOpen(false)}>{m.ops.collect}</Link>
+          <Link href={monthHref("/eleves/nouveau")} onClick={() => setOpen(false)}>{m.ops.enroll}</Link>
+          <Link href={monthHref("/paiements?nouveau=1")} onClick={() => setOpen(false)}>{m.ops.collect}</Link>
         </div>
       ) : null}
     </div>
@@ -332,6 +345,7 @@ export function Shell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const monthHref = useMonthHref();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => {
     setPendingHref(null);
@@ -469,7 +483,7 @@ export function Shell({
             return (
               <Link
                 key={item.key}
-                href={href}
+                href={monthHref(href)}
                 className={active ? "mobile-link active" : "mobile-link"}
                 onClick={() => {
                   if (base !== pathname) setPendingHref(base);

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gift, Phone, Receipt, History } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
-import { getPlans, getStudent, listLevelGroups } from "@/lib/data";
-import { currentMonth, formatDay, formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { getPlans, getSettings, getStudent, listLevelGroups } from "@/lib/data";
+import { currentMonth, formatDay, formatMonth, todayInCasablanca } from "@/lib/dates";
+import { getWorkingMonth, monthChoices, pageMonth } from "@/lib/billing-months";
+import { NextDueDate, PaidMonths } from "@/components/next-due";
 import { getMessages } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { StudentActionsMenu } from "@/components/student-actions-menu";
@@ -12,7 +14,7 @@ import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { StudentAvatarUpload } from "@/components/student-avatar-upload";
 import { StudentEditForm } from "@/components/student-edit-form";
 import { RemoveMonthButton } from "@/components/remove-month-button";
-import { QuickPayMonths, type QuickPayMonth } from "@/components/quick-pay-months";
+import { QuickPay } from "@/components/quick-pay-months";
 import { StudentSubjectsCard } from "@/components/student-subjects-card";
 import { StudentSlotCard } from "@/components/slot-picker";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -38,19 +40,30 @@ export default async function StudentFilePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ modifier?: string }>;
+  searchParams: Promise<{ modifier?: string; mois?: string }>;
 }) {
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const student = await getStudent(supabase, id);
+  const [asked, working] = await Promise.all([pageMonth(query.mois), getWorkingMonth()]);
+  let currMonth = asked;
+  let student = await getStudent(supabase, id, currMonth);
   if (!student) notFound();
+  // Il commence plus tard : sa fiche s'ouvre sur son premier mois.
+  const starts = student.bills[0]?.month;
+  if (!query.mois && starts && starts > currMonth) {
+    currMonth = starts;
+    student = (await getStudent(supabase, id, currMonth)) ?? student;
+  }
 
   const editing = query.modifier === "1";
   const canEdit = profile.role === "admin" || profile.role === "secretary";
   const canSeeMoney = profile.role === "admin" || profile.role === "secretary";
   const canDelete = profile.role === "admin" && student.status !== "archived";
   const studentLabels = canDelete ? getMessages(await getLocale()).studentFile : null;
-  const currMonth = currentMonth();
+  // Changer les matières : à partir du mois ouvert, jamais avant le mois du calendrier ni son premier mois.
+  const subjectMonth = [working, currentMonth(), starts ?? ""].sort().at(-1)!;
+  const choices = monthChoices(working);
+  const { due_day: dueDay } = await getSettings(supabase);
   const levelLabel = GROUP_LABEL[student.level.code] ?? student.level.name;
 
   const [plans, levelGroupsRaw] = await Promise.all([
@@ -99,23 +112,6 @@ export default async function StudentFilePage({
     discount: 0,
   };
   const isMonthPaid = currentMonthSummary.remaining <= 0 && currentMonthSummary.due > 0;
-  const payMonths: QuickPayMonth[] = Object.entries(student.monthTotals)
-    // Le mois suivant n'apparaît que s'il est déjà facturé (inscription ou ajout après le 25).
-    .filter(([month, totals]) => totals.remaining > 0 && month <= shiftMonth(currMonth, 1))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, totals]) => {
-      const firstDue = student.balances
-        .filter((b) => b.periodMonth === month)
-        .map((b) => b.dueDate)
-        .sort()[0];
-      return {
-        month,
-        label: month > currMonth ? `${formatMonth(month)} (فيه حتى اللي بقا من ${formatMonth(currMonth)})` : formatMonth(month),
-        remaining: totals.remaining,
-        past: month < currMonth,
-        dueLabel: firstDue ? formatDay(firstDue) : formatMonth(month),
-      };
-    });
   const lastPayment = student.payments.find((payment) => !payment.voided) ?? null;
 
   if (editing && canEdit) {
@@ -130,6 +126,7 @@ export default async function StudentFilePage({
           student={student}
           levelLabel={levelLabel}
           currentMonth={currMonth}
+          subjectMonth={subjectMonth}
           currentMonthSummary={currentMonthSummary}
           lastPayment={lastPayment}
           levelPlans={levelPlans}
@@ -278,7 +275,7 @@ export default async function StudentFilePage({
           {slots.length > 0 ? <StudentSlotCard key={currentSlot} studentId={student.id} slots={slots} current={currentSlot} /> : null}
           <StudentSubjectsCard
             student={student}
-            currentMonth={currMonth}
+            currentMonth={subjectMonth}
             levelPlans={levelPlans}
             levelGroups={levelGroups}
             futureChanges={student.futureChanges}
@@ -335,7 +332,9 @@ export default async function StudentFilePage({
                 ) : null}
               </dl>
 
-              {canEdit ? <QuickPayMonths studentId={student.id} months={payMonths} /> : null}
+              {student.next ? <NextDueDate studentId={student.id} next={student.next} admin={profile.role === "admin"} /> : null}
+              {canEdit && student.status !== "archived" ? <QuickPay studentId={student.id} monthly={student.monthly} bills={student.bills} choices={choices} dueDay={dueDay} wanted={currMonth} /> : null}
+              {profile.role === "admin" ? <PaidMonths studentId={student.id} bills={student.bills} choices={choices} enrolledOn={student.enrolledOn} /> : null}
 
               <div className="sf-payment-footer">
                 {lastPayment ? (

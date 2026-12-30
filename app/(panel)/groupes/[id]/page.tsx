@@ -1,8 +1,9 @@
+import { pageMonth } from "@/lib/billing-months";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
 import { getGroupRoster } from "@/lib/data";
-import { formatTime, parseMonth, weekdayLabel } from "@/lib/dates";
+import { formatTime, weekdayLabel } from "@/lib/dates";
 import { fullName } from "@/lib/format";
 import { Avatar, LevelBadge } from "@/components/ui";
 
@@ -12,7 +13,7 @@ export default async function GroupPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const month = parseMonth(undefined);
+  const month = (await pageMonth(undefined));
   const { supabase } = await requireRoles(["admin", "secretary"]);
   const roster = await getGroupRoster(supabase, id, month);
   if (!roster) notFound();

@@ -1,10 +1,11 @@
+import { pageMonth } from "@/lib/billing-months";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { ArrowLeft, FileDown, Wallet } from "lucide-react";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, getTeacherReport, listGroups } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue } from "@/lib/dates";
 import { formatDh, levelLabel } from "@/lib/format";
 import { MonthToolbar } from "@/components/toolbar";
 import { CountUp } from "@/components/count-up";
@@ -23,7 +24,7 @@ export default async function TeachersByLevelPage({
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const { supabase } = await requireRoles(["admin"]);
-  const month = parseMonth(query.mois);
+  const month = await pageMonth(query.mois);
   const mois = monthInputValue(month);
   const [levels, groups, report] = await Promise.all([getLevels(supabase), listGroups(supabase), getTeacherReport(supabase, month)]);
   const level = levels.find((item) => item.id === id);

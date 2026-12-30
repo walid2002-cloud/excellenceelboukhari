@@ -1,15 +1,14 @@
+import { getWorkingMonth, pageMonth } from "@/lib/billing-months";
 import type React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRoles } from "@/lib/auth";
 import { getLevels, listStudents } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { formatMonth, monthInputValue, todayInCasablanca } from "@/lib/dates";
 import { getMessages } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { StudentSearchList } from "@/components/student-search-list";
 import { LevelStatsBanner } from "@/components/level-stats-banner";
-import { LevelMonthStepper } from "@/components/level-month-stepper";
-import { currentMonth } from "@/lib/dates";
 
 const GROUP_LABEL: Record<string, string> = {
   "3AC": "الثالثة إعدادي",
@@ -27,7 +26,7 @@ export default async function LevelGroupPage({
 }) {
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const month = parseMonth(query.mois);
+  const month = await pageMonth(query.mois);
   const mois = monthInputValue(month);
 
   const [levels, allStudents] = await Promise.all([
@@ -35,7 +34,7 @@ export default async function LevelGroupPage({
     listStudents(supabase, { level: id, month }),
   ]);
   // Mois passé ou futur : seulement les élèves facturés ce mois-là.
-  const isCurrentMonth = month === currentMonth();
+  const isCurrentMonth = month === await getWorkingMonth();
   const students = isCurrentMonth
     ? allStudents
     : allStudents.filter((student) => student.paymentStatus !== "none");
@@ -61,7 +60,6 @@ export default async function LevelGroupPage({
           <Link className="back-link" href="/eleves">→ كاع الكروبات</Link>
           <h1>{GROUP_LABEL[level.code] ?? level.name}</h1>
         </div>
-        <LevelMonthStepper levelId={level.id} value={mois} />
         <div className="page-actions">
           <span className="level-tag" style={{ "--lt": level.color } as React.CSSProperties} title={level.name}>
             <span className="level-tag-dot" aria-hidden />
@@ -69,7 +67,7 @@ export default async function LevelGroupPage({
             <strong>{level.code}</strong>
           </span>
           {canEdit ? (
-            <Link className="btn-blue" href={`/eleves/nouveau?niveau=${level.id}`}>سجّل</Link>
+            <Link className="btn-blue" href={`/eleves/nouveau?niveau=${level.id}&mois=${mois}`}>سجّل</Link>
           ) : null}
           <a className="btn-ghost" href={`/api/reports/groupe?niveau=${level.id}&mois=${mois}`}>PDF</a>
         </div>
@@ -85,6 +83,7 @@ export default async function LevelGroupPage({
       <StudentSearchList
         levelId={level.id}
         levelCode={level.code}
+        month={month}
         students={students.map((student) => ({
           id: student.id,
           firstName: student.firstName,
@@ -97,6 +96,7 @@ export default async function LevelGroupPage({
           monthly: student.monthly,
           paid: student.paid,
           paymentStatus: student.paymentStatus,
+          next: student.next,
           free: student.free,
         }))}
         canEdit={canEdit}

@@ -5,7 +5,6 @@ import { NoPhotoList } from "@/components/no-photo-list";
 import { PhotoHero } from "@/components/pay-hero";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { todayInCasablanca } from "@/lib/dates";
-import "@/app/pay.css";
 
 /** Élèves inscrits qui n'ont pas encore leur photo, pour aller les voir en classe. */
 export default async function NoPhotoPage() {

@@ -22,7 +22,7 @@ it("tient sur plusieurs pages, avec des noms longs, arabes ou accentués", async
     id: "a", name: "PROF AMINE", students: 99, paidStudents: 91, unpaidStudents: 8, revenue: 21137, salary: 13650, paidOut: 0, rates: [150],
     remaining: 13650, cost: 13650, centerShare: 7487, percent: 65, overpaid: 0, isOwner: false,
   };
-  const bytes = await teacherSheetPdf({ teacher, rows, today: "2026-12-24" });
+  const bytes = await teacherSheetPdf({ teacher, rows, today: "2026-12-24", month: "2026-12-01" });
   if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(process.env.PDF_OUT, bytes);
   expect(bytes.length).toBeGreaterThan(20000);
 
@@ -30,7 +30,7 @@ it("tient sur plusieurs pages, avec des noms longs, arabes ou accentués", async
   const photo = new Uint8Array(await sharp(readFileSync("public/brand/logo-sm.png")).resize(120, 120).flatten({ background: "#fff" }).jpeg().toBuffer());
   const photos = new Map(rows.filter((_, index) => index % 2 === 0).map((row) => [row.studentId, new Uint8Array(photo)]));
   photos.set("1", new Uint8Array([1, 2, 3]));
-  const illustrated = await teacherSheetPdf({ teacher, rows, today: "2026-12-24", photos });
+  const illustrated = await teacherSheetPdf({ teacher, rows, today: "2026-12-24", month: "2026-12-01", photos });
   if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(`${process.env.PDF_OUT}.photos.pdf`, illustrated);
   expect(illustrated.length).toBeGreaterThan(bytes.length + photo.length);
 });

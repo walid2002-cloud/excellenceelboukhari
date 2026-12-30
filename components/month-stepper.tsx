@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { currentMonth, formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
+import { useWorkingMonth } from "@/components/working-month";
+import { formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
 
 /** Choix du mois : ‹ mois précédent · nom du mois (cliquable) · mois suivant › · retour au mois en cours. */
 export function MonthStepper({
@@ -13,8 +14,8 @@ export function MonthStepper({
   onChange: (next: string) => void;
   label?: string;
 }) {
-  const month = /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : currentMonth();
-  const now = currentMonth();
+  const now = useWorkingMonth();
+  const month = /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : now;
   const name = formatMonth(month).replace(/^./, (c) => c.toUpperCase());
   const go = (delta: number) => onChange(monthInputValue(shiftMonth(month, delta)));
 

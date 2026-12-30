@@ -1,7 +1,8 @@
+import { pageMonth } from "@/lib/billing-months";
 import Link from "next/link";
 import { requireRoles } from "@/lib/auth";
 import { getMonthlyStatement } from "@/lib/data";
-import { formatMonth, monthInputValue, parseMonth, shiftMonth } from "@/lib/dates";
+import { formatMonth, monthInputValue, shiftMonth } from "@/lib/dates";
 import { formatDh } from "@/lib/format";
 
 type Figures = {
@@ -38,8 +39,8 @@ export default async function MonthComparisonPage({
 }) {
   const { supabase, profile } = await requireRoles(["admin", "associate"]);
   const params = await searchParams;
-  const monthB = parseMonth(params.b);
-  const monthA = params.a ? parseMonth(params.a) : shiftMonth(monthB, -1);
+  const monthB = (await pageMonth(params.b));
+  const monthA = params.a ? (await pageMonth(params.a)) : shiftMonth(monthB, -1);
 
   const [statementA, statementB] = await Promise.all([
     getMonthlyStatement(supabase, monthA, profile.role),

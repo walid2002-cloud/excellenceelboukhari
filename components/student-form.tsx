@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Check, Gift } from "lucide-react";
 import { createStudent } from "@/lib/actions";
-import { formatMonth, shiftMonth, todayInCasablanca } from "@/lib/dates";
-import { firstMonthAmount, prorationFor } from "@/lib/domain/proration";
+import { formatMonth, todayInCasablanca } from "@/lib/dates";
+import { PayFields } from "@/components/pay-panel";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { GroupItem, Level, Plan } from "@/lib/data";
 import { SlotButtons } from "@/components/slot-picker";
@@ -15,12 +15,15 @@ import { StateForm, Submit } from "@/components/ui";
 const EMPTY = { first_name: "", last_name: "", parent_phone: "", parent_name: "", notes: "" };
 
 /** Inscription en trois étapes sur un seul écran : qui, quel niveau, quelles matières. */
-export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnrolledOn, onlyMonth, onlyMonthLabel, allowFree = false }: {
+export function StudentForm({ levels, plans, groups, defaultLevelId, choices, defaultMonth, dueDay, onlyMonth, onlyMonthLabel, allowFree = false }: {
   levels: Level[];
   plans: Plan[];
   groups: GroupItem[];
   defaultLevelId?: string;
-  defaultEnrolledOn?: string;
+  /** Mois où ses premiers sous comptent : l'administrateur choisit. */
+  choices: string[];
+  defaultMonth: string;
+  dueDay: number;
   /** Inscription pour un seul mois passé (ex. venu en novembre puis parti). */
   onlyMonth?: string;
   onlyMonthLabel?: string;
@@ -34,7 +37,9 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
   const [slotId, setSlotId] = useState<string | null>(null);
   const [free, setFree] = useState(false);
-  const [enrolledOn, setEnrolledOn] = useState(defaultEnrolledOn ?? todayInCasablanca());
+  const [enrolledOn, setEnrolledOn] = useState(todayInCasablanca());
+  const [month, setMonth] = useState(choices.includes(defaultMonth) ? defaultMonth : choices[choices.length - 1]);
+  const [paying, setPaying] = useState(true);
 
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
@@ -52,10 +57,7 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
     return (options.find((group) => group.id === groupChoice[subjectId]) ?? options[0])?.id;
   };
 
-  // Même règle et même arrondi que la base.
-  const rule = /^\d{4}-\d{2}-\d{2}$/.test(enrolledOn) ? prorationFor(enrolledOn) : null;
   const monthly = chosen.reduce((sum, plan) => sum + plan.price_dh, 0);
-  const first = rule ? chosen.reduce((sum, plan) => sum + firstMonthAmount(plan.price_dh, rule), 0) : 0;
 
   const input = (name: keyof typeof EMPTY) => ({
     name,
@@ -144,10 +146,36 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
         </section>
       ) : null}
 
-      <details className="card nf-more" open={Boolean(onlyMonth || defaultEnrolledOn)}>
+      {chosen.length > 0 && !free ? (
+        <section className="card nf-step">
+          <h2><i>4</i> الخلاص</h2>
+          <div className="nf-paid" role="group" aria-label="واش خلّص؟">
+            <button type="button" aria-pressed={paying} onClick={() => setPaying(true)}>خلّص دابا</button>
+            <button type="button" aria-pressed={!paying} onClick={() => setPaying(false)}>باقي ما خلّص</button>
+          </div>
+          {paying ? (
+            <>
+              <input type="hidden" name="pay" value="1" />
+              <PayFields key={selected.join()} monthly={monthly} bills={[]} choices={choices} dueDay={dueDay} month={month} onMonth={setMonth} />
+            </>
+          ) : (
+            <fieldset className="pp">
+              <legend>من شمن شهر غيبدا يخلّص؟</legend>
+              <input type="hidden" name="month" value={month} />
+              <div className="pp-months">
+                {choices.map((item) => (
+                  <button key={item} type="button" aria-pressed={item === month} onClick={() => setMonth(item)}><b>{Number(item.slice(5, 7))}</b><small>{formatMonth(item).split(" ")[0]}</small></button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </section>
+      ) : <input type="hidden" name="month" value={month} />}
+
+      <details className="card nf-more" open={Boolean(onlyMonth)}>
         <summary>زيد معلومات (ماشي ضروري)</summary>
         <div className="nf-fields">
-          <label className="field">نهار التسجيل<input type="date" name="enrolled_on" value={enrolledOn} onChange={(event) => setEnrolledOn(event.target.value)} required /></label>
+          <label className="field">نهار التسجيل<input type="date" name="enrolled_on" max={todayInCasablanca()} value={enrolledOn} onChange={(event) => setEnrolledOn(event.target.value)} required /></label>
           <label className="field">سمية الأب ولا الأم<input {...input("parent_name")} autoComplete="off" /></label>
           <label className="field">ملاحظة<input {...input("notes")} autoComplete="off" /></label>
         </div>
@@ -163,19 +191,14 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, defaultEnro
       <div className="nf-pay" aria-live="polite">
         {free && chosen.length > 0 ? (
           <p key="free"><span>خاصو يخلّص</span><strong>Gratuit</strong><small>ما كيتحسب عليه والو، لا دابا ولا الشهورة الجاية.</small></p>
-        ) : rule && chosen.length > 0 ? (
-          <p key={first}>
-            <span>خاصو يخلّص دابا</span>
-            <strong>{formatDh(first)}</strong>
-            <small>
-              {rule.rule === "two_months"
-                ? `على ${formatMonth(rule.billedMonth)}، وآخر هاد الشهر داخل فيه. `
-                : rule.pct < 100 ? `نص الثمن حيت بدا من بعد 15. ` : ""}
-              {onlyMonth ? null : `من ${formatMonth(shiftMonth(rule.billedMonth, 1))}: ${formatDh(monthly)} فالشهر.`}
-            </small>
+        ) : chosen.length > 0 ? (
+          <p key={monthly}>
+            <span>الثمن ديالو</span>
+            <strong>{formatDh(monthly)}</strong>
+            <small>فالشهر، من {formatMonth(month)}.</small>
           </p>
         ) : <p><span>{levelId ? "ختار شنو غيقرا" : "ختار المستوى"}</span></p>}
-        <Submit variant="btn-blue nf-send">سجّل التلميذ</Submit>
+        <Submit variant="btn-blue nf-send">{paying && !free && chosen.length > 0 ? "سجّل وخلّص" : "سجّل التلميذ"}</Submit>
       </div>
     </StateForm>
   );

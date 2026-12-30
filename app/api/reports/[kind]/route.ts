@@ -1,3 +1,4 @@
+import { pageMonth } from "@/lib/billing-months";
 import { unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import {
@@ -14,7 +15,7 @@ import {
   listCenterExpenses,
   listStudents,
 } from "@/lib/data";
-import { currentMonth, monthEnd, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { monthEnd, todayInCasablanca } from "@/lib/dates";
 import { fullName, studentCode } from "@/lib/format";
 import { formatDay, formatDh, formatMonth, levelLabel } from "@/lib/print-format";
 import { levelRosterPdf, pdfResponse, receiptPdf, tablePdf } from "@/lib/pdf";
@@ -38,7 +39,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
   const { supabase, profile } = await requireUser();
   const url = new URL(request.url);
   const monthValue = url.searchParams.get("mois") ?? undefined;
-  const month = monthValue === "tous" ? "all" : parseMonth(monthValue);
+  const month = monthValue === "tous" ? "all" : (await pageMonth(monthValue));
   const settings = await getSettings(supabase);
 
   if (kind === "recu") {
@@ -52,7 +53,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
   if (kind === "groupe") {
     if (!isStaff(profile.role)) return new Response("Accès refusé", { status: 403 });
     const levelId = url.searchParams.get("niveau");
-    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const periodMonth = month === "all" ? (await pageMonth(undefined)) : month;
 
     if (levelId) {
       const [levels, students] = await Promise.all([
@@ -114,7 +115,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
     if (!isStaff(profile.role)) return new Response("Accès refusé", { status: 403 });
     const groupId = url.searchParams.get("groupe") ?? "";
     if (!/^[0-9a-f-]{36}$/i.test(groupId)) return new Response("Classe introuvable", { status: 404 });
-    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const periodMonth = month === "all" ? (await pageMonth(undefined)) : month;
     const [groupResult, absencesResult] = await Promise.all([
       supabase
         .from("groups")
@@ -196,7 +197,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
   }
 
   if (kind === "retards" && (wanted === "late" || wanted === "gone")) {
-    const rows = (await getPaymentBoard(supabase, currentMonth(), profile.role))[wanted];
+    const rows = (await getPaymentBoard(supabase, month === "all" ? await pageMonth(undefined) : month, profile.role))[wanted];
     const bytes = await tablePdf({
       title: wanted === "gone" ? "Ne viennent plus" : "Retards",
       period: formatDay(todayInCasablanca()),
@@ -247,7 +248,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
   if (kind === "professeur") {
     if (!canSeePayroll(profile.role)) return new Response("Accès refusé", { status: 403 });
     const teacherId = url.searchParams.get("id") ?? undefined;
-    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const periodMonth = month === "all" ? (await pageMonth(undefined)) : month;
 
     // Un prof : ses élèves en photo et son salaire, prêt à lui envoyer.
     if (teacherId) {
@@ -293,7 +294,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
 
   if (kind === "bilan") {
     if (!canSeePayroll(profile.role)) return new Response("Accès refusé", { status: 403 });
-    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const periodMonth = month === "all" ? (await pageMonth(undefined)) : month;
     const statement = await getMonthlyStatement(supabase, periodMonth, profile.role);
     const cash = statement.cash;
     const bytes = await tablePdf({
@@ -322,7 +323,7 @@ async function renderReport(request: Request, context: { params: Promise<{ kind:
 
   if (kind === "charges") {
     if (!canSeeCharges(profile.role)) return new Response("Accès refusé", { status: 403 });
-    const periodMonth = month === "all" ? parseMonth(undefined) : month;
+    const periodMonth = month === "all" ? (await pageMonth(undefined)) : month;
     const category = url.searchParams.get("categorie") ?? undefined;
     const status = url.searchParams.get("statut") ?? undefined;
     const report = await listCenterExpenses(supabase, {

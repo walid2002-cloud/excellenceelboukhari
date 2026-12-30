@@ -1,6 +1,6 @@
+import { getWorkingMonth, pageMonth } from "@/lib/billing-months";
 import { requireUser } from "@/lib/auth";
 import { getDashboard, getDoubleStudents, getLevels, getLevelsMonthMoney, getMoneyTrend, getMonthKpis } from "@/lib/data";
-import { currentMonth, parseMonth } from "@/lib/dates";
 import { canSeeCharges, canSeePayroll, isStaff } from "@/lib/roles";
 import { DoubleAlert } from "@/components/double-alert";
 import { DashboardOverview } from "@/components/dashboard-overview";
@@ -8,7 +8,7 @@ import "../chouf/chouf.css";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   const { supabase, profile } = await requireUser();
-  const month = parseMonth((await searchParams).mois);
+  const month = (await pageMonth((await searchParams).mois));
   const showKpis = canSeePayroll(profile.role) && canSeeCharges(profile.role);
   const showLevels = profile.role !== "absences";
   const [data, kpis, levels, levelMoney, trend, doubles] = await Promise.all([
@@ -26,7 +26,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <DashboardOverview
         name={profile.full_name.split(" ")[0]}
         month={month}
-        isCurrentMonth={month === currentMonth()}
+        isCurrentMonth={month === await getWorkingMonth()}
         staff={isStaff(profile.role)}
         showOverdue={isStaff(profile.role) || profile.role === "associate"}
         today={data.collectedToday}

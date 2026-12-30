@@ -155,18 +155,19 @@ function TeacherCard({ teacher, index, short }: { teacher: SimpleTeacher; index:
 }
 
 /** Page unique en darija, lecture seule : gros chiffres, une couleur par sens. */
-export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmin }: {
+export function DarijaOverview({ overview, groups, day, today, month: openMonth, yesterday, isAdmin }: {
   overview: DailyOverview & { short: Record<string, ShortStudent[]> };
   groups: { rosters: SlotRoster[]; withoutSlot: number } | null;
   day: string;
   today: string;
+  /** Le mois ouvert par l'administrateur. */
+  month: string;
   yesterday: boolean;
   isAdmin: boolean;
 }) {
   const { teachers, net, owner } = overview;
   const gain = combinedGain(teachers);
   const month = monthAfterSalaries(overview);
-  const first = `${today.slice(0, 7)}-01`;
 
   return (
     <main className="ch-page ch-show" dir="rtl" lang="ar-MA">
@@ -190,7 +191,7 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
 
       <InView className="ch-reveal">
       <section className="ch-block" aria-labelledby="ch-month">
-        <Title id="ch-month" date={`من ${formatDay(first, "ar-MA")} حتى ${formatDay(today, "ar-MA")}`}>
+        <Title id="ch-month" date={formatMonth(openMonth, "ar-MA")}>
           هاد الشهر
         </Title>
         <div className="ch-flow">
@@ -267,7 +268,7 @@ export function DarijaOverview({ overview, groups, day, today, yesterday, isAdmi
 
       <InView className="ch-reveal">
       <section className="ch-block" aria-labelledby="ch-slots">
-        <Title id="ch-slots" date={`شكون خلّص شهر ${formatMonth(first, "ar-MA")}`}>
+        <Title id="ch-slots" date={`شكون خلّص شهر ${formatMonth(openMonth, "ar-MA")}`}>
           الكروبات ديال SVT
         </Title>
         {groups ? <SlotGroups rosters={groups.rosters} withoutSlot={groups.withoutSlot} /> : <p className="ch-note">ما قدرناش نجيبو الكروبات دابا. عاود من بعد.</p>}

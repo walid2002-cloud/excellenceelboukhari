@@ -17,6 +17,7 @@ export function StudentEditForm({
   student,
   levelLabel,
   currentMonth,
+  subjectMonth,
   currentMonthSummary,
   lastPayment,
   levelPlans,
@@ -27,6 +28,7 @@ export function StudentEditForm({
   student: StudentFile;
   levelLabel: string;
   currentMonth: string;
+  subjectMonth: string;
   currentMonthSummary: { due: number; paid: number; remaining: number; overpayment: number; discount: number };
   lastPayment: StudentFile["payments"][number] | null;
   levelPlans: PricingPlan[];
@@ -218,7 +220,7 @@ export function StudentEditForm({
         <div className="sf-main-col">
           <StudentSubjectsCard
             student={student}
-            currentMonth={currentMonth}
+            currentMonth={subjectMonth}
             levelPlans={levelPlans}
             levelGroups={levelGroups}
             futureChanges={futureChanges}

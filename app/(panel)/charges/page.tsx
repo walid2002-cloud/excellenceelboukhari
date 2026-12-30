@@ -1,7 +1,8 @@
+import { pageMonth } from "@/lib/billing-months";
 import { createExpenseCategory } from "@/lib/actions";
 import { requireRoles } from "@/lib/auth";
 import { listCenterExpenses, listExpenseAudit, listExpenseCategories } from "@/lib/data";
-import { formatDay, monthInputValue, parseMonth, todayInCasablanca } from "@/lib/dates";
+import { formatDay, monthInputValue, todayInCasablanca } from "@/lib/dates";
 import { getMessages, localeTag } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { canManageCharges } from "@/lib/roles";
@@ -22,7 +23,7 @@ export default async function ChargesPage({
   const m = getMessages(locale);
   const tag = localeTag(locale);
   const params = await searchParams;
-  const month = parseMonth(params.mois);
+  const month = await pageMonth(params.mois);
   const mois = monthInputValue(month);
   const manage = canManageCharges(profile.role);
 

@@ -13,7 +13,10 @@ import { CLASS_SLOTS, freeSubject, mainGroupId, slotById } from "@/lib/domain/cl
 import { slotRosters } from "@/lib/domain/slot-roster";
 import { splitAmount, activeEnrollmentsForMonth, followUps, monthBalance, type FollowUp, type MonthBalance, type MonthEnrollment, type MonthInstallment } from "@/lib/domain/pay-status";
 import { doubleStudents, type DoubleStudent, type PaidRecord } from "@/lib/domain/doubles";
-import { startsLateIn } from "@/lib/domain/late-start";
+import { dayInMonth, FIRST_MANAGED_MONTH, MONTH_CHOICE_FROM, moneyMonth } from "@/lib/domain/money-month";
+import { readPayNote } from "@/lib/domain/pay-kind";
+import { nextDue, type NextDue } from "@/lib/domain/next-due";
+import { getWorkingMonth } from "@/lib/billing-months";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -43,6 +46,8 @@ function paidAmount(payments: { amount_dh: number; voided_at: string | null }[] 
     .reduce((sum, payment) => sum + payment.amount_dh, 0);
 }
 
+const validSum = (rows: any[]) => rows.filter((row) => !row.voided_at).reduce((sum, row) => sum + Number(row.amount_dh), 0);
+
 async function must(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<any> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -59,13 +64,16 @@ async function allRows(page: (from: number, to: number) => PromiseLike<{ data: u
   }
 }
 
-/** Au moins un paiement fait à partir du début du mois concerné. */
+/** Le mois est-il soldé par ces paiements ? L'administrateur l'a dit (type du paiement) ; avant ce choix, c'est le jour qui comptait. */
 const paidInMonth = (row: any): boolean =>
-  list(row.payments).some((payment) => !payment.voided_at && payment.amount_dh > 0 && String(payment.paid_on) >= String(row.period_month));
+  list(row.payments).some((payment) => !payment.voided_at && payment.amount_dh > 0
+    && (readPayNote(payment.notes)?.settles ?? String(payment.paid_on) >= String(row.period_month)));
+const isPart = (row: any): boolean =>
+  list(row.payments).some((payment) => !payment.voided_at && !["mois", "avance", undefined].includes(readPayNote(payment.notes)?.kind));
 
 const asInstallment = (row: any): MonthInstallment => ({
   due: Number(row.amount_due_dh || 0), paid: paidAmount(row.payments), dueDate: row.due_date as string,
-  paidInMonth: paidInMonth(row),
+  paidInMonth: paidInMonth(row), part: isPart(row),
 });
 const asEnrollment = (row: any): MonthEnrollment => ({
   monthly_amount_dh: Number(row.monthly_amount_dh || 0), start_month: row.start_month as string, end_month: (row.end_month as string | null) ?? null,
@@ -74,6 +82,18 @@ function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
   const out = new Map<string, T[]>();
   rows.forEach((row) => { const id = key(row); const known = out.get(id); if (known) known.push(row); else out.set(id, [row]); });
   return out;
+}
+
+/** Les paiements comptés sur un mois : celui choisi par l'administrateur, pas le jour où l'argent est entré. */
+async function monthPayments(db: Db, month: string, columns = "") {
+  const read = (narrow: (query: any) => any) => allRows((from, to) =>
+    narrow(db.from("payments").select(`id, amount_dh, voided_at, paid_on, installment:installments!inner(period_month)${columns ? `, ${columns}` : ""}`)).order("id").range(from, to));
+  const [chosen, entered] = await Promise.all([
+    read((query) => query.eq("installment.period_month", month)),
+    month <= FIRST_MANAGED_MONTH ? read((query) => query.gte("paid_on", month).lt("paid_on", shiftMonth(month, 1))) : [],
+  ]);
+  return [...new Map([...chosen, ...entered].map((row) => [row.id as string, row])).values()]
+    .filter((row) => moneyMonth(row.paid_on, row.installment.period_month) === month);
 }
 
 export type Level = { id: string; code: string; name: string; color: string; sort_order: number };
@@ -177,6 +197,8 @@ export type StudentListItem = {
   /** Groupe d'horaire choisi (SVT 2BAC), s'il y en a un. */
   slotId: string | null;
   paymentStatus: InstallmentStatus | "none";
+  /** Quand il doit revenir payer. */
+  next: NextDue | null;
   /** Il étudie gratuitement dans la classe du propriétaire. */
   free: boolean;
 };
@@ -200,19 +222,14 @@ export async function listStudents(
     query = query.or(`last_name.ilike.%${safe}%,first_name.ilike.%${safe}%,parent_phone.ilike.%${safe}%`);
   }
   const rows = list(await must(query));
-  const month = filters.month ?? currentMonth();
+  const month = filters.month ?? await getWorkingMonth();
   const today = todayInCasablanca();
   const ids = rows.map((row) => row.id as string);
+  const settings = await getSettings(db);
   const installments = ids.length
-    ? list(
-        await must(
-          db
-            .from("installments")
-            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)")
-            .eq("period_month", month)
-            .in("student_id", ids),
-        ),
-      )
+    ? await allRows((from, to) => db.from("installments")
+        .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)")
+        .in("student_id", ids).order("id").range(from, to))
     : [];
   const installmentsByStudent = groupBy(installments, (item) => item.student_id as string);
   return rows.map((row) => {
@@ -235,12 +252,10 @@ export async function listStudents(
     const level = row.level as Level;
     const freeCode = freeSubject({ levelCode: level.code, enrollments: list(row.enrollments).length, inClass: list(row.group_members).some((member) => member.left_on == null) });
     const monthly = open.reduce((sum, enrollment) => sum + (enrollment.monthly_amount_dh as number), 0);
-    const { paid, status: paymentStatus } = monthBalance({
-      month,
-      today,
-      installments: (installmentsByStudent.get(row.id as string) ?? []).map(asInstallment),
-      enrollments: list(row.enrollments).map(asEnrollment),
-    });
+    const enrolled = list(row.enrollments).map(asEnrollment);
+    const own = groupBy(installmentsByStudent.get(row.id as string) ?? [], (item) => item.period_month as string);
+    const solve = (when: string) => monthBalance({ month: when, today, installments: (own.get(when) ?? []).map(asInstallment), enrollments: enrolled });
+    const { paid, status: paymentStatus } = solve(month);
     return {
       id: row.id as string,
       firstName: row.first_name as string,
@@ -260,6 +275,7 @@ export async function listStudents(
       slotId,
       groups: groups || "Sans groupe",
       paymentStatus,
+      next: row.status === "active" ? nextDue([...own.keys()].map((when) => ({ month: when, balance: solve(when) })), enrolled, settings.due_day) : null,
     };
   });
 }
@@ -316,6 +332,11 @@ export type FutureStudentChange = {
 };
 
 export type StudentFile = {
+  /** Prix normal d'un mois. */
+  monthly: number;
+  bills: { month: string; left: number; paid: number }[];
+  /** Quand il doit revenir payer, et pour quel mois. */
+  next: NextDue | null;
   /** Matière suivie gratuitement (classe du propriétaire), sinon null. */
   freeSubject: string | null;
   id: string;
@@ -366,7 +387,7 @@ export type StudentFile = {
   }[];
 };
 
-export async function getStudent(db: Db, id: string): Promise<StudentFile | null> {
+export async function getStudent(db: Db, id: string, month: string): Promise<StudentFile | null> {
   const row = await must(
     db
       .from("students")
@@ -395,7 +416,7 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
     must(
       db
         .from("installments")
-        .select("id, period_month, due_date, amount_due_dh, enrollment_id, payments(amount_dh, voided_at, paid_on)")
+        .select("id, period_month, due_date, amount_due_dh, enrollment_id, payments(amount_dh, voided_at, paid_on, notes)")
         .eq("student_id", id)
         .order("period_month", { ascending: false }),
     ),
@@ -407,7 +428,6 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
         .order("created_at", { ascending: false }),
     ),
   ]);
-  const month = currentMonth();
   const today = todayInCasablanca();
   const enrollmentList = list(enrollments);
   const enrollmentName = new Map<string, string>();
@@ -513,7 +533,14 @@ export async function getStudent(db: Db, id: string): Promise<StudentFile | null
 
   const freeCode = freeSubject({ levelCode: (row.level as Level).code, enrollments: enrollmentList.length, inClass: list(memberships).length > 0 });
 
+  const plans = enrollmentList.map(asEnrollment);
+  const months = Object.keys(monthTotals).sort().map((when) => ({
+    month: when, balance: monthBalance({ month: when, today, installments: list(installments).filter((item) => item.period_month === when).map(asInstallment), enrollments: plans }),
+  }));
   return {
+    monthly: openPrice(plans),
+    bills: months.map((item) => ({ month: item.month, left: item.balance.remaining, paid: item.balance.paid })),
+    next: row.status === "active" ? nextDue(months, plans, (await getSettings(db)).due_day) : null,
     freeSubject: freeCode,
     id: row.id,
     firstName: row.first_name,
@@ -658,7 +685,7 @@ export async function getGroupRoster(db: Db, groupId: string, month: string) {
         await must(
           db
             .from("installments")
-            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)")
+            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)")
             .eq("period_month", month)
             .in("student_id", ids),
         ),
@@ -780,7 +807,7 @@ export async function getOverdue(db: Db, month: string | "all", role: Role) {
         must(
           db
             .from("installments")
-            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)")
+            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)")
             .in("student_id", openStudentIds)
             .in("period_month", openMonths),
         ),
@@ -889,8 +916,6 @@ export type WithoutTeacher = {
 
 export type TeacherReport = {
   withoutTeacher: WithoutTeacher[];
-  /** Inscrits en fin de mois et déjà payés : comptés ce mois-ci. */
-  lateStarts: Set<string>;
   policy: SharePolicy;
   lines: ShareLine[];
   teachers: {
@@ -915,8 +940,7 @@ export async function getTeacherReport(
   namesFrom: "student_names" | "students" = "student_names",
 ): Promise<TeacherReport> {
   const end = monthEnd(month);
-  const next = shiftMonth(month, 1);
-  const [settings, levels, subjects, rules, monthEnrollments, monthInstallments, members, names, payouts, teachers, groups, starts] =
+  const [settings, levels, subjects, rules, monthEnrollments, monthInstallments, members, names, payouts, teachers, groups] =
     await Promise.all([
       getSettings(db),
       getLevels(db),
@@ -928,7 +952,7 @@ export async function getTeacherReport(
           .or(`end_month.is.null,end_month.gte.${month}`).order("id").range(a, b),
       ),
       allRows((a, b) => db.from("installments")
-          .select("id, student_id, enrollment_id, period_month, amount_due_dh, due_date, payments(amount_dh, voided_at, paid_on)")
+          .select("id, student_id, enrollment_id, period_month, amount_due_dh, due_date, payments(amount_dh, voided_at, paid_on, notes)")
           .eq("period_month", month).order("id").range(a, b),
       ),
       allRows((a, b) => db.from("group_members")
@@ -946,25 +970,9 @@ export async function getTeacherReport(
       allRows((a, b) => db.from("groups")
         .select("id, name, level_id, subject:subjects(code), teacher:teachers(id, full_name, active)")
         .eq("active", true).order("id").range(a, b)),
-      // Inscrits après le 25 : leur premier mois facturé est le suivant (voir late-start.ts).
-      allRows((a, b) => db.from("enrollments")
-        .select("id, student_id, monthly_amount_dh, start_month, end_month, plan:plans(name, level_id, plan_subjects(subject:subjects(code, name))), student:students!inner(enrolled_on), installments(id, student_id, enrollment_id, period_month, amount_due_dh, due_date, payments(amount_dh, voided_at, paid_on))")
-        .in("start_month", [month, next])
-        .gte("student.enrolled_on", `${shiftMonth(month, -1).slice(0, 7)}-26`).lte("student.enrolled_on", end)
-        .order("id").range(a, b)),
     ]);
-  const firstInstallments = (row: any) => list(row.installments).filter((item) => item.period_month === row.start_month);
-  const paidIn = (row: any, period: string) => firstInstallments(row).some((item) =>
-    list(item.payments).some((payment) => !payment.voided_at && payment.paid_on >= period && payment.paid_on <= monthEnd(period)));
-  const already = new Set(monthEnrollments.map((row) => row.student_id as string));
-  const late = starts.filter((row) => row.start_month === next && !already.has(row.student_id) && startsLateIn(row.student.enrolled_on, month));
-  const lateStarts = new Set(late.filter((row) => paidIn(row, month)).map((row) => row.student_id as string));
-  const lateRows = late.filter((row) => lateStarts.has(row.student_id));
-  const enrollments = [...monthEnrollments, ...lateRows.map((row) => ({ ...row, start_month: month }))];
-  const installments = [...monthInstallments, ...lateRows.flatMap(firstInstallments).map((row) => ({ ...row, period_month: month }))];
-  // Déjà comptés le mois d'avant : le prof ne reçoit pas sa part deux fois.
-  const before = shiftMonth(month, -1);
-  const countedBefore = new Set(starts.filter((row) => row.start_month === month && startsLateIn(row.student.enrolled_on, before) && paidIn(row, before)).map((row) => row.student_id as string));
+  const enrollments = monthEnrollments;
+  const installments = monthInstallments;
   const levelById = new Map(levels.map((level) => [level.id, level]));
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
   const nameById = new Map(list(names).map((student) => [student.id as string, student]));
@@ -1045,7 +1053,6 @@ export async function getTeacherReport(
   let lines = computeTeacherShares(shareEnrollments, assignments, shareRules, settings.share_policy);
   for (const line of lines) {
     line.studentPaid = paidByStudent.get(line.studentId) ?? false;
-    if (countedBefore.has(line.studentId)) { line.calculated = 0; line.payable = 0; }
   }
   const withoutTeacher = lines.filter((line) => line.unassigned && line.studentPaid).map((line) => ({
     studentId: line.studentId, name: line.studentName, levelCode: line.levelCode, subjectCode: line.subjectCode, subjectName: line.subjectName,
@@ -1112,7 +1119,6 @@ export async function getTeacherReport(
 
   return {
     withoutTeacher,
-    lateStarts,
     policy: settings.share_policy,
     lines,
     teachers: visibleSummaries,
@@ -1123,18 +1129,12 @@ export async function getTeacherReport(
 }
 
 export async function getDashboard(db: Db, month: string, role: Role) {
-  const next = shiftMonth(month, 1);
   const needsFinance = role !== "secretary";
-  const [payments, board, countResult, report, cash] = await Promise.all([
-    must(
-      db
-        .from("payments")
-        .select("id, amount_dh, voided_at, paid_on, receipt_number, method, student_id, created_at")
-        .gte("paid_on", month)
-        .lt("paid_on", next)
-        .order("created_at", { ascending: false }),
-    ),
-    getPaymentBoard(db, currentMonth(), role),
+  const [payments, today, board, countResult, report, cash] = await Promise.all([
+    monthPayments(db, month, "receipt_number, method, student_id, created_at")
+      .then((rows) => rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))),
+    must(db.from("payments").select("amount_dh").is("voided_at", null).eq("paid_on", todayInCasablanca())).then(list),
+    getPaymentBoard(db, month, role),
     db.from("student_names").select("id", { count: "exact", head: true }).eq("status", "active"),
     needsFinance ? getTeacherReport(db, month).catch(() => null) : Promise.resolve(null),
     needsFinance ? getCashMovement(db, month, role).catch(() => null) : Promise.resolve(null),
@@ -1158,10 +1158,8 @@ export async function getDashboard(db: Db, month: string, role: Role) {
     allOverdue: unpaid.reduce((sum, row) => sum + row.remaining, 0),
     overdueStudents: unpaid.length,
     toCallCount: board.gone.length,
-    collectedToday: collectedRows
-      .filter((payment) => payment.paid_on === todayInCasablanca())
-      .reduce((sum, payment) => sum + (payment.amount_dh as number), 0),
-    paymentsToday: collectedRows.filter((payment) => payment.paid_on === todayInCasablanca()).length,
+    collectedToday: today.reduce((sum, payment) => sum + (payment.amount_dh as number), 0),
+    paymentsToday: today.length,
     teacherRemaining,
     teacherCalculated,
     teacherPaid,
@@ -1199,7 +1197,7 @@ export async function getReceipt(db: Db, paymentId: string) {
     must(
       db
         .from("installments")
-        .select("period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on), enrollment:enrollments(plan:plans(name))")
+        .select("period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes), enrollment:enrollments(plan:plans(name))")
         .eq("id", payment.installment_id)
         .single(),
     ),
@@ -1246,18 +1244,20 @@ export async function listTeachers(db: Db) {
   }[];
 }
 
-export type OpenMonth = {
-  studentId: string;
-  studentName: string;
+/** Ce que l'écran de paiement doit savoir d'un élève. */
+export type StudentBills = {
+  id: string;
+  name: string;
   levelCode: string;
-  month: string;
   label: string;
-  /** Ce que l'élève doit donner pour ce mois. */
-  price: number;
+  /** Prix normal d'un mois. */
+  monthly: number;
+  /** Les mois déjà créés, avec ce qui reste à payer. */
+  bills: { month: string; left: number; paid: number }[];
 };
 
-/** Mois pas encore payés, un seul choix par élève et par mois (toutes ses matières ensemble). */
-export async function getOpenMonths(db: Db, studentId?: string): Promise<OpenMonth[]> {
+/** Les mois de chaque élève, toutes ses matières ensemble : payés et pas encore payés. */
+export async function getStudentBills(db: Db, studentId?: string): Promise<StudentBills[]> {
   const today = todayInCasablanca();
   const [names, levels, installments, enrollments] = await Promise.all([
     must(studentId
@@ -1265,7 +1265,7 @@ export async function getOpenMonths(db: Db, studentId?: string): Promise<OpenMon
       : db.from("student_names").select("id, first_name, last_name, level_id").eq("status", "active")).then(list),
     getLevels(db),
     allRows((from, to) => {
-      const query = db.from("installments").select("student_id, period_month, amount_due_dh, due_date, enrollment:enrollments(plan:plans(name)), payments(amount_dh, voided_at, paid_on)");
+      const query = db.from("installments").select("student_id, period_month, amount_due_dh, due_date, enrollment:enrollments(plan:plans(name)), payments(amount_dh, voided_at, paid_on, notes)");
       return (studentId ? query.eq("student_id", studentId) : query).order("id").range(from, to);
     }),
     allRows((from, to) => {
@@ -1276,20 +1276,33 @@ export async function getOpenMonths(db: Db, studentId?: string): Promise<OpenMon
   const levelById = new Map(levels.map((level) => [level.id, level.code]));
   const plansBy = groupBy(enrollments, (row) => row.student_id as string);
   const rowsBy = groupBy(installments, (row) => row.student_id as string);
-  return names.flatMap((student) => {
+  return names.map((student) => {
     const months = groupBy(rowsBy.get(student.id) ?? [], (row) => row.period_month as string);
-    return [...months].map(([month, rows]) => ({
-      studentId: student.id as string,
-      studentName: `${student.last_name} ${student.first_name}`,
+    const plans = (plansBy.get(student.id) ?? []).map(asEnrollment);
+    const last = [...months.keys()].sort().at(-1);
+    return {
+      id: student.id as string,
+      name: `${student.last_name} ${student.first_name}`,
       levelCode: levelById.get(student.level_id) ?? "",
-      month,
-      label: [...new Set(rows.map((row) => row.enrollment?.plan?.name).filter(Boolean))].join(" + "),
-      price: monthBalance({ month, today, installments: rows.map(asInstallment), enrollments: (plansBy.get(student.id) ?? []).map(asEnrollment) }).remaining,
-    }));
+      label: [...new Set((last ? months.get(last)! : []).map((row) => row.enrollment?.plan?.name).filter(Boolean))].join(" + "),
+      monthly: openPrice(plans),
+      bills: [...months].map(([month, rows]) => {
+        const balance = monthBalance({ month, today, installments: rows.map(asInstallment), enrollments: plans });
+        return { month, left: balance.remaining, paid: balance.paid };
+      }).sort((a, b) => a.month.localeCompare(b.month)),
+    };
   })
-    .filter((row) => row.price > 0)
-    .sort((a, b) => a.studentName.localeCompare(b.studentName, "fr") || a.month.localeCompare(b.month));
+    .filter((row) => row.monthly > 0 || row.bills.some((bill) => bill.left > 0))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
+
+/** Prix d'un mois avec les matières les plus récentes. */
+const openPrice = (plans: MonthEnrollment[]) => {
+  const open = plans.filter((row) => !row.end_month);
+  const start = open.reduce((max, row) => (row.start_month > max ? row.start_month : max), "");
+  return open.filter((row) => row.start_month === start).reduce((sum, row) => sum + row.monthly_amount_dh, 0);
+};
+
 
 export type ExpenseStatus = "open" | "partial" | "paid" | "overdue";
 
@@ -1533,7 +1546,7 @@ export async function getLevelRevenueBreakdown(
       db
         .from("installments")
         .select(
-          "student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on), enrollment:enrollments(plan:plans(id, name, kind, price_dh, plan_subjects(subject_id, subject:subjects(id, code, name))))",
+          "student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes), enrollment:enrollments(plan:plans(id, name, kind, price_dh, plan_subjects(subject_id, subject:subjects(id, code, name))))",
         )
         .eq("period_month", month)
         .in("student_id", studentIds),
@@ -1828,7 +1841,7 @@ export async function getLevelsMonthMoney(db: Db, month: string) {
   const today = todayInCasablanca();
   const [students, installments, enrollments] = await Promise.all([
     must(db.from("students").select("id, level_id").eq("status", "active")).then(list),
-    allRows((from, to) => db.from("installments").select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)").eq("period_month", month).order("id").range(from, to)),
+    allRows((from, to) => db.from("installments").select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)").eq("period_month", month).order("id").range(from, to)),
     allRows((from, to) => db.from("enrollments").select("student_id, monthly_amount_dh, start_month, end_month").lte("start_month", month).or(`end_month.is.null,end_month.gte.${month}`).order("id").range(from, to)),
   ]);
   const installmentsBy = groupBy(installments, (row) => row.student_id as string);
@@ -1875,7 +1888,12 @@ export type BoardStudent = FollowUp & {
   balance: MonthBalance;
   /** Réduction du mois : prix des matières moins ce qu'il paie. */
   reduction: number;
-  payments: { id: string; amount: number; paidOn: string; method: string; receipt: string }[];
+  payments: { id: string; amount: number; paidOn: string; method: string; receipt: string; kind: string | null }[];
+  /** Prix normal d'un mois. */
+  monthly: number;
+  bills: { month: string; left: number; paid: number }[];
+  /** Quand il doit revenir payer, et pour quel mois. */
+  next: NextDue | null;
 };
 
 /**
@@ -1884,14 +1902,15 @@ export type BoardStudent = FollowUp & {
  */
 export async function getPaymentBoard(db: Db, month: string, role: Role) {
   const today = todayInCasablanca();
-  const [names, levels, contacts, installments, enrollments] = await Promise.all([
+  const [names, levels, contacts, installments, enrollments, settings] = await Promise.all([
     must(db.from("student_names").select("id, first_name, last_name, level_id").eq("status", "active")).then(list),
     getLevels(db),
     role === "associate"
       ? Promise.resolve([] as any[])
       : must(db.from("students").select("id, photo_path, parent_phone, student_phone, notes").eq("status", "active")).then(list),
-    allRows((from, to) => db.from("installments").select("student_id, period_month, amount_due_dh, due_date, payments(id, amount_dh, voided_at, paid_on, method, receipt_number)").order("id").range(from, to)),
+    allRows((from, to) => db.from("installments").select("student_id, period_month, amount_due_dh, due_date, payments(id, amount_dh, voided_at, paid_on, method, receipt_number, notes)").order("id").range(from, to)),
     allRows((from, to) => db.from("enrollments").select("student_id, monthly_amount_dh, start_month, end_month, plan:plans(name, price_dh, plan_subjects(subject:subjects(code, name)))").order("id").range(from, to)),
+    getSettings(db),
   ]);
   const levelById = new Map(levels.map((level) => [level.id, level]));
   const contactById = new Map(contacts.map((row) => [row.id as string, row]));
@@ -1907,12 +1926,16 @@ export async function getPaymentBoard(db: Db, month: string, role: Role) {
     const contact = contactById.get(id);
     const active = activeEnrollmentsForMonth(plans as { start_month: string; end_month: string | null; monthly_amount_dh: number; plan?: { name?: string; price_dh?: number; plan_subjects?: unknown } }[], month);
     const balance = solve(month);
+    const months = [...own.keys()].sort().map((when) => ({ month: when, balance: solve(when) }));
     return {
       id,
       name: `${row.last_name} ${row.first_name}`,
       levelId: row.level_id as string,
       levelCode: levelById.get(row.level_id)?.code ?? "",
-      months: [...own.keys()].map((when) => ({ month: when, balance: solve(when) })),
+      months,
+      monthly: openPrice(enrolled),
+      bills: months.map((item) => ({ month: item.month, left: item.balance.remaining, paid: item.balance.paid })),
+      next: nextDue(months, enrolled, settings.due_day),
       balance,
       reduction: balance.discount + active.reduce((sum, row) => sum + Math.max(0, Number(row.plan?.price_dh ?? 0) - Number(row.monthly_amount_dh ?? 0)), 0),
       subjects: [...new Set(active.flatMap((row) => list(row.plan?.plan_subjects).map((item) => SUBJECT_NAMES[item.subject?.code] ?? item.subject?.name)).filter(Boolean))] as string[],
@@ -1923,11 +1946,11 @@ export async function getPaymentBoard(db: Db, month: string, role: Role) {
       studentPhone: (contact?.student_phone as string | null) ?? null,
       notes: (contact?.notes as string | null) || null,
       payments: (own.get(month) ?? []).flatMap((item) => list(item.payments)).filter((payment) => !payment.voided_at)
-        .map((payment) => ({ id: payment.id as string, amount: payment.amount_dh as number, paidOn: payment.paid_on as string, method: payment.method as string, receipt: payment.receipt_number as string }))
+        .map((payment) => ({ id: payment.id as string, amount: payment.amount_dh as number, paidOn: payment.paid_on as string, method: payment.method as string, receipt: payment.receipt_number as string, kind: (payment.notes as string | null) ?? null }))
         .sort((a, b) => b.paidOn.localeCompare(a.paidOn)),
     };
   });
-  const follow = followUps(people, currentMonth(), OVERDUE_CALL_AFTER_DAYS);
+  const follow = followUps(people.map((person) => ({ ...person, months: person.months.filter((item) => item.month <= month) })), month, OVERDUE_CALL_AFTER_DAYS);
   const all: BoardStudent[] = people
     .map(({ months: _months, ...person }) => ({ ...person, ...follow.get(person.id)!, samePhone: null }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -1951,29 +1974,10 @@ export async function getPaymentBoard(db: Db, month: string, role: Role) {
 }
 
 /** Encaissements du centre : 12 mois de l'année civile (pour regroupement 1 / 3 / 6 / 12). */
-export async function getCollectionsSeries(db: Db, _monthsCount = 12, endMonth = currentMonth()) {
+export async function getCollectionsSeries(db: Db, _monthsCount: number, endMonth: string) {
   const year = endMonth.slice(0, 4);
-  const start = `${year}-01-01`;
-  const endExclusive = `${Number(year) + 1}-01-01`;
-  const payments = list(
-    await must(
-      db
-        .from("payments")
-        .select("amount_dh, voided_at, paid_on")
-        .gte("paid_on", start)
-        .lt("paid_on", endExclusive),
-    ),
-  );
-  const byMonth = new Map<string, number>();
-  for (let monthIndex = 1; monthIndex <= 12; monthIndex += 1) {
-    byMonth.set(`${year}-${String(monthIndex).padStart(2, "0")}-01`, 0);
-  }
-  payments.forEach((payment) => {
-    if (payment.voided_at) return;
-    const key = `${String(payment.paid_on).slice(0, 7)}-01`;
-    if (!byMonth.has(key)) return;
-    byMonth.set(key, (byMonth.get(key) ?? 0) + (payment.amount_dh as number));
-  });
+  const months = Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}-01`);
+  const byMonth = new Map(await Promise.all(months.map(async (month) => [month, validSum(await monthPayments(db, month))] as const)));
   return [...byMonth.entries()].map(([month, collected]) => ({
     month,
     label: formatMonthShort(month),
@@ -1995,10 +1999,8 @@ export async function getMoneyTrend(db: Db, month: string): Promise<MoneyTrend> 
   const months = [5, 4, 3, 2, 1, 0].map((back) => shiftMonth(month, -back));
   const byMonth = await Promise.all(months.map(async (start) => ({
     month: start,
-    rows: (await allRows((from, to) =>
-      db.from("payments").select("amount_dh, paid_on").is("voided_at", null)
-        .gte("paid_on", start).lt("paid_on", shiftMonth(start, 1)).order("id").range(from, to),
-    )).map((row) => ({ amount: Number(row.amount_dh), paidOn: String(row.paid_on) })),
+    rows: (await monthPayments(db, start)).filter((row) => !row.voided_at)
+      .map((row) => ({ amount: Number(row.amount_dh), paidOn: dayInMonth(String(row.paid_on), start, monthEnd(start)) })),
   })));
   return moneyTrend(byMonth, todayInCasablanca());
 }
@@ -2006,13 +2008,7 @@ export async function getMoneyTrend(db: Db, month: string): Promise<MoneyTrend> 
 export async function getCashMovement(db: Db, month: string, role: Role) {
   const next = shiftMonth(month, 1);
   const [payments, payouts, expensePays, expenses] = await Promise.all([
-    must(
-      db
-        .from("payments")
-        .select("amount_dh, voided_at, paid_on")
-        .gte("paid_on", month)
-        .lt("paid_on", next),
-    ),
+    monthPayments(db, month),
     role === "secretary"
       ? Promise.resolve([])
       : must(
@@ -2035,7 +2031,7 @@ export async function getCashMovement(db: Db, month: string, role: Role) {
       ? Promise.resolve(null)
       : listCenterExpenses(db, { month }),
   ]);
-  const collected = list(payments).filter((row) => !row.voided_at).reduce((sum, row) => sum + (row.amount_dh as number), 0);
+  const collected = validSum(payments);
   const teacherPaid = list(payouts).filter((row) => !row.voided_at).reduce((sum, row) => sum + (row.amount_dh as number), 0);
   const chargesPaid = list(expensePays).filter((row) => !row.voided_at).reduce((sum, row) => sum + (row.amount_dh as number), 0);
   const chargesRemaining = expenses?.totals.remaining ?? 0;
@@ -2121,19 +2117,9 @@ export async function getCaisse(db: Db): Promise<CaisseSummary & { salaries: Tea
 }
 
 export async function listRecentPayments(db: Db, filters: { month?: string; q?: string; limit?: number }) {
-  const month = filters.month ? filters.month : currentMonth();
-  const next = shiftMonth(month, 1);
-  const rows = list(
-    await must(
-      db
-        .from("payments")
-        .select("id, amount_dh, paid_on, method, receipt_number, voided_at, student_id, created_at")
-        .gte("paid_on", month)
-        .lt("paid_on", next)
-        .order("created_at", { ascending: false })
-        .limit(filters.limit ?? 80),
-    ),
-  );
+  const month = filters.month ? filters.month : await getWorkingMonth();
+  const rows = (await monthPayments(db, month, "method, receipt_number, student_id, created_at, notes"))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, filters.limit ?? 80);
   const ids = [...new Set(rows.map((row) => row.student_id as string))];
   const names = ids.length
     ? list(await must(db.from("student_names").select("id, first_name, last_name").in("id", ids)))
@@ -2149,6 +2135,7 @@ export async function listRecentPayments(db: Db, filters: { month?: string; q?: 
       method: row.method as string,
       receipt: row.receipt_number as string,
       voided: Boolean(row.voided_at),
+      kind: readPayNote(row.notes)?.kind ?? null,
     }))
     .filter((row) => !q || row.student.toLowerCase().includes(q) || row.receipt.toLowerCase().includes(q));
 }
@@ -2208,30 +2195,29 @@ export type TeacherFollowUp = {
 };
 
 /** Lecture serveur réservée à requireViewer : détail limité au jour choisi. */
-export async function getSimpleOverview(db: Db, day: string, today: string): Promise<DailyOverview & { short: Record<string, ShortStudent[]> }> {
-  const { overview, ...money } = await loadSimpleOverview(db, day, today);
+export async function getSimpleOverview(db: Db, day: string, today: string, month: string): Promise<DailyOverview & { short: Record<string, ShortStudent[]> }> {
+  const { overview, ...money } = await loadSimpleOverview(db, day, today, month);
   const short = overview.teachers.filter((teacher) => !teacher.isOwner)
     .map((teacher) => [teacher.id, shortStudents(teacherSheetRows({ teacherId: teacher.id, ...money }))] as const);
   return { ...overview, short: Object.fromEntries(short) };
 }
 
 /** Les élèves d'un prof ce mois-ci : mêmes données et mêmes règles que la page, pour que les totaux soient identiques. */
-export async function getTeacherSheet(db: Db, teacherId: string, today: string): Promise<{ teacher: SimpleTeacher; rows: SheetRow[] } | null> {
-  const { overview, lines, payments, parts } = await loadSimpleOverview(db, today, today);
+export async function getTeacherSheet(db: Db, teacherId: string, today: string, month: string): Promise<{ teacher: SimpleTeacher; rows: SheetRow[] } | null> {
+  const { overview, lines, payments, parts } = await loadSimpleOverview(db, today, today, month);
   const teacher = overview.teachers.find((item) => item.id === teacherId);
   return teacher ? { teacher, rows: teacherSheetRows({ teacherId, lines, payments, parts }) } : null;
 }
 
 /** Les groupes d'horaire (SVT 2BAC), avec le paiement du mois de chaque élève. */
-export async function getSlotRosters(db: Db, today: string): Promise<ReturnType<typeof slotRosters>> {
-  const month = `${today.slice(0, 7)}-01`;
+export async function getSlotRosters(db: Db, month: string): Promise<ReturnType<typeof slotRosters>> {
   const [students, members, enrollments, installments] = await Promise.all([
     allRows((a, b) => db.from("students").select("id, first_name, last_name, student_phone, parent_phone, photo_path, status").order("id").range(a, b)),
     allRows((a, b) => db.from("group_members").select("id, student_id, group_id, joined_on, left_on").in("group_id", CLASS_SLOTS.map((slot) => slot.id)).order("id").range(a, b)),
     allRows((a, b) => db.from("enrollments")
       .select("id, student_id, start_month, end_month, plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))")
       .order("id").range(a, b)),
-    allRows((a, b) => db.from("installments").select("id, student_id, period_month, amount_due_dh, payments(amount_dh, voided_at, paid_on)").gte("period_month", month).order("id").range(a, b)),
+    allRows((a, b) => db.from("installments").select("id, student_id, period_month, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)").gte("period_month", month).order("id").range(a, b)),
   ]);
   const paying = new Set(enrollments.map((row) => row.student_id as string));
   return slotRosters({
@@ -2250,13 +2236,16 @@ export async function getSlotRosters(db: Db, today: string): Promise<ReturnType<
   });
 }
 
-async function loadSimpleOverview(db: Db, day: string, today: string) {
-  const month = `${today.slice(0, 7)}-01`;
+async function loadSimpleOverview(db: Db, day: string, today: string, month: string) {
   const from = day < month ? day : month;
-  const [allEntries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
+  // Le mois affiché s'arrête à sa fin, même si l'administrateur n'a pas encore ouvert le suivant.
+  const monthTo = today < monthEnd(month) ? today : monthEnd(month);
+  const columns = "student_id, student:students(id, first_name, last_name, status, created_at, level:levels(id, code, name)), detail:installments(enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))";
+  const [allMonth, allEntries, expenses, report, salaryCharges, members, plans, levels, students] = await Promise.all([
+    monthPayments(db, month, columns).then((rows) => rows.filter((row) => !row.voided_at)),
     allRows((a, b) =>
       db.from("payments")
-        .select("id, amount_dh, paid_on, student_id, student:students(id, first_name, last_name, status, created_at, level:levels(id, code, name)), installment:installments(period_month, enrollment:enrollments(plan:plans(level:levels(code), plan_subjects(subject:subjects(code)))))")
+        .select("id, amount_dh, paid_on, student_id, student:students(id, first_name, last_name, status, created_at, level:levels(id, code, name))")
         .is("voided_at", null).gte("paid_on", from).lte("paid_on", today).order("id").range(a, b),
     ),
     allRows((a, b) =>
@@ -2278,8 +2267,9 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
   ]);
 
   // Un élève inscrit plusieurs fois par erreur ne compte qu'une fois, même avant que l'admin annule les paiements en trop.
-  const extras = new Set(doubleStudents(allEntries.filter((row) => row.student).map(asPaidRecord)).flatMap((item) => item.extras.flatMap((extra) => extra.paymentIds)));
+  const extras = new Set(doubleStudents([...new Map([...allEntries, ...allMonth].map((row) => [row.id, row])).values()].filter((row) => row.student).map(asPaidRecord)).flatMap((item) => item.extras.flatMap((extra) => extra.paymentIds)));
   const entries = allEntries.filter((row) => !extras.has(row.id));
+  const monthEntries = allMonth.filter((row) => !extras.has(row.id));
 
   const levelCode = new Map(levels.map((level) => [level.id, level.code]));
   const singlePrice = new Map<string, number>();
@@ -2292,7 +2282,7 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
     JSON.stringify([line.studentId, line.levelCode, line.subjectCode]), line.teacherId,
   ]));
   const teacherFor = (studentId: string, subject: string, periodMonth: string, level: string) => {
-    if (periodMonth === month || report.lateStarts.has(studentId)) return assigned.get(JSON.stringify([studentId, level, subject])) ?? null;
+    if (periodMonth === month) return assigned.get(JSON.stringify([studentId, level, subject])) ?? null;
     const end = monthEnd(periodMonth);
     const hit = assignments.find(
       (row) => row.student_id === studentId && row.group.level?.code === level && row.group.subject.code === subject
@@ -2300,13 +2290,12 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
     );
     return (hit?.group.teacher_id as string) ?? null;
   };
-  const monthPayments = entries.filter((row) => row.paid_on >= month);
-  const payments = monthPayments.map((row) => ({
+  const payments = monthEntries.map((row) => ({
       name: [row.student?.last_name, row.student?.first_name].filter(Boolean).join(" "),
       amount: row.amount_dh as number,
       studentId: row.student_id as string,
-      levelCode: (row.installment?.enrollment?.plan?.level?.code as string) ?? "",
-      subjects: list(row.installment?.enrollment?.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
+      levelCode: (row.detail?.enrollment?.plan?.level?.code as string) ?? "",
+      subjects: list(row.detail?.enrollment?.plan?.plan_subjects).map((item) => item.subject?.code as string).filter(Boolean),
       periodMonth: (row.installment?.period_month as string) ?? month,
   }));
   const revenue = attributeRevenue({
@@ -2346,8 +2335,9 @@ async function loadSimpleOverview(db: Db, day: string, today: string) {
   const overview = computeSimpleOverview({
     day,
     month,
-    monthTo: today,
+    monthTo,
     entries: entries.map((row) => ({ amount: row.amount_dh as number, paidOn: row.paid_on as string })),
+    monthIncome: validSum(monthEntries),
     expenses: movements,
     teachers,
     unattributed: revenue.unattributed,
@@ -2404,7 +2394,7 @@ export async function getTeacherFollowUp(db: Db, month: string): Promise<Teacher
         await must(
           db
             .from("installments")
-            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)")
+            .select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)")
             .eq("period_month", month)
             .in("student_id", studentIds),
         ),
@@ -2492,7 +2482,7 @@ export type MonthKpis = {
 };
 
 async function paidStudentsCount(db: Db, month: string): Promise<number> {
-  const rows = await allRows((from, to) => db.from("installments").select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on)").eq("period_month", month).order("id").range(from, to));
+  const rows = await allRows((from, to) => db.from("installments").select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)").eq("period_month", month).order("id").range(from, to));
   const today = todayInCasablanca();
   return [...groupBy(rows, (row) => row.student_id as string).values()]
     .map((items) => monthBalance({ month, today, installments: items.map(asInstallment), enrollments: [] }))
@@ -2516,4 +2506,57 @@ export async function getMonthKpis(db: Db, month: string, role: Role): Promise<M
     }),
     elevesPayes,
   };
+}
+
+export type MonthReviewRow = {
+  id: string;
+  name: string;
+  levelCode: string;
+  /** Le jour où il est entré ou a payé. */
+  day: string;
+  /** Mois où il est compté maintenant. */
+  month: string;
+  paid: number;
+  /** Mois proposés : le mois où il est entré, et le suivant. */
+  choices: string[];
+  /** Coché d'avance : le mois où il est entré, sauf ceux du dernier jour, comptés sur le suivant. */
+  suggested: string;
+};
+
+/** Entrés à la fin du mois avant que l'administrateur choisisse lui-même : leur argent était compté tout seul sur le mois suivant. */
+export async function getMonthReview(db: Db): Promise<MonthReviewRow[]> {
+  const entered = FIRST_MANAGED_MONTH;
+  const month = shiftMonth(entered, 1);
+  const [bills, chosen, levels] = await Promise.all([
+    allRows((from, to) => db.from("installments")
+      .select("id, student_id, enrollment_id, enrollment:enrollments(start_month, effective_on), student:students!inner(first_name, last_name, status, enrolled_on, level_id), payments(amount_dh, voided_at, paid_on, notes)")
+      .eq("period_month", month).eq("student.status", "active").order("id").range(from, to)),
+    allRows((from, to) => db.from("audit_log").select("entity_id").in("action", ["billing_month_chosen", "billing_month_moved"]).order("id").range(from, to)),
+    getLevels(db),
+  ]);
+  const before = await allRows((from, to) => db.from("installments").select("id, student_id, enrollment_id").eq("period_month", entered).order("id").range(from, to));
+  const known = new Set(chosen.map((row) => row.entity_id as string));
+  const same = new Set(before.map((row) => row.enrollment_id as string));
+  const code = new Map(levels.map((level) => [level.id, level.code]));
+  return [...groupBy(bills, (row) => row.student_id as string)].flatMap(([id, rows]): MonthReviewRow[] => {
+    if (known.has(id)) return [];
+    const given = rows.flatMap((row) => list(row.payments)).filter((pay) => !pay.voided_at && pay.paid_on >= entered && pay.paid_on < month && !readPayNote(pay.notes));
+    const student = rows[0].student;
+    const late = rows.some((row) => row.enrollment?.start_month === month && row.enrollment.effective_on >= entered && row.enrollment.effective_on < month);
+    if (given.length === 0 && !(late && student.enrolled_on >= entered && rows.every((row) => paidAmount(row.payments) === 0))) return [];
+    const day = [...given.map((pay) => pay.paid_on as string), ...(given.length === 0 ? [student.enrolled_on as string] : [])].sort()[0];
+    // Déjà facturé en décembre avec les mêmes matières : il a vraiment payé janvier en avance.
+    if (rows.some((row) => same.has(row.enrollment_id))) return [];
+    return [{
+      id, name: `${student.last_name} ${student.first_name}`, levelCode: code.get(student.level_id) ?? "", day, month,
+      paid: given.reduce((sum, pay) => sum + Number(pay.amount_dh), 0),
+      choices: [entered, month],
+      suggested: day >= MONTH_CHOICE_FROM ? month : entered,
+    }];
+  }).sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name, "fr"));
+}
+
+/** Tout l'argent compté sur un mois. */
+export async function monthIncome(db: Db, month: string): Promise<number> {
+  return validSum(await monthPayments(db, month));
 }
