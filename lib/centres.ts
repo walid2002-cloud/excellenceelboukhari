@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import sharp from "sharp";
 import { requireViewer } from "@/lib/auth";
 import { encodeName, encodeOption, latest, makeSlug, plainPassword, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind, type StudentOption } from "@/lib/domain/centres";
+import { encodeAbsence, encodePaid, encodePrices, readPrices, toMonth, type CentreMonth, type Prices } from "@/lib/domain/centre-month";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serviceKey } from "@/lib/supabase/env";
 import { readWijdane } from "@/lib/wijdane";
@@ -52,12 +53,12 @@ async function putAll(folder: string, names: string[]): Promise<void> {
 
 const studentsFolder = (centreId: string) => `c-${centreId}`;
 
-/** Écrit une valeur, puis enlève les anciennes. */
-async function write(folder: string, id: string, kind: RecordKind, value: string, body?: Uint8Array): Promise<number> {
+/** Écrit une valeur, puis enlève les anciennes ; « start » : seulement celles qui commencent ainsi (le même jour). */
+async function write(folder: string, id: string, kind: RecordKind, value: string, body?: Uint8Array, start = ""): Promise<number> {
   const at = Date.now();
   const name = recordFile(at, id, kind, value);
   await put(folder, name, body, body ? "image/jpeg" : undefined);
-  const old = (await files(folder)).map(readRecord).filter((row) => row && row.id === id && row.kind === kind && row.file < name).map((row) => `${folder}/${row!.file}`);
+  const old = (await files(folder)).map(readRecord).filter((row) => row && row.id === id && row.kind === kind && row.value.startsWith(start) && row.file < name).map((row) => `${folder}/${row!.file}`);
   if (old.length) await bucket().remove(old);
   return at;
 }
@@ -149,6 +150,20 @@ export async function removeStudentFiles(centreId: string, studentId: string): P
   const { error } = await bucket().remove(own);
   if (error) throw new Error(error.message);
 }
+
+/* Un dossier par mois : qui a payé et qui était absent. */
+const monthFolder = (centreId: string, month: string) => `m-${centreId}-${month}`;
+export const centreMonth = async (centreId: string, month: string): Promise<CentreMonth> => toMonth(await files(monthFolder(centreId, month)));
+export const setPaid = (centreId: string, month: string, studentId: string, paid: { pack: boolean; amount: number } | null) =>
+  write(monthFolder(centreId, month), studentId, "m", encodePaid(paid));
+export const setAbsent = (centreId: string, day: string, studentId: string, absent: boolean) =>
+  write(monthFolder(centreId, day.slice(0, 7)), studentId, "a", encodeAbsence(day, absent), undefined, day.slice(8));
+
+/** Les deux prix du centre, choisis par le propriétaire. Ceux de « وجدان أكاديمي » sont connus. */
+export async function centrePrices(centreId: string): Promise<Prices> {
+  return readPrices(latest(await files(CONFIG)).get(centreId)?.m?.value) ?? (centreId === WIJDANE ? { pack: 125, solo: 140 } : { pack: 0, solo: 0 });
+}
+export const setPrices = (centreId: string, prices: Prices) => write(CONFIG, centreId, "m", encodePrices(prices));
 
 /** Photo remise droite, réduite et sans données cachées. Lève une erreur si ce n'est pas une image. */
 export async function setPhoto(centreId: string, studentId: string, bytes: Uint8Array): Promise<void> {

@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, KeyRound, Plus, Users } from "lucide-react";
-import { addCentre, changeCentreName, newPassword, removeCentre, type Result } from "@/lib/centre-actions";
+import { Check, Coins, Copy, KeyRound, Plus, Users } from "lucide-react";
+import { addCentre, changeCentreName, changePrices, newPassword, removeCentre, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
+import type { Prices } from "@/lib/domain/centre-month";
 
 const LOST: Result = { error: "ما تسجلش. شوف الأنترنيت وعاود." };
 
@@ -75,6 +76,36 @@ function Account({ access, role, email, password, centre }: { access: Access; ro
       ) : <button type="button" key="ask" className="ct-link" onClick={() => { setSure(true); setResult(null); }}>بدّل المودباس</button>}
       <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
     </div>
+  );
+}
+
+/** Les deux prix, vus et changés par le propriétaire seulement. */
+export function CentrePrices({ access, prices }: { access: Access; prices: Prices }) {
+  const router = useRouter();
+  const [pack, setPack] = useState(prices.pack ? String(prices.pack) : "");
+  const [solo, setSolo] = useState(prices.solo ? String(prices.solo) : "");
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  const field = (label: string, value: string, set: (value: string) => void) => (
+    <label>{label} (درهم)<input inputMode="numeric" dir="ltr" value={value} onChange={(event) => set(event.target.value.replace(/\D/g, "").slice(0, 4))} autoComplete="off" /></label>
+  );
+  return (
+    <details className="ct-card ct-accounts">
+      <summary><Coins size={22} aria-hidden="true" /> الثمن ديال الشهر</summary>
+      <form className="ct-prices" onSubmit={(event) => {
+        event.preventDefault();
+        startSaving(async () => {
+          const next = await changePrices(access, Number(pack), Number(solo)).catch(() => LOST);
+          setResult(next);
+          if (next.ok) router.refresh();
+        });
+      }}>
+        {field("PACK", pack, setPack)}
+        {field("SANS PACK", solo, setSolo)}
+        <button type="submit" className="ct-main" disabled={saving || !pack || !solo}>{saving ? "كنسجلو…" : "سجّل الثمن"}</button>
+        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? "نتا بوحدك كتشوف الثمن. الادمين ديال Centre ما كيشوفوش."}</p>
+      </form>
+    </details>
   );
 }
 

@@ -155,3 +155,53 @@
 .ct-name { display: grid; gap: 8px; width: 100%; margin-bottom: 10px; padding: 16px; border-radius: 20px; background: var(--tint); }
 .ct-name label { display: grid; gap: 6px; font-size: 18px; font-weight: 700; }
 .ct-name .ct-link { justify-self: center; }
+
+/* Les trois pages, les paiements et les absences. */
+.ct { --pack: #0b6b3f; --pack-bg: #d9f5e4; --solo: #1d4fb8; --solo-bg: #e0ebff; --red: #a12a14; --red-bg: #ffe6e1; }
+.ct-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; padding: 8px; border-radius: 22px; background: #fff; box-shadow: 0 12px 34px -26px rgb(27 23 100 / 50%); }
+.ct-tabs a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 16px; color: var(--c); font-size: 20px; font-weight: 800; transition: background .15s; }
+.ct-tabs a[aria-current] { background: var(--c); color: #fff; }
+.ct-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
+.ct-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 11px; border-radius: 999px; font-size: 16px; font-style: normal; font-weight: 700; }
+.ct-chip.is-pack { background: var(--pack-bg); color: var(--pack); }
+.ct-chip.is-solo { background: var(--solo-bg); color: var(--solo); }
+.ct-chip.is-unpaid { background: var(--red-bg); color: var(--red); }
+.ct-chip.is-absent { background: #fff0d1; color: #7a4600; }
+.ct-stats.is-pay .is-pack { background: var(--pack-bg); }
+.ct-stats.is-pay .is-solo { background: var(--solo-bg); }
+.ct-stats.is-pay .is-unpaid { background: var(--red-bg); }
+.is-pay .is-pack dt { color: var(--pack); }
+.is-pay .is-solo dt { color: var(--solo); }
+.is-pay .is-unpaid dt { color: var(--red); }
+.ct-step { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px; border-radius: 22px; background: var(--tint); text-align: center; }
+.ct-step a { display: grid; place-items: center; height: 56px; border-radius: 16px; background: #fff; color: var(--c); }
+.ct-step strong { font-size: 22px; font-weight: 800; line-height: 1.4; }
+.ct-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.ct-day input { min-height: 44px; padding: 0 10px; border: 2px solid var(--line); border-radius: 13px; background: #fff; color: var(--ink); font: inherit; }
+.ct-money { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 16px; padding: 16px 22px; border-radius: 22px; background: var(--c); color: #fff; font-size: 20px; font-weight: 700; }
+.ct-money b { font-size: 30px; font-weight: 800; }
+.ct-money small { width: 100%; font-size: 16px; font-weight: 600; }
+.ct-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 4px 14px; }
+.ct-pay button, .ct-absent { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; border: 2px solid; border-radius: 15px; background: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; transition: transform .15s, background .15s; }
+.ct-pay button:active, .ct-absent:active { transform: scale(.96); }
+.ct-pay [data-pay="pack"] { border-color: var(--pack); background: var(--pack-bg); color: var(--pack); }
+.ct-pay [data-pay="solo"] { border-color: var(--solo); background: var(--solo-bg); color: var(--solo); }
+.ct-pay [data-pay="pack"][aria-pressed="true"] { background: var(--pack); color: #fff; }
+.ct-pay [data-pay="solo"][aria-pressed="true"] { background: var(--solo); color: #fff; }
+.ct-pay:has([aria-pressed="true"]) [aria-pressed="false"] { border-color: var(--line); background: #fff; color: var(--soft); }
+.ct-unpay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 4px 14px; padding: 14px; border-radius: 18px; background: var(--red-bg); }
+.ct-unpay p { grid-column: 1 / -1; margin: 0; font-size: 18px; font-weight: 700; }
+.ct-absent { flex: none; padding: 0 16px; border-color: var(--line); color: var(--ink); }
+.ct-absent[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff; }
+.ct-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.ct-prices label { display: grid; gap: 6px; font-size: 17px; font-weight: 700; }
+.ct-prices input { width: 100%; min-height: 54px; padding: 0 16px; border: 2px solid var(--line); border-radius: 16px; background: #fbfbff; color: var(--ink); font: inherit; font-size: 20px; }
+.ct-prices > :is(button, p) { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .ct-tabs a { flex-direction: column; gap: 2px; min-height: 66px; font-size: 18px; }
+  .ct-pay button { font-size: 16px; }
+  .ct-step strong { font-size: 19px; }
+}
+@media (min-width: 900px) {
+  .ct-pay, .ct-unpay { max-width: 520px; }
+}

@@ -2,10 +2,10 @@
  * Les autres centres où enseigne M. Elboukhari. Chaque information est un petit fichier privé dont le NOM porte la valeur :
  * « heure.id.sorte.valeur ». On ne réécrit jamais une liste entière, donc trente élèves peuvent enregistrer en même temps.
  */
-export type RecordKind = "n" | "s" | "p" | "f" | "k" | "e" | "c" | "t" | "o" | "x";
+export type RecordKind = "n" | "s" | "p" | "f" | "k" | "e" | "c" | "t" | "o" | "x" | "m" | "a";
 export type StoredRecord = { file: string; at: number; id: string; kind: RecordKind; value: string };
 
-const FILE = /^(\d{13})\.([a-z0-9]{7,24})\.([nspfkectox])\.([A-Za-z0-9_-]+)$/;
+const FILE = /^(\d{13})\.([a-z0-9]{7,24})\.([nspfkectoxma])\.([A-Za-z0-9_-]+)$/;
 export const CENTRE_ID = /^[a-z0-9]{7,24}$/;
 export const MAX_STUDENTS = 600;
 export const MAX_NAME = 60;

@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ImageOff, Pencil, Phone, Search, Trash2, UserPlus } from "lucide-react";
 import { Face, PhotoButton } from "@/components/centre-photo";
+import { PaidChip, timesInDarija, type MonthView } from "@/components/centre-book";
 import { KeepFresh } from "@/components/keep-fresh";
 import { OptionButtons, OptionPicker } from "@/components/option-picker";
 import { addStudents, deletePhoto, deleteStudent, joinCentre, renameStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
@@ -94,7 +95,7 @@ function EditStudent({ access, student, base, onGone }: { access: Access; studen
 }
 
 /** La liste d'un centre : ajouter, corriger, retirer. La même pour son secrétariat et pour le propriétaire. */
-export function CentreBoard({ access, students, base }: { access: Access; students: CentreStudent[]; base: string }) {
+export function CentreBoard({ access, students, base, month }: { access: Access; students: CentreStudent[]; base: string; month: MonthView }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [gone, setGone] = useState<Result | null>(null);
@@ -102,6 +103,8 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
   const wanted = plainName(query);
   const shown = students.map((student, index) => ({ student, number: index + 1 })).filter(({ student }) => !filter || (student.option ?? "none") === filter)
     .filter(({ student }) => plainName(student.name).includes(wanted) || (wanted.length > 2 && student.phone?.includes(wanted)));
+  const paid = new Map(month.paid.map((row) => [row.id, row]));
+  const absences = new Map(month.absences.map((row) => [row.id, row.days.length]));
   const count = (test: (student: CentreStudent) => unknown) => students.filter(test).length;
   return (
     <>
@@ -136,6 +139,7 @@ export function CentreBoard({ access, students, base }: { access: Access; studen
                       <strong><bdi>{student.name}</bdi></strong>
                       {student.check ? <small className="is-check">تأكد من السمية</small> : null}
                       {phone && href ? <a href={href}><Phone size={15} aria-hidden="true" /> <bdi dir="ltr">{spaced(phone)}</bdi>{student.phone ? null : " (الوالدين)"}</a> : <small>ما كايناش النمرة</small>}
+                      <span className="ct-status"><PaidChip paid={paid.get(student.id)} />{absences.has(student.id) ? <em className="ct-chip is-absent">غاب {timesInDarija(absences.get(student.id)!)}</em> : null}</span>
                       <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} clearable onDone={(result) => setGone(result.error ? result : null)} />
                     </div>
                     <span className="ct-number">{number}</span>

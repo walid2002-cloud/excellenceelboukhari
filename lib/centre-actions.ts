@@ -4,8 +4,10 @@ import { createDecipheriv } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
-import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, setPhoto, setValue, type Access, type Opened } from "@/lib/centres";
+import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, centrePrices, setAbsent, setPaid, setPhoto, setPrices, setValue, type Access, type Opened } from "@/lib/centres";
 import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, fullName, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
+import { todayInCasablanca } from "@/lib/dates";
+import { isDay, isMonth, MAX_PRICE } from "@/lib/domain/centre-month";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -161,6 +163,27 @@ export async function deletePhoto(access: Access, studentId: string): Promise<Re
   });
 }
 
+/** « خلّص PACK », « خلّص SANS PACK » ou rien. Le prix vient du serveur ; le secrétariat ne le voit jamais. */
+export async function markPaid(access: Access, studentId: string, month: string, choice: "pack" | "solo" | null): Promise<Result> {
+  return run(access, TEAM, async (centreId) => {
+    if (!isMonth(month, todayInCasablanca()) || (choice !== null && choice !== "pack" && choice !== "solo")) return FAILED;
+    const student = await find(centreId, studentId);
+    if (!student) return GONE;
+    await setPaid(centreId, month, student.id, choice ? { pack: choice === "pack", amount: (await centrePrices(centreId))[choice] } : null);
+    return { ok: choice ? `${student.name} خلّص ${choice === "pack" ? "PACK" : "SANS PACK"}.` : `الخلاص ديال ${student.name} تحيد.` };
+  });
+}
+
+export async function markAbsent(access: Access, studentId: string, day: string, absent: boolean): Promise<Result> {
+  return run(access, TEAM, async (centreId) => {
+    if (!isDay(day, todayInCasablanca())) return FAILED;
+    const student = await find(centreId, studentId);
+    if (!student) return GONE;
+    await setAbsent(centreId, day, student.id, absent === true);
+    return { ok: absent === true ? `${student.name} تسجل غايب.` : `الغياب ديال ${student.name} تحيد.` };
+  });
+}
+
 export async function deleteStudent(access: Access, studentId: string): Promise<Result> {
   return run(access, TEAM, async (centreId) => {
     const student = await find(centreId, studentId);
@@ -194,6 +217,13 @@ export async function changeCentreName(access: Access, name: string): Promise<Re
     if (clean.length < 2) return { error: "كتب السمية ديال Centre." };
     await renameCentre(id, clean);
     return { ok: "السمية تبدلات." };
+  });
+}
+export async function changePrices(access: Access, pack: number, solo: number): Promise<Result> {
+  return run(access, OWNER, async (id) => {
+    if (![pack, solo].every((price) => Number.isInteger(price) && price > 0 && price <= MAX_PRICE)) return { error: "كتب الثمن بالأرقام." };
+    await setPrices(id, { pack, solo });
+    return { ok: "الثمن تسجّل. اللي خلصو من قبل بقاو بالثمن القديم." };
   });
 }
 /** Avec un texte : le mot de passe choisi. Sans texte : un nouveau au hasard. */
