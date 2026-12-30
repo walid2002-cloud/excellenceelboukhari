@@ -4,10 +4,10 @@ import { createDecipheriv } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireViewer } from "@/lib/auth";
-import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, centrePrices, setAbsent, setPaid, setPhoto, setPrices, setValue, type Access, type Opened } from "@/lib/centres";
+import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, centrePrices, setAbsent, setAllPaid, setPaid, setPhoto, setPrices, setValue, type Access, type Opened } from "@/lib/centres";
 import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, fullName, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
 import { todayInCasablanca } from "@/lib/dates";
-import { isDay, isMonth, MAX_PRICE } from "@/lib/domain/centre-month";
+import { isDay, isMonth, MAX_PRICE, type CentreList } from "@/lib/domain/centre-month";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -210,6 +210,38 @@ export async function addCentre(name: string): Promise<Result> {
     return FAILED;
   }
 }
+/** Une liste entière en un clic, dans un centre connu ou nouveau. Rejouée, elle n'ajoute rien deux fois. */
+export async function importList(list: CentreList, into: string | null): Promise<Result> {
+  await requireViewer();
+  const name = cleanName(String(list?.name ?? ""));
+  const names = (Array.isArray(list?.names) ? list.names : []).slice(0, MAX_STUDENTS).map((item) => cleanName(String(item))).filter((item) => item.length >= 2);
+  const { month, price } = list ?? {};
+  const paid = isMonth(month, todayInCasablanca()) && Number.isInteger(price) && price > 0 && price <= MAX_PRICE;
+  if (name.length < 2 || names.length === 0) return { error: "هاد الليستة ما كتتقراش." };
+  try {
+    const centres = await listCentres();
+    const same = centres.find((centre) => (into ? centre.id === into : plainName(centre.name) === plainName(name)));
+    if (into && !same) return FAILED;
+    if (!same && centres.length >= 30) return { error: "الحد هو 30." };
+    const id = same?.id ?? (await createCentre(name, centres));
+    const known = new Map((await centreStudents(id)).map((student) => [plainName(student.name), student.id]));
+    const seen = new Set(known.keys());
+    const fresh = names.filter((item) => !seen.has(plainName(item)) && Boolean(seen.add(plainName(item))));
+    if (known.size + fresh.length > MAX_STUDENTS) return { error: `الحد هو ${MAX_STUDENTS} تلميذ.` };
+    const added = await addNames(id, fresh.map((item) => ({ name: item, check: false })), isOption(list.option) ? list.option : null);
+    if (paid) {
+      const old = await centrePrices(id);
+      if (!old.pack && !old.solo) await setPrices(id, { pack: 0, solo: price });
+      const kept = names.map((item) => known.get(plainName(item))).filter((item) => item !== undefined);
+      await setAllPaid(id, month, [...new Set([...added, ...kept])], price);
+    }
+    revalidatePath("/chouf", "layout");
+    return { ok: `تزادو ${fresh.length}.`, id };
+  } catch (error) {
+    console.error("Centre :", error instanceof Error ? error.message : error);
+    return FAILED;
+  }
+}
 const OWNER: Opened["role"][] = ["chouf"];
 export async function changeCentreName(access: Access, name: string): Promise<Result> {
   return run(access, OWNER, async (id) => {
@@ -221,7 +253,7 @@ export async function changeCentreName(access: Access, name: string): Promise<Re
 }
 export async function changePrices(access: Access, pack: number, solo: number): Promise<Result> {
   return run(access, OWNER, async (id) => {
-    if (![pack, solo].every((price) => Number.isInteger(price) && price > 0 && price <= MAX_PRICE)) return { error: "كتب الثمن بالأرقام." };
+    if (![pack, solo].every((price) => Number.isInteger(price) && price >= 0 && price <= MAX_PRICE) || solo === 0) return { error: "كتب الثمن بالأرقام." };
     await setPrices(id, { pack, solo });
     return { ok: "الثمن تسجّل. اللي خلصو من قبل بقاو بالثمن القديم." };
   });

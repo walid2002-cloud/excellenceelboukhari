@@ -1,13 +1,59 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Coins, Copy, KeyRound, Plus, Users } from "lucide-react";
-import { addCentre, changeCentreName, changePrices, newPassword, removeCentre, type Result } from "@/lib/centre-actions";
+import { addCentre, changeCentreName, changePrices, importList, newPassword, removeCentre, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
-import type { Prices } from "@/lib/domain/centre-month";
+import { readList, type CentreList, type Prices } from "@/lib/domain/centre-month";
+import { plainName } from "@/lib/domain/centres";
 
 const LOST: Result = { error: "ما تسجلش. شوف الأنترنيت وعاود." };
+
+/** Un lien « #zid=… » apporte une liste : la personne la vérifie, puis l'ajoute d'un clic. Les noms restent dans le lien. */
+export function ImportList({ centres }: { centres: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [list, setList] = useState<CentreList | null>(null);
+  const [into, setInto] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const [saving, startSaving] = useTransition();
+  useEffect(() => {
+    const read = () => {
+      const found = window.location.hash.startsWith("#zid=") ? readList(window.location.hash.slice(5)) : null;
+      if (!found) return;
+      const first = plainName(found.name).split(" ").find((word) => word.length > 2 && word !== "centre") ?? plainName(found.name);
+      setList(found);
+      setInto(centres.find((centre) => plainName(centre.name).includes(first))?.id ?? "");
+      setResult(null);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+    // Lu à l'ouverture et quand le lien change, pas à chaque rafraîchissement de la liste.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!list) return null;
+  const add = () => startSaving(async () => {
+    const next = await importList(list, into || null).catch(() => LOST);
+    setResult(next);
+    if (next.id) router.replace(`/chouf/centre/${next.id}${list.month ? `?v=khlas&mois=${list.month}` : ""}`);
+  });
+  return (
+    <section className="ct-card ct-import">
+      <h2><Users size={26} aria-hidden="true" /> <bdi>{list.name}</bdi></h2>
+      <p>{list.names.length} تلميذ{list.option ? ` · ${list.option.toUpperCase()}` : ""}{list.month && list.price ? ` · خلصو شهر ${Number(list.month.slice(5))} · ${list.price} درهم للواحد` : ""}</p>
+      <details><summary>شوف السميات</summary><ol>{list.names.map((name) => <li key={name}><bdi>{name}</bdi></li>)}</ol></details>
+      <label>فين ندخلهم؟
+        <select value={into} onChange={(event) => setInto(event.target.value)}>
+          <option value="">Centre جديد: {list.name}</option>
+          {centres.map((centre) => <option key={centre.id} value={centre.id}>{centre.name}</option>)}
+        </select>
+      </label>
+      <button type="button" className="ct-main" disabled={saving} onClick={add}>{saving ? "كندخلوهم… تسنى شوية" : `دخل ${list.names.length} تلميذ`}</button>
+      <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
+    </section>
+  );
+}
 
 export function AddCentre() {
   const router = useRouter();
@@ -102,8 +148,8 @@ export function CentrePrices({ access, prices }: { access: Access; prices: Price
       }}>
         {field("PACK", pack, setPack)}
         {field("SANS PACK", solo, setSolo)}
-        <button type="submit" className="ct-main" disabled={saving || !pack || !solo}>{saving ? "كنسجلو…" : "سجّل الثمن"}</button>
-        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? "نتا بوحدك كتشوف الثمن. الادمين ديال Centre ما كيشوفوش."}</p>
+        <button type="submit" className="ct-main" disabled={saving || !solo}>{saving ? "كنسجلو…" : "سجّل الثمن"}</button>
+        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? "نتا بوحدك كتشوف الثمن. إلا ما كاينش PACK، خلي PACK خاوي."}</p>
       </form>
     </details>
   );

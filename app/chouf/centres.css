@@ -205,3 +205,12 @@
 @media (min-width: 900px) {
   .ct-pay, .ct-unpay { max-width: 520px; }
 }
+.ct-pay .is-only { grid-column: 1 / -1; }
+.ct-stats.is-two { grid-template-columns: 1fr 1fr; }
+.ct-import { display: grid; gap: 12px; border: 3px solid var(--c); }
+.ct-import h2 { display: flex; align-items: center; gap: 10px; }
+.ct-import p { margin: 0; font-size: 19px; font-weight: 700; }
+.ct-import summary { min-height: 44px; font-size: 18px; font-weight: 700; cursor: pointer; }
+.ct-import ol { columns: 2; margin: 0; padding-inline-start: 26px; font-size: 16px; list-style: decimal; }
+.ct-import label { display: grid; gap: 6px; font-size: 18px; font-weight: 700; }
+.ct-import select { width: 100%; min-height: 54px; padding: 0 14px; border: 2px solid var(--line); border-radius: 16px; background: #fbfbff; color: var(--ink); font: inherit; }

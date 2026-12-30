@@ -3,7 +3,9 @@ import { latest, readRecord } from "./centres";
 /** Les mois d'un autre centre : « m » = paiement (« p125 » avec pack, « s140 » sans pack, « - » annulé), « a » = absence (« 30-1 », « 30-0 » annulée). */
 export type Paid = { id: string; pack: boolean; amount: number; at: number };
 export type CentreMonth = { paid: Paid[]; absences: { id: string; days: number[] }[] };
+/** « pack » à 0 : ce centre n'a qu'un seul prix. */
 export type Prices = { pack: number; solo: number };
+export const isSingle = (prices: Prices): boolean => prices.pack === 0 && prices.solo > 0;
 export const MAX_PRICE = 9999;
 
 export const encodePaid = (paid: { pack: boolean; amount: number } | null): string => (paid ? `${paid.pack ? "p" : "s"}${paid.amount}` : "-");
@@ -38,7 +40,7 @@ export function toMonth(files: string[]): CentreMonth {
 
 /** Ce que rapporte le mois. Un paiement noté avant que le prix soit connu prend le prix du centre. */
 export function monthMoney(month: CentreMonth, prices: Prices): { total: number; pack: number; solo: number } {
-  const amount = (paid: Paid) => paid.amount || (paid.pack ? prices.pack : prices.solo);
+  const amount = (paid: Paid) => paid.amount || (paid.pack ? prices.pack || prices.solo : prices.solo);
   return { total: month.paid.reduce((sum, paid) => sum + amount(paid), 0), pack: month.paid.filter((paid) => paid.pack).length, solo: month.paid.filter((paid) => !paid.pack).length };
 }
 
@@ -62,4 +64,17 @@ export function moveDay(day: string, by: number): string {
   const date = new Date(`${day}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + by);
   return date.toISOString().slice(0, 10);
+}
+
+/** Une liste donnée dans un lien : le centre, ses élèves, et le mois déjà payé. */
+export type CentreList = { name: string; names: string[]; option: string | null; month: string | null; price: number };
+export function readList(code: string): CentreList | null {
+  try {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (letter) => letter.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof data?.n !== "string" || !Array.isArray(data.l) || data.l.length === 0 || !data.l.every((name: unknown) => typeof name === "string")) return null;
+    return { name: data.n, names: data.l, option: typeof data.o === "string" ? data.o : null, month: typeof data.m === "string" ? data.m : null, price: Number(data.p) || 0 };
+  } catch {
+    return null;
+  }
 }

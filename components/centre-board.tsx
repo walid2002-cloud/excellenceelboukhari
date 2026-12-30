@@ -139,7 +139,7 @@ export function CentreBoard({ access, students, base, month }: { access: Access;
                       <strong><bdi>{student.name}</bdi></strong>
                       {student.check ? <small className="is-check">تأكد من السمية</small> : null}
                       {phone && href ? <a href={href}><Phone size={15} aria-hidden="true" /> <bdi dir="ltr">{spaced(phone)}</bdi>{student.phone ? null : " (الوالدين)"}</a> : <small>ما كايناش النمرة</small>}
-                      <span className="ct-status"><PaidChip paid={paid.get(student.id)} />{absences.has(student.id) ? <em className="ct-chip is-absent">غاب {timesInDarija(absences.get(student.id)!)}</em> : null}</span>
+                      <span className="ct-status"><PaidChip paid={paid.get(student.id)} single={month.single} />{absences.has(student.id) ? <em className="ct-chip is-absent">غاب {timesInDarija(absences.get(student.id)!)}</em> : null}</span>
                       <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} clearable onDone={(result) => setGone(result.error ? result : null)} />
                     </div>
                     <span className="ct-number">{number}</span>

@@ -14,14 +14,14 @@ import { phoneToTelHref } from "@/lib/domain/teachers";
 const LOST: Result = { error: "ما تسجلش. شوف الأنترنيت وعاود." };
 /** Ce que l'écran reçoit : jamais un prix. */
 export type PaidView = { id: string; pack: boolean; /** « 30/12 » */ on: string };
-export type MonthView = { paid: PaidView[]; absences: { id: string; days: number[] }[] };
+export type MonthView = { paid: PaidView[]; absences: { id: string; days: number[] }[]; /** Un seul prix : pas de PACK. */ single: boolean };
 export type Step = { label: string; previous: string; next: string | null };
 
 export const timesInDarija = (count: number): string => (count === 1 ? "مرة وحدة" : count === 2 ? "جوج مرات" : count <= 10 ? `${count} مرات` : `${count} مرة`);
 
-export function PaidChip({ paid }: { paid?: PaidView }) {
+export function PaidChip({ paid, single }: { paid?: PaidView; single: boolean }) {
   if (!paid) return <em className="ct-chip is-unpaid"><X size={15} aria-hidden="true" /> ما خلصش</em>;
-  return <em className={paid.pack ? "ct-chip is-pack" : "ct-chip is-solo"}><Check size={15} aria-hidden="true" /> خلّص {paid.pack ? "PACK" : "SANS PACK"}</em>;
+  return <em className={paid.pack ? "ct-chip is-pack" : `ct-chip ${single ? "is-pack" : "is-solo"}`}><Check size={15} aria-hidden="true" /> خلّص{paid.pack ? " PACK" : single ? "" : " SANS PACK"}</em>;
 }
 
 function Stepper({ step, name, children }: { step: Step; name: string; children?: ReactNode }) {
@@ -43,7 +43,7 @@ function SearchBox({ query, onChange }: { query: string; onChange: (query: strin
   );
 }
 
-function PayRow({ access, student, base, month, paid, onDone }: { access: Access; student: CentreStudent; base: string; month: string; paid?: PaidView; onDone: (result: Result) => void }) {
+function PayRow({ access, student, base, month, single, paid, onDone }: { access: Access; student: CentreStudent; base: string; month: string; single: boolean; paid?: PaidView; onDone: (result: Result) => void }) {
   const router = useRouter();
   const [saving, startSaving] = useTransition();
   const [shown, setShown] = useOptimistic<PaidView | undefined>(paid);
@@ -66,7 +66,7 @@ function PayRow({ access, student, base, month, paid, onDone }: { access: Access
         <Face base={base} photo={student.photo} />
         <div className="ct-who">
           <strong><bdi>{student.name}</bdi></strong>
-          <span className="ct-status"><PaidChip paid={shown} />{shown?.on ? <small>نهار <bdi dir="ltr">{shown.on}</bdi></small> : null}</span>
+          <span className="ct-status"><PaidChip paid={shown} single={single} />{shown?.on ? <small>نهار <bdi dir="ltr">{shown.on}</bdi></small> : null}</span>
         </div>
       </div>
       {sure && shown ? (
@@ -77,8 +77,12 @@ function PayRow({ access, student, base, month, paid, onDone }: { access: Access
         </div>
       ) : (
         <div className="ct-pay" role="group" aria-label={`الخلاص ديال ${student.name}`}>
+          {single ? (
+            <button type="button" className="is-only" data-pay="pack" aria-pressed={Boolean(shown)} onClick={() => (shown ? setSure(true) : save("solo"))}>{shown ? <Check size={20} aria-hidden="true" /> : null} خلّص</button>
+          ) : <>
           <button type="button" data-pay="pack" aria-pressed={shown?.pack === true} onClick={() => pick("pack")}>{shown?.pack === true ? <Check size={20} aria-hidden="true" /> : null} خلّص PACK</button>
           <button type="button" data-pay="solo" aria-pressed={shown?.pack === false} onClick={() => pick("solo")}>{shown?.pack === false ? <Check size={20} aria-hidden="true" /> : null} خلّص SANS PACK</button>
+          </>}
         </div>
       )}
     </li>
@@ -104,23 +108,25 @@ export function CentrePay({ access, students, base, month, view, step, children 
     <>
       <KeepFresh />
       <Stepper step={step} name="الشهر" />
-      <dl className="ct-stats is-pay">
-        <div className="is-pack"><dt>PACK</dt><dd>{count("pack")}</dd></div>
-        <div className="is-solo"><dt>SANS PACK</dt><dd>{count("solo")}</dd></div>
+      <dl className={view.single ? "ct-stats is-pay is-two" : "ct-stats is-pay"}>
+        {view.single ? <div className="is-pack"><dt>خلصو</dt><dd>{count("pack") + count("solo")}</dd></div> : <>
+          <div className="is-pack"><dt>PACK</dt><dd>{count("pack")}</dd></div>
+          <div className="is-solo"><dt>SANS PACK</dt><dd>{count("solo")}</dd></div>
+        </>}
         <div className="is-unpaid"><dt>ما خلصوش</dt><dd>{count("unpaid")}</dd></div>
       </dl>
       {children}
       <section className="ct-card">
         <SearchBox query={query} onChange={setQuery} />
         <div className="ct-filters" role="group" aria-label="شكون يبان">
-          {([["all", "كاملين", students.length], ["unpaid", "ما خلصوش", count("unpaid")], ["pack", "PACK", count("pack")], ["solo", "SANS PACK", count("solo")]] as const).map(([id, label, total]) => (
+          {([["all", "كاملين", students.length], ["unpaid", "ما خلصوش", count("unpaid")], ["pack", "PACK", count("pack")], ["solo", view.single ? "خلصو" : "SANS PACK", count("solo")]] as const).filter(([id]) => !view.single || id !== "pack" || count("pack") > 0).map(([id, label, total]) => (
             <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} <b>{total}</b></button>
           ))}
         </div>
         <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>
         {shown.length === 0 ? <p className="ct-empty">ما كاين حتى تلميذ هنا.</p> : (
           <ol className="ct-list">
-            {shown.map((student) => <PayRow key={student.id} access={access} student={student} base={base} month={month} paid={paid.get(student.id)} onDone={setResult} />)}
+            {shown.map((student) => <PayRow key={student.id} access={access} student={student} base={base} month={month} single={view.single} paid={paid.get(student.id)} onDone={setResult} />)}
           </ol>
         )}
       </section>

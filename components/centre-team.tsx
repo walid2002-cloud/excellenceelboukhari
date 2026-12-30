@@ -4,7 +4,7 @@ import { CentreBoard } from "@/components/centre-board";
 import { CentreAbsences, CentrePay, type MonthView } from "@/components/centre-book";
 import { centreMonth, centrePrices, centreStudents, type Access } from "@/lib/centres";
 import { todayInCasablanca } from "@/lib/dates";
-import { isDay, isMonth, monthMoney, moveDay, moveMonth } from "@/lib/domain/centre-month";
+import { isDay, isMonth, isSingle, monthMoney, moveDay, moveMonth } from "@/lib/domain/centre-month";
 
 const ZONE = "Africa/Casablanca";
 const monthName = new Intl.DateTimeFormat("ar-MA", { month: "long", timeZone: "UTC" });
@@ -20,9 +20,9 @@ export async function CentreTeam({ access, centreId, owner, base, path, search }
   const tab = v === "khlas" || v === "ghyab" ? v : "liste";
   const day = isDay(jour, today) ? jour : today;
   const month = tab === "khlas" && isMonth(mois, today) ? mois : tab === "ghyab" ? day.slice(0, 7) : today.slice(0, 7);
-  const [students, book, prices] = await Promise.all([centreStudents(centreId), centreMonth(centreId, month), owner && tab === "khlas" ? centrePrices(centreId) : null]);
-  const view: MonthView = { paid: book.paid.map(({ id, pack, at }) => ({ id, pack, on: short.format(at) })), absences: book.absences };
-  const money = prices ? monthMoney(book, prices) : null;
+  const [students, book, prices] = await Promise.all([centreStudents(centreId), centreMonth(centreId, month), centrePrices(centreId)]);
+  const view: MonthView = { paid: book.paid.map(({ id, pack, at }) => ({ id, pack, on: short.format(at) })), absences: book.absences, single: isSingle(prices) };
+  const money = owner && tab === "khlas" ? monthMoney(book, prices) : null;
   const known = new Set(students.map((student) => student.id));
   const removed = book.paid.filter((paid) => !known.has(paid.id)).length;
   const next = moveMonth(month, 1);
@@ -43,7 +43,7 @@ export async function CentreTeam({ access, centreId, owner, base, path, search }
           {money ? (
             <p className="ct-money">دخل فهاد الشهر <b><bdi dir="ltr">{money.total}</bdi> درهم</b>
               {removed ? <small>فيهم {removed} تمسحو من الليستة.</small> : null}
-              {!prices!.pack || !prices!.solo ? <small>كتب الثمن الفوق باش يتحسب.</small> : null}
+              {!prices.solo ? <small>كتب الثمن الفوق باش يتحسب.</small> : null}
             </p>
           ) : null}
         </CentrePay>

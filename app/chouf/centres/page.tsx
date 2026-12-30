@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, School } from "lucide-react";
-import { AddCentre } from "@/components/centre-owner";
+import { AddCentre, ImportList } from "@/components/centre-owner";
 import { ChoufHeader } from "@/components/chouf-header";
 import { KeepFresh } from "@/components/keep-fresh";
 import { requireViewer } from "@/lib/auth";
@@ -27,6 +27,7 @@ export default async function CentresPage() {
       <ChoufHeader title="فين كتقري خارج Excellence" back={profile.role === "admin" ? "/" : null} />
       {centres ? (
         <>
+          <ImportList centres={centres.map(({ id, name }) => ({ id, name }))} />
           <ul className="ct-centres">
             {centres.map((centre) => (
               <li key={centre.id} data-theme-ct={centre.theme}>

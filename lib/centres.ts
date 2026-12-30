@@ -156,6 +156,12 @@ const monthFolder = (centreId: string, month: string) => `m-${centreId}-${month}
 export const centreMonth = async (centreId: string, month: string): Promise<CentreMonth> => toMonth(await files(monthFolder(centreId, month)));
 export const setPaid = (centreId: string, month: string, studentId: string, paid: { pack: boolean; amount: number } | null) =>
   write(monthFolder(centreId, month), studentId, "m", encodePaid(paid));
+/** Note d'un coup le mois payé d'une liste ; ceux qui sont déjà notés ne changent pas. */
+export async function setAllPaid(centreId: string, month: string, studentIds: string[], amount: number): Promise<void> {
+  const known = new Set((await centreMonth(centreId, month)).paid.map((paid) => paid.id));
+  const at = Date.now();
+  await putAll(monthFolder(centreId, month), studentIds.filter((id) => !known.has(id)).map((id) => recordFile(at, id, "m", encodePaid({ pack: false, amount }))));
+}
 export const setAbsent = (centreId: string, day: string, studentId: string, absent: boolean) =>
   write(monthFolder(centreId, day.slice(0, 7)), studentId, "a", encodeAbsence(day, absent), undefined, day.slice(8));
 

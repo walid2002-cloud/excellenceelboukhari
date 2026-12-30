@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { encodeAbsence, encodePaid, encodePrices, isDay, isMonth, monthMoney, moveDay, moveMonth, readPrices, toMonth } from "./centre-month";
+import { encodeAbsence, encodePaid, encodePrices, isDay, isMonth, isSingle, monthMoney, moveDay, moveMonth, readList, readPrices, toMonth } from "./centre-month";
 import { recordFile, toStudents } from "./centres";
 
 const T = 1767000000000;
@@ -28,4 +28,11 @@ it("n'accepte que de vrais mois et de vrais jours", () => {
   expect(["2026-12-30", "2026-12-31", "2026-02-30", "2026-1-1", null].map((day) => isDay(day, today))).toEqual([true, false, false, false, false]);
   expect([moveMonth("2026-12", 1), moveMonth("2027-01", -1), moveDay("2027-01-01", -1)]).toEqual(["2027-01", "2026-12", "2026-12-31"]);
   expect([readPrices(encodePrices({ pack: 125, solo: 140 })), readPrices("x"), readPrices()]).toEqual([{ pack: 125, solo: 140 }, null, null]);
+});
+
+it("lit une liste donnée dans un lien, et un centre à prix unique", () => {
+  const code = Buffer.from(JSON.stringify({ n: "Centre Test", o: "svt", m: "2026-12", p: 110, l: ["Élève Un", "تلميذ جوج"] })).toString("base64url");
+  expect(readList(code)).toEqual({ name: "Centre Test", names: ["Élève Un", "تلميذ جوج"], option: "svt", month: "2026-12", price: 110 });
+  expect([readList("x"), readList(""), readList(Buffer.from("{}").toString("base64url"))]).toEqual([null, null, null]);
+  expect([{ pack: 0, solo: 110 }, { pack: 125, solo: 140 }, { pack: 0, solo: 0 }].map(isSingle)).toEqual([true, false, false]);
 });
