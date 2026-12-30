@@ -63,11 +63,12 @@ function PayRow({ access, student, base, month, single, paid, onDone }: { access
   return (
     <li>
       <div className="ct-row">
-        <Face base={base} photo={student.photo} />
+        <Face base={base} photo={student.photo} name={student.name} />
         <div className="ct-who">
           <strong><bdi>{student.name}</bdi></strong>
-          <span className="ct-status"><PaidChip paid={shown} single={single} />{shown?.on ? <small>نهار <bdi dir="ltr">{shown.on}</bdi></small> : null}</span>
+          {shown?.on ? <small>خلّص نهار <bdi dir="ltr">{shown.on}</bdi></small> : null}
         </div>
+        <PaidChip paid={shown} single={single} />
       </div>
       {sure && shown ? (
         <div className="ct-unpay">
@@ -154,7 +155,7 @@ function AbsenceRow({ access, student, base, day, days, onDone }: { access: Acce
   return (
     <li>
       <div className="ct-row">
-        <Face base={base} photo={student.photo} />
+        <Face base={base} photo={student.photo} name={student.name} />
         <div className="ct-who">
           <strong><bdi>{student.name}</bdi></strong>
           {total > 0 ? <small>غاب {timesInDarija(total)} فهاد الشهر</small> : null}

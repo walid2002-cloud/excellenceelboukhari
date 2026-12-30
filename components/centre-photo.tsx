@@ -25,14 +25,20 @@ async function shrink(source: Blob): Promise<Blob> {
   }
 }
 
-export function Face({ base, photo, big }: { base: string; photo: string | null; big?: boolean }) {
+/** Les initiales, avec une teinte qui reste toujours la même pour un nom. */
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join(/[؀-ۿ]/.test(name) ? "\u200c" : "").toUpperCase();
+const tone = (name: string) => [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 5;
+
+/** La photo, sinon les initiales. */
+export function Face({ base, photo, name, number, big }: { base: string; photo: string | null; name: string; number?: number; big?: boolean }) {
   const [broken, setBroken] = useState<string | null>(null);
   return (
-    <span className={big ? "ct-face is-big" : "ct-face"}>
-      {photo && photo !== broken ? (
+    <span className={big ? "ct-face is-big" : "ct-face"} data-tone={tone(name)} aria-hidden="true">
+      <span>{photo && photo !== broken ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`${base}/${photo}`} alt="" loading="lazy" onError={() => setBroken(photo)} />
-      ) : <UserRound aria-hidden="true" />}
+      ) : initials(name) || <UserRound />}</span>
+      {number ? <b>{number}</b> : null}
     </span>
   );
 }

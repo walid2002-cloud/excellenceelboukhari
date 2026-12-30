@@ -18,9 +18,11 @@ export default async function ChoufCentrePage({ params, searchParams }: { params
   return (
     <main className="ch-page ch-show ct" data-theme-ct={centre.theme} dir="rtl" lang="ar-MA">
       <ChoufHeader title={centre.name} back="/chouf/centres" />
+      <div className="ct-owner">
       <CentreAccounts access={access} centre={centre.name} empty={students.length === 0}
         staff={{ email: loginEmail(centre.slug, "staff"), password: known.staff }} eleve={{ email: loginEmail(centre.slug, "eleve"), password: known.eleve }} />
       <CentrePrices access={access} prices={prices} />
+      </div>
       <CentreTeam access={access} centreId={centre.id} owner base={`/chouf/centre/${centre.id}/photo`} path={`/chouf/centre/${centre.id}`} search={searchParams} />
     </main>
   );

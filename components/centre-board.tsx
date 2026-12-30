@@ -2,11 +2,11 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ImageOff, Pencil, Phone, Search, Trash2, UserPlus } from "lucide-react";
+import { Check, ImageOff, Pencil, Phone, Search, Trash2, UserPlus } from "lucide-react";
 import { Face, PhotoButton } from "@/components/centre-photo";
 import { PaidChip, timesInDarija, type MonthView } from "@/components/centre-book";
 import { KeepFresh } from "@/components/keep-fresh";
-import { OptionButtons, OptionPicker } from "@/components/option-picker";
+import { OptionButtons, OptionChange, OptionPicker } from "@/components/option-picker";
 import { addStudents, deletePhoto, deleteStudent, importList, joinCentre, renameStudent, savePhones, saveStudent, type Result } from "@/lib/centre-actions";
 import type { Access } from "@/lib/centres";
 import { readList } from "@/lib/domain/centre-month";
@@ -20,7 +20,8 @@ function Message({ result }: { result: Result | null }) {
   return <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? ""}</p>;
 }
 
-function AddBox({ access }: { access: Access }) {
+function AddBox({ access, first }: { access: Access; first: boolean }) {
+  const [open, setOpen] = useState(first);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -39,6 +40,7 @@ function AddBox({ access }: { access: Access }) {
     router.refresh();
     input.current?.focus();
   });
+  if (!open) return <button type="button" className="ct-new" onClick={() => setOpen(true)}><UserPlus size={24} aria-hidden="true" /> زيد تلميذ</button>;
   return (
     <form className="ct-add" onSubmit={(event) => { event.preventDefault(); if (text.trim() && !saving) add(); }}>
       <label htmlFor="ct-new"><UserPlus size={24} aria-hidden="true" /> زيد تلميذ</label>
@@ -73,7 +75,7 @@ function EditStudent({ access, student, base, onGone }: { access: Access; studen
   return (
     <div className="ct-edit">
       <div className="ct-edit-photo">
-        <Face base={base} photo={student.photo} big />
+        <Face base={base} photo={student.photo} name={student.name} big />
         <div>
           <PhotoButton access={access} studentId={student.id} has={Boolean(student.photo)} onDone={(next) => { setResult(next); if (next.ok) router.refresh(); }} />
           {student.photo ? <button type="button" className="ct-link" disabled={saving} onClick={() => act(() => deletePhoto(access, student.id))}><ImageOff size={18} aria-hidden="true" /> مسح التصويرة</button> : null}
@@ -86,6 +88,7 @@ function EditStudent({ access, student, base, onGone }: { access: Access; studen
         <Message result={result} />
         <button type="submit" className="ct-main" disabled={saving}>{saving ? "كنسجلو…" : "سجّل"}</button>
       </form>
+      {student.option ? <OptionChange access={access} studentId={student.id} name={student.name} value={student.option} onDone={setResult} /> : null}
       {sure ? (
         <div className="ct-sure" key="sure">
           <p>متأكد؟ غيتمسح <bdi>{student.name}</bdi> بالتصويرة والنمرة ديالو.</p>
@@ -117,7 +120,7 @@ export function CentreBoard({ access, students, base, month }: { access: Access;
         <div><dt>دارو التصويرة</dt><dd>{count((student) => student.photo)}</dd></div>
         <div><dt>حطو النمرة</dt><dd>{count((student) => student.phone || student.parentPhone)}</dd></div>
       </dl>
-      <AddBox access={access} />
+      <AddBox access={access} first={students.length === 0} />
       <section className="ct-card">
         <label className="ct-search">
           <Search size={22} aria-hidden="true" />
@@ -137,17 +140,21 @@ export function CentreBoard({ access, students, base, month }: { access: Access;
               return (
                 <li key={student.id} className={open === student.id ? "is-open" : undefined}>
                   <div className="ct-row">
-                    <Face base={base} photo={student.photo} />
+                    <Face base={base} photo={student.photo} name={student.name} number={number} />
                     <div className="ct-who">
                       <strong><bdi>{student.name}</bdi></strong>
                       {student.check ? <small className="is-check">تأكد من السمية</small> : null}
-                      {phone && href ? <a href={href}><Phone size={15} aria-hidden="true" /> <bdi dir="ltr">{spaced(phone)}</bdi>{student.phone ? null : " (الوالدين)"}</a> : <small>ما كايناش النمرة</small>}
-                      <span className="ct-status"><PaidChip paid={paid.get(student.id)} single={month.single} />{absences.has(student.id) ? <em className="ct-chip is-absent">غاب {timesInDarija(absences.get(student.id)!)}</em> : null}</span>
-                      <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} clearable onDone={(result) => setGone(result.error ? result : null)} />
+                      {phone && href ? <a href={href}><Phone size={15} aria-hidden="true" /> <bdi dir="ltr">{spaced(phone)}</bdi>{student.phone ? null : " (الوالدين)"}</a> : <small>بلا نمرة</small>}
                     </div>
-                    <span className="ct-number">{number}</span>
+                    <span className="ct-status">
+                      <PaidChip paid={paid.get(student.id)} single={month.single} />
+                      {absences.has(student.id) ? <em className="ct-chip is-absent">غاب {timesInDarija(absences.get(student.id)!)}</em> : null}
+                    </span>
+                  </div>
+                  <div className="ct-foot">
+                    <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} onDone={(result) => setGone(result.error ? result : null)} />
                     <button type="button" className="ct-open" aria-expanded={open === student.id} aria-label={`بدّل ${student.name}`} onClick={() => { setOpen(open === student.id ? null : student.id); setGone(null); }}>
-                      بدّل <ChevronDown size={18} aria-hidden="true" />
+                      <Pencil size={17} aria-hidden="true" /> بدّل
                     </button>
                   </div>
                   {open === student.id ? <EditStudent access={access} student={student} base={base} onGone={(result) => { setOpen(null); setGone(result); }} /> : null}
@@ -229,7 +236,7 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
   if (student) {
     return (
       <section className="ct-card ct-me">
-        <Face base={base} photo={student.photo} big />
+        <Face base={base} photo={student.photo} name={student.name} big />
         {naming ? (
           <NameForm start={student.name} label="السمية ديالك (بالفرونسي ولا بالعربية)" action="سجّل السمية" save={(name) => renameStudent(access, student.id, name)}
             onDone={(result) => { setNaming(false); setNameResult(result); router.refresh(); }} onCancel={() => setNaming(false)} />
@@ -243,8 +250,8 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
         <PhotoButton access={access} studentId={student.id} has={Boolean(student.photo)} onDone={(result) => { setPhotoResult(result); if (result.ok) router.refresh(); }} />
         <Message result={photoResult} />
         <div className="ct-me-option">
-          <h3>شنو هي Option ديالك؟</h3>
-          <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} big onDone={setOptionResult} />
+          <h3>{student.option ? "Option ديالك مسجلة" : "شنو هي Option ديالك؟"}</h3>
+          <OptionPicker access={access} studentId={student.id} name={student.name} value={student.option} big confirm onDone={setOptionResult} />
           <Message result={optionResult} />
         </div>
         <form onSubmit={(event) => { event.preventDefault(); savePhone(); }}>
@@ -280,7 +287,7 @@ export function CentreSpace({ students, base }: { students: SpaceStudent[]; base
           {shown.map((item) => (
             <li key={item.id}>
               <button type="button" onClick={() => choose(item.id)}>
-                <Face base={base} photo={item.photo} />
+                <Face base={base} photo={item.photo} name={item.name} />
                 <strong><bdi>{item.name}</bdi></strong>
                 {item.photo && item.hasPhone && item.option ? <em><Check size={18} aria-hidden="true" /> سالا</em> : <span>باقي</span>}
               </button>

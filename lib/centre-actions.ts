@@ -127,12 +127,13 @@ export async function savePhones(access: Access, studentId: string, phone: strin
   });
 }
 
-/** L'élève ou le secrétariat choisit SVT ou PC ; seul le secrétariat peut retirer le choix. */
-export async function chooseOption(access: Access, studentId: string, option: StudentOption | null): Promise<Result> {
-  return run(access, isOption(option) ? ALL : TEAM, async (centreId) => {
+/** SVT ou PC se choisit une seule fois. « change » : le secrétariat corrige une erreur ; un élève ne peut jamais. */
+export async function chooseOption(access: Access, studentId: string, option: StudentOption | null, change = false): Promise<Result> {
+  return run(access, isOption(option) && !change ? ALL : TEAM, async (centreId) => {
     if (option !== null && !isOption(option)) return FAILED;
     const student = await find(centreId, studentId);
     if (!student) return GONE;
+    if (student.option && student.option !== option && change !== true) return { error: `Option ${student.option.toUpperCase()} راه مسجلة من قبل. غير الادمين يقدر يبدلها.` };
     await setValue(centreId, student.id, "o", encodeOption(option));
     return { ok: option ? `Option ${option.toUpperCase()} تسجلات.` : `Option ديال ${student.name} تحيدات.` };
   });
