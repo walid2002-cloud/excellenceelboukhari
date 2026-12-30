@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Banknote, UserPlus } from "lucide-react";
+import { Logo3D } from "@/components/logo-3d";
 import { CountUp } from "@/components/count-up";
 import { DashboardInsights } from "@/components/dashboard-insights";
 import type { MoneyTrend } from "@/lib/domain/insights";
@@ -27,7 +28,9 @@ export type DashboardLevel = { id: string; code: string; students: number; colle
 export type DashboardPayment = { id: string; student: string; amount: number; paidOn: string; voided: boolean };
 
 /** Tableau de bord en darija : aujourd'hui, le mois, les niveaux, les derniers paiements. */
-export function DashboardOverview({ name, month, isCurrentMonth, staff, showOverdue, today, overdue, collected, activeStudents, kpis, levels, trend, recent }: {
+export function DashboardOverview({ entered, name, month, isCurrentMonth, staff, showOverdue, today, overdue, collected, activeStudents, kpis, levels, trend, recent }: {
+  /** « شكون دخل اليوم » : administrateur seulement. */
+  entered: React.ReactNode;
   name: string;
   month: string;
   isCurrentMonth: boolean;
@@ -49,23 +52,27 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
 
   return (
     <div className="ch-page ch-dash" dir="rtl" lang="ar-MA">
-      <header className="ch-head">
-        <h1>السلام <bdi>{name}</bdi> 👋</h1>
-        <p className="ch-date">{formatMonth(month, "ar-MA")}</p>
-      </header>
+      <section className="hm" aria-labelledby="d-hello">
+        <Logo3D />
+        <div className="hm-hello">
+          <h1 id="d-hello">السلام <bdi>{name}</bdi> 👋</h1>
+          {staff && isCurrentMonth ? <p className="hm-today"><span>شحال دخل اليوم</span><Money value={today} /></p> : <p>{formatMonth(month, "ar-MA")}</p>}
+        </div>
+        {staff ? (
+          <nav className="hm-do" aria-label="شنو بغيتي دير؟">
+            <Link href="/eleves/nouveau" className="is-add"><UserPlus aria-hidden="true" /> دخّل تلميذ</Link>
+            <Link href="/paiements?nouveau=1" className="is-pay"><Banknote aria-hidden="true" /> خلّص تلميذ</Link>
+          </nav>
+        ) : null}
+        {showOverdue ? (
+          <nav className="hm-owe" aria-label="اللي ما خلصوش">
+            <Link href={`/retards?mois=${mois}`}><span>ما خلصوش <small>{studentsInDarija(overdue.students)}</small></span><Money value={overdue.amount} /></Link>
+            <Link href={`/partis?mois=${mois}`}><span>خاصنا نعيطو ليهم <small>فايتين 5 أيام</small></span><span className="ch-money"><CountUp value={overdue.toCall} /> <small>{overdue.toCall > 2 && overdue.toCall <= 10 ? "تلامذ" : "تلميذ"}</small></span></Link>
+          </nav>
+        ) : null}
+      </section>
 
-      {showOverdue ? (
-        <section className="ch-hero" aria-labelledby="d-day">
-          <div className="ch-title"><h2 id="d-day">اليوم</h2></div>
-          <div className="ch-month ch-split">
-            {staff && isCurrentMonth ? <Box tone="ch-in" title="شحال دخل اليوم" href={payments}><Money value={today} /></Box> : null}
-            <Box tone="ch-out" title="خاصنا نعيطو ليهم" hint="فايتين 5 أيام وما خلصوش" href={`/partis?mois=${mois}`}>
-              <span className="ch-money"><CountUp value={overdue.toCall} /> <small>{overdue.toCall > 2 && overdue.toCall <= 10 ? "تلامذ" : "تلميذ"}</small></span>
-            </Box>
-            <Box tone="ch-box" title="شحال ما خلصوش" hint={`عند ${studentsInDarija(overdue.students)}`} href={`/retards?mois=${mois}`}><Money value={overdue.amount} /></Box>
-          </div>
-        </section>
-      ) : null}
+      {entered}
 
       <section className="ch-block" aria-labelledby="d-month">
         <div className="ch-title">
@@ -84,6 +91,8 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
         )}
       </section>
 
+      <details className="hm-more">
+        <summary>شوف كثر: الرسوم، المستويات وآخر اللي خلصو</summary>
       {trend ? <DashboardInsights month={month} trend={trend} levels={levels} staff={staff} /> : null}
 
       {levels.length > 0 ? (
@@ -129,6 +138,7 @@ export function DashboardOverview({ name, month, isCurrentMonth, staff, showOver
           </ul>
         )}
       </section>
+      </details>
     </div>
   );
 }

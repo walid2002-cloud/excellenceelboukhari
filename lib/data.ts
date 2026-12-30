@@ -16,7 +16,7 @@ import { doubleStudents, type DoubleStudent, type PaidRecord } from "@/lib/domai
 import { dayInMonth, FIRST_MANAGED_MONTH, MONTH_CHOICE_FROM, moneyMonth } from "@/lib/domain/money-month";
 import { readPayNote } from "@/lib/domain/pay-kind";
 import { nextDue, type NextDue } from "@/lib/domain/next-due";
-import { getWorkingMonth } from "@/lib/billing-months";
+import { getWorkingMonth, monthChoices } from "@/lib/billing-months";
 import { cashBalance, monthResult } from "@/lib/domain/cashflow";
 import { attributeRevenue, computeSimpleOverview, overviewCharges, paymentsOfDay, paidCharge, salaryBreakdown, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 import { SUBJECT_NAMES } from "@/lib/domain/subject-names";
@@ -2559,4 +2559,61 @@ export async function getMonthReview(db: Db): Promise<MonthReviewRow[]> {
 /** Tout l'argent compté sur un mois. */
 export async function monthIncome(db: Db, month: string): Promise<number> {
   return validSum(await monthPayments(db, month));
+}
+
+export type EnteredRow = {
+  id: string;
+  name: string;
+  levelCode: string;
+  photo: string | null;
+  isNew: boolean;
+  /** Ce qu'il a donné aujourd'hui, et les mois où cet argent est compté. */
+  given: number;
+  months: string[];
+  /** Mois proposés : le mois ouvert et le suivant. */
+  choices: string[];
+  next: NextDue | null;
+  free: boolean;
+};
+
+/** Les élèves inscrits aujourd'hui ou qui ont payé aujourd'hui, avec leur mois et leur prochain paiement. */
+export async function getEnteredToday(db: Db): Promise<EnteredRow[]> {
+  const today = todayInCasablanca();
+  const [given, fresh, working, settings, levels] = await Promise.all([
+    allRows((from, to) => db.from("payments").select("id, student_id, amount_dh, installment:installments(period_month)").eq("paid_on", today).is("voided_at", null).order("id").range(from, to)),
+    allRows((from, to) => db.from("students").select("id").eq("status", "active").eq("enrolled_on", today).order("id").range(from, to)),
+    getWorkingMonth(), getSettings(db), getLevels(db),
+  ]);
+  const ids = [...new Set([...fresh.map((row) => row.id as string), ...given.map((row) => row.student_id as string)])];
+  if (ids.length === 0) return [];
+  const [students, enrollments, installments] = await Promise.all([
+    allRows((from, to) => db.from("students").select("id, first_name, last_name, level_id, enrolled_on, photo_path").eq("status", "active").in("id", ids).order("id").range(from, to)),
+    allRows((from, to) => db.from("enrollments").select("id, student_id, monthly_amount_dh, start_month, end_month").in("student_id", ids).order("id").range(from, to)),
+    allRows((from, to) => db.from("installments").select("student_id, period_month, due_date, amount_due_dh, payments(amount_dh, voided_at, paid_on, notes)").in("student_id", ids).order("id").range(from, to)),
+  ]);
+  // Juste après « بدا شهر 1 », le mois d'après n'est pas encore ouvert : on propose le mois d'avant.
+  const open = monthChoices(working);
+  const offered = open.includes(shiftMonth(working, 1)) ? [working, shiftMonth(working, 1)] : [shiftMonth(working, -1), working];
+  const code = new Map(levels.map((level) => [level.id, level.code]));
+  const givenBy = groupBy(given, (row) => row.student_id as string);
+  const plansBy = groupBy(enrollments, (row) => row.student_id as string);
+  const billsBy = groupBy(installments, (row) => row.student_id as string);
+  return students.map((student): EnteredRow => {
+    const id = student.id as string;
+    const plans = (plansBy.get(id) ?? []).map(asEnrollment);
+    const bills = [...groupBy(billsBy.get(id) ?? [], (row) => row.period_month as string)].sort(([a], [b]) => a.localeCompare(b));
+    const paid = givenBy.get(id) ?? [];
+    const counted = [...new Set(paid.map((row) => row.installment?.period_month as string).filter(Boolean))].sort();
+    const months = counted.length > 0 ? counted : bills.slice(0, 1).map(([month]) => month);
+    return {
+      id, name: `${student.last_name} ${student.first_name}`, levelCode: code.get(student.level_id) ?? "",
+      photo: (student.photo_path as string | null) ?? null,
+      isNew: student.enrolled_on === today,
+      given: paid.reduce((sum, row) => sum + Number(row.amount_dh), 0),
+      months,
+      choices: [...new Set([...offered, ...months])].sort(),
+      next: nextDue(bills.map(([month, rows]) => ({ month, balance: monthBalance({ month, today, installments: rows.map(asInstallment), enrollments: plans }) })), plans, settings.due_day),
+      free: plans.length === 0,
+    };
+  }).sort((a, b) => Number(b.isNew) - Number(a.isNew) || a.name.localeCompare(b.name, "fr"));
 }

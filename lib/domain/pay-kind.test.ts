@@ -47,8 +47,8 @@ describe("prochaine date", () => {
   const balance = (remaining: number, dueDate: string) => ({ remaining, dueDate, paid: 0, due: 0, discount: 0, status: "pending" }) as never;
   const plan = [{ monthly_amount_dh: 200, start_month: "2026-10-01", end_month: null }];
   it("prend le mois pas soldé, sinon le mois après le dernier", () => {
-    expect(nextDue([{ month: "2026-12-01", balance: balance(100, "2026-12-20") }], plan, 5)).toEqual({ date: "2026-12-20", month: "2026-12-01" });
-    expect(nextDue([{ month: "2027-01-01", balance: balance(0, "2027-01-05") }], plan, 5)).toEqual({ date: "2027-02-05", month: "2027-02-01" });
+    expect(nextDue([{ month: "2026-12-01", balance: balance(100, "2026-12-20") }], plan, 5)).toEqual({ date: "2026-12-20", month: "2026-12-01", dueDay: 5 });
+    expect(nextDue([{ month: "2027-01-01", balance: balance(0, "2027-01-05") }], plan, 5)).toEqual({ date: "2027-02-05", month: "2027-02-01", dueDay: 5 });
     expect(nextDue([{ month: "2026-12-01", balance: balance(0, "2026-12-05") }], [{ ...plan[0], end_month: "2026-12-01" }], 5)).toBeNull();
   });
 });

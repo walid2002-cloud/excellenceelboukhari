@@ -4,7 +4,8 @@ import { slotById } from "@/lib/domain/class-slots";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDh, matchesStudentCode, studentCode } from "@/lib/format";
-import { formatDay, monthInputValue } from "@/lib/dates";
+import { monthInputValue } from "@/lib/dates";
+import { NextPayTag } from "@/components/next-due";
 import type { NextDue } from "@/lib/domain/next-due";
 import type { Messages } from "@/lib/i18n/messages";
 import { StudentActionsMenu } from "@/components/student-actions-menu";
@@ -217,7 +218,7 @@ export function StudentSearchList({
                       {student.formula}
                       {canSeeMoney ? (student.free ? " · كيقرا فابور" : ` · ${formatDh(student.monthly)} فالشهر`) : ""}
                     </p>
-                    {canSeeMoney && student.next ? <p className="student-row-next">غيعاود يخلّص: <b>{formatDay(student.next.date)}</b></p> : null}
+                    {canSeeMoney && student.next ? <NextPayTag next={student.next} /> : null}
                   </div>
                 </Link>
 

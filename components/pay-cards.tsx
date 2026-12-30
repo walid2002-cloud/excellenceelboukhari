@@ -6,7 +6,7 @@ import { Banknote, Camera, Check, FileDown, MessageCircle, Phone, Search, Tag, U
 import { fixReductionAction, payNow, saveStudentNoteAction, undoPayNow } from "@/lib/actions";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { ActionState } from "@/lib/result";
-import type { NextDue as Next } from "@/lib/domain/next-due";
+import { daysInDarija as days, type NextDue as Next } from "@/lib/domain/next-due";
 import { PayPanel, type Bills } from "@/components/pay-panel";
 import { NextDueDate } from "@/components/next-due";
 import { phoneToTelHref } from "@/lib/domain/teachers";
@@ -48,7 +48,6 @@ export type PayCard = {
 export type PayMode = "paid" | "late" | "gone" | "double" | "waiting";
 const PAGE = 30;
 const plain = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const days = (count: number) => (count === 1 ? "نهار" : count === 2 ? "يوماين" : count <= 10 ? `${count} أيام` : `${count} يوم`);
 
 function Reduction({ card, month, staff }: { card: PayCard; month: string; staff: boolean }) {
   const [state, action, pending] = useActionState(fixReductionAction, {} as ActionState);

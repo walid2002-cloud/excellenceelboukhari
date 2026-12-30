@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRoles, requireUser } from "@/lib/auth";
-import { currentMonth, expenseDay, formatMonth, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
+import { currentMonth, expenseDay, formatMonth, monthEnd, pastOrToday, shiftMonth, todayInCasablanca } from "@/lib/dates";
 import { monthBalance, splitAmount } from "@/lib/domain/pay-status";
 import { resolveSubjectPricing, type PricingPlan } from "@/lib/domain/pricing";
 import { homeFor } from "@/lib/roles";
@@ -1525,6 +1525,26 @@ export async function changePaidMonth(input: { studentId: string; from: string; 
   if (failed) return { error: failed };
   refreshPayments(studentId);
   return { ok: `دابا محسوبة على ${formatMonth(to)}.` };
+}
+
+/** Carte « شكون دخل اليوم » : l'élève et son argent sont mis sur ce mois. */
+export async function placeStudent(input: { studentId: string; from: string; to: string }): Promise<ActionState> {
+  const { profile } = await requireRoles(["admin"]);
+  const { studentId, from, to } = input;
+  if (!UUID_RE.test(studentId) || !/^\d{4}-\d{2}-01$/.test(from) || !monthChoices(await getWorkingMonth()).includes(to)) return { error: "الشهر غالط." };
+  const admin = createAdminClient();
+  if (from !== to) {
+    const { data } = await admin.from("students").select("enrolled_on").eq("id", studentId).maybeSingle();
+    const enrolled = String(data?.enrolled_on ?? "");
+    // Nouveau, ou venu en fin de mois : le mois quitté n'est pas dû. Un ancien élève le doit toujours.
+    const free = to > from && (enrolled === todayInCasablanca() || (enrolled >= `${from.slice(0, 8)}20` && enrolled <= monthEnd(from)));
+    const failed = await moveStudentMonth(admin, { actorId: profile.id, studentId, from, to, free });
+    if (failed) return { error: failed };
+    if (to < from) await billMonth(admin, studentId, from);
+  }
+  await markMonthChosen(admin, profile.id, studentId, to);
+  refreshPayments(studentId);
+  return { ok: `تسجل فشهر ${Number(to.slice(5, 7))}.` };
 }
 
 /** Page « فلوس آخر الشهر » : l'administrateur confirme le mois de chaque élève entré à la fin du mois. */

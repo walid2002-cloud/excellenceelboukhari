@@ -20,6 +20,7 @@
     "react-dom": "^19.2.0",
     "server-only": "^0.0.1",
     "sharp": "^0.35.6",
+    "three": "^0.188.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -27,6 +28,7 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.188.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"

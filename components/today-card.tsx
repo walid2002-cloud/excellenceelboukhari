@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { Leaves } from "@/components/chouf-motion";
+import { Logo3D } from "@/components/logo-3d";
 import { CountUp } from "@/components/count-up";
 import { DayDetails } from "@/components/day-details";
 import { formatDay } from "@/lib/dates";
@@ -21,7 +21,7 @@ export function TodayCard({ overview, day, yesterday, show = false }: { overview
 
   return (
     <section className="ch-hero" aria-labelledby="ch-day">
-      {show ? <Leaves /> : null}
+      {show ? <Logo3D /> : null}
       <div className="ch-title">
         <h2 id="ch-day">{dayName}</h2>
         <p className="ch-date">{date}</p>

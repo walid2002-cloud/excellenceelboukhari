@@ -5,15 +5,62 @@ import { useState, useTransition } from "react";
 import { ArrowLeftRight, CalendarClock } from "lucide-react";
 import { changeNextDue, changePaidMonth } from "@/lib/actions";
 import { formatDay, formatMonth, monthEnd, todayInCasablanca } from "@/lib/dates";
-import type { NextDue as Next } from "@/lib/domain/next-due";
+import { daysInDarija, nextPayMonths, payState, type NextDue as Next, type PayState } from "@/lib/domain/next-due";
+import { dueDayOf } from "@/lib/domain/pay-kind";
 import { formatDh } from "@/lib/format";
 import type { Bills } from "@/components/pay-panel";
 
 const num = (month: string) => Number(month.slice(5, 7));
-function changed(router: ReturnType<typeof useRouter>) {
+export function changed(router: ReturnType<typeof useRouter>) {
   try { sessionStorage.removeItem("ee:overdue-counts"); } catch { /* stockage indisponible */ }
   window.dispatchEvent(new Event("ee:data-changed"));
   router.refresh();
+}
+
+const left = ({ tone, days }: PayState) => (days === 0 ? "اليوم" : tone === "late" ? `معطّل ${daysInDarija(days)}` : `باقي ${daysInDarija(days)}`);
+
+/** Devant chaque élève : quand il revient payer. Rouge : en retard ; jaune : cette semaine ; vert : tranquille. */
+export function NextPayTag({ next }: { next: Next }) {
+  const state = payState(next.date, todayInCasablanca());
+  return (
+    <span className={`np is-${state.tone}`}>
+      <i aria-hidden="true" />
+      <span>{state.tone === "late" ? "خاصو يخلّص من" : "غيعاود يخلّص"} <b>{formatDay(next.date)}</b></span>
+      <em>{left(state)}</em>
+    </span>
+  );
+}
+
+/** « Dans quel mois il revient payer ? » : deux gros boutons. */
+export function NextPayPick({ studentId, next, onDone }: { studentId: string; next: Next; onDone?: () => void }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [picked, setPicked] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <div className="wh-pick" role="group" aria-label="امتى غيعاود يخلّص؟">
+        {nextPayMonths(next, todayInCasablanca()).map((month) => {
+          const date = dueDayOf(month, next.dueDay);
+          const on = next.date.slice(0, 7) === month.slice(0, 7);
+          return (
+            <button key={month} type="button" aria-pressed={on} aria-busy={pending && picked === month} disabled={pending} onClick={() => {
+              if (next.date === date) return onDone?.();
+              setPicked(month);
+              setError("");
+              start(async () => {
+                const result = await changeNextDue({ studentId, month: next.month, date }).catch(() => ({ error: "الكونيكسيون تقطعات. عاود." }));
+                if (result.error) return setError(result.error);
+                onDone?.();
+                changed(router);
+              });
+            }}><b>شهر {num(month)}</b><small>{formatDay(on ? next.date : date)}</small></button>
+          );
+        })}
+      </div>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+    </>
+  );
 }
 
 /** « Il revient payer le … », modifiable par l'administrateur. */
@@ -22,12 +69,13 @@ export function NextDueDate({ studentId, next, admin }: { studentId: string; nex
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const late = next.date < todayInCasablanca();
+  const state = payState(next.date, todayInCasablanca());
   return (
-    <div className={late ? "nd is-late" : "nd"}>
-      <CalendarClock size={20} aria-hidden="true" />
-      <p><small>{late ? "كان خاصو يخلّص نهار" : "غيعاود يخلّص نهار"}</small><strong>{formatDay(next.date)}</strong><small>على شهر {num(next.month)}</small></p>
+    <div className={`nd is-${state.tone}`}>
+      <CalendarClock size={26} aria-hidden="true" />
+      <p><small>{state.tone === "late" ? "كان خاصو يخلّص نهار" : "غيعاود يخلّص نهار"}</small><strong>{formatDay(next.date)}</strong><small>على شهر {num(next.month)} · {left(state)}</small></p>
       {admin && !open ? <button type="button" className="nd-edit" onClick={() => setOpen(true)}>بدّل التاريخ</button> : null}
+      {open ? <NextPayPick studentId={studentId} next={next} onDone={() => setOpen(false)} /> : null}
       {open ? (
         <form onSubmit={(event) => {
           event.preventDefault();

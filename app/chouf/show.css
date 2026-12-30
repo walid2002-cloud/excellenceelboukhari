@@ -1,11 +1,6 @@
 /* Page « حساب السنتر » : le décor et les mouvements.
    Tout part des trois feuilles du logo. Rien ici ne cache un chiffre si le script ou l'animation manque. */
 
-.ch-leaves { position: relative; display: block; width: 168px; aspect-ratio: 465 / 418; }
-.ch-leaves i { position: absolute; width: 67%; height: 26%; border-radius: 52% 5% 52% 5% / 96% 8% 96% 8%; }
-.ch-leaves i:nth-child(1) { top: 0; left: 33%; background: #fdbc44; --from: 130%; }
-.ch-leaves i:nth-child(2) { top: 37.5%; left: 0; width: 82%; background: #fff; --from: -150%; }
-.ch-leaves i:nth-child(3) { bottom: 0; left: 33%; background: #fa3970; --from: 170%; }
 .ch-leaves.is-loop i:nth-child(2) { background: #1b1764; }
 
 .ch-show { position: relative; padding-top: 26px; }
@@ -20,8 +15,7 @@
   background: radial-gradient(90% 120% at 0% 0%, #524efd 0%, transparent 60%), radial-gradient(70% 90% at 100% 100%, #7a1f86 0%, transparent 65%), #1b1764;
   box-shadow: 0 34px 60px -34px rgb(27 23 100 / 80%);
 }
-.ch-show .ch-hero .ch-leaves { position: absolute; top: 30px; left: 42px; width: 142px; z-index: -1; }
-.ch-show .ch-hero .ch-title { min-height: 128px; padding-left: 200px; }
+.ch-show .ch-hero .ch-title { min-height: 190px; padding-left: 270px; }
 .ch-show .ch-hero h2 { font-size: clamp(46px, 9vw, 84px); font-weight: 800; line-height: 1.05; }
 .ch-show .ch-hero .ch-date { margin-top: 8px; font-size: 20px; color: #e3e1ff; }
 .ch-show .ch-switch { position: relative; }
@@ -153,8 +147,7 @@
 @media (max-width: 760px) {
   .ch-show .ch-logo { width: 70px; }
   .ch-show .ch-hero { padding: 24px 16px 18px; border-radius: 52px 12px 52px 12px; }
-  .ch-show .ch-hero .ch-leaves { top: 24px; left: 18px; width: 100px; }
-  .ch-show .ch-hero .ch-title { min-height: 96px; padding: 0 10px 0 120px; }
+  .ch-show .ch-hero .ch-title { min-height: 136px; padding: 0 6px 0 168px; }
   .ch-show .ch-hero .ch-date { font-size: 18px; }
   .ch-show .ch-block { margin-top: 20px; padding: 24px 16px; border-radius: 28px; }
   .ch-show .ch-team { padding: 0; }
@@ -189,7 +182,6 @@
   .ch-leaves i { animation: ch-land .9s cubic-bezier(.2, 1.15, .35, 1) backwards; }
   .ch-leaves i:nth-child(2) { animation-delay: .14s; }
   .ch-leaves i:nth-child(3) { animation-delay: .28s; }
-  .ch-hero .ch-leaves { animation: ch-float 6s ease-in-out 1.4s infinite; }
   .ch-leaves.is-loop i { animation: ch-loop 1.5s cubic-bezier(.5, 0, .3, 1) infinite; }
   .ch-leaves.is-loop i:nth-child(2) { animation-delay: .12s; }
   .ch-leaves.is-loop i:nth-child(3) { animation-delay: .24s; }

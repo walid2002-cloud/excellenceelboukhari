@@ -15,7 +15,7 @@ const POLICY_HINTS: Record<SharePolicy, string> = {
   on_enrollment: "من نهار يتسجل التلميذ، واخا ما خلّصش.",
   on_any_payment: "غير يخلّص التلميذ شي شوية من الشهر.",
   on_full_payment: "حتى يخلّص التلميذ الشهر كامل.",
-  prorata: "على حساب شحال خلّص التلميذ (نص الشهر = نص الحصة).",
+  prorata: "على حساب شحال خلّص التلميذ.",
 };
 const LEVEL_ORDER = ["3AC", "TCS", "1BAC", "2BAC"];
 const AUDIT_LABELS: Record<string, string> = {
