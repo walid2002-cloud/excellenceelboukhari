@@ -217,7 +217,7 @@ export async function importList(list: CentreList, into: string | null): Promise
   const name = cleanName(String(list?.name ?? ""));
   const names = (Array.isArray(list?.names) ? list.names : []).slice(0, MAX_STUDENTS).map((item) => cleanName(String(item))).filter((item) => item.length >= 2);
   const { month, price } = list ?? {};
-  const paid = isMonth(month, todayInCasablanca()) && Number.isInteger(price) && price > 0 && price <= MAX_PRICE;
+  const paid = isMonth(month, todayInCasablanca()) && Number.isInteger(price) && price >= 0 && price <= MAX_PRICE;
   if (name.length < 2 || names.length === 0) return { error: "هاد الليستة ما كتتقراش." };
   try {
     const centres = await listCentres();
@@ -232,9 +232,10 @@ export async function importList(list: CentreList, into: string | null): Promise
     const added = await addNames(id, fresh.map((item) => ({ name: item, check: false })), isOption(list.option) ? list.option : null);
     if (paid) {
       const old = await centrePrices(id);
-      if (!old.pack && !old.solo) await setPrices(id, { pack: 0, solo: price });
+      // Sans prix dans la liste : celui du centre, ou rien tant que le propriétaire ne l'a pas écrit.
+      if (price && !old.pack && !old.solo) await setPrices(id, { pack: 0, solo: price });
       const kept = names.map((item) => known.get(plainName(item))).filter((item) => item !== undefined);
-      await setAllPaid(id, month, [...new Set([...added, ...kept])], price);
+      await setAllPaid(id, month, [...new Set([...added, ...kept])], price || old.solo);
     }
     revalidatePath("/chouf", "layout");
     return { ok: `تزادو ${fresh.length}.`, id };
