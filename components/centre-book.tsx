@@ -21,10 +21,10 @@ export const timesInDarija = (count: number): string => (count === 1 ? "مرة �
 
 export function PaidChip({ paid, single }: { paid?: PaidView; single: boolean }) {
   if (!paid) return <em className="ct-chip is-unpaid"><X size={15} aria-hidden="true" /> ما خلصش</em>;
-  return <em className={paid.pack ? "ct-chip is-pack" : `ct-chip ${single ? "is-pack" : "is-solo"}`}><Check size={15} aria-hidden="true" /> خلّص{paid.pack ? " PACK" : single ? "" : " SANS PACK"}</em>;
+  return <em className={paid.pack || single ? "ct-chip is-pack" : "ct-chip is-solo"}><Check size={15} aria-hidden="true" /> خلّص{single ? "" : paid.pack ? " PACK" : " SANS PACK"}</em>;
 }
 
-function Stepper({ step, name, children }: { step: Step; name: string; children?: ReactNode }) {
+export function Stepper({ step, name, children }: { step: Step; name: string; children?: ReactNode }) {
   return (
     <div className="ct-step">
       <Link href={step.previous} scroll={false} aria-label={`${name} اللي قبل`}><ChevronRight aria-hidden="true" /></Link>
@@ -100,7 +100,7 @@ export function CentrePay({ access, students, base, month, view, step, children 
   const paid = new Map(view.paid.map((row) => [row.id, row]));
   const state = (student: CentreStudent) => {
     const own = paid.get(student.id);
-    return own ? (own.pack ? "pack" : "solo") : "unpaid";
+    return own ? (own.pack && !view.single ? "pack" : "solo") : "unpaid";
   };
   const count = (wanted: string) => students.filter((student) => state(student) === wanted).length;
   const wanted = plainName(query);
@@ -120,7 +120,7 @@ export function CentrePay({ access, students, base, month, view, step, children 
       <section className="ct-card">
         <SearchBox query={query} onChange={setQuery} />
         <div className="ct-filters" role="group" aria-label="شكون يبان">
-          {([["all", "كاملين", students.length], ["unpaid", "ما خلصوش", count("unpaid")], ["pack", "PACK", count("pack")], ["solo", view.single ? "خلصو" : "SANS PACK", count("solo")]] as const).filter(([id]) => !view.single || id !== "pack" || count("pack") > 0).map(([id, label, total]) => (
+          {([["all", "كاملين", students.length], ["unpaid", "ما خلصوش", count("unpaid")], ["pack", "PACK", count("pack")], ["solo", view.single ? "خلصو" : "SANS PACK", count("solo")]] as const).filter(([id]) => !view.single || id !== "pack").map(([id, label, total]) => (
             <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} <b>{total}</b></button>
           ))}
         </div>

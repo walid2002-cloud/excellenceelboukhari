@@ -4,8 +4,10 @@ import { latest, readRecord } from "./centres";
 export type Paid = { id: string; pack: boolean; amount: number; at: number };
 export type CentreMonth = { paid: Paid[]; absences: { id: string; days: number[] }[] };
 /** « pack » à 0 : ce centre n'a qu'un seul prix. */
-export type Prices = { pack: number; solo: number };
-export const isSingle = (prices: Prices): boolean => prices.pack === 0 && prices.solo > 0;
+export type Prices = { pack: number; solo: number; /** Ce centre ne parle jamais de PACK. */ single?: boolean };
+export const isSingle = (prices: Prices): boolean => prices.single === true || (prices.pack === 0 && prices.solo > 0);
+/** Errahma et Sidi Moumen : un seul prix, le mot PACK n'y apparaît nulle part. */
+export const withoutPack = (name: string): boolean => /\b(er)?rahma\b|الرحم[ةه]|sidi.?moumen|سيدي.?مومن/i.test(name);
 export const MAX_PRICE = 9999;
 
 export const encodePaid = (paid: { pack: boolean; amount: number } | null): string => (paid ? `${paid.pack ? "p" : "s"}${paid.amount}` : "-");
@@ -42,6 +44,21 @@ export function toMonth(files: string[]): CentreMonth {
 export function monthMoney(month: CentreMonth, prices: Prices): { total: number; pack: number; solo: number } {
   const amount = (paid: Paid) => paid.amount || (paid.pack ? prices.pack || prices.solo : prices.solo);
   return { total: month.paid.reduce((sum, paid) => sum + amount(paid), 0), pack: month.paid.filter((paid) => paid.pack).length, solo: month.paid.filter((paid) => !paid.pack).length };
+}
+
+const monthName = new Intl.DateTimeFormat("ar-MA", { month: "long", timeZone: "UTC" });
+/** « شهر 12 · دجنبر 2026 » */
+export function monthLabel(month: string): string {
+  const date = new Date(`${month}-01T12:00:00Z`);
+  return `شهر ${date.getUTCMonth() + 1} · ${monthName.format(date)} ${month.slice(0, 4)}`;
+}
+
+export type CentreStats = { students: number; paid: number; unpaid: number; money: number; /** Des élèves ont payé mais le prix n'est pas écrit. */ noPrice: boolean };
+/** Les chiffres d'un centre pour un mois. L'argent compte aussi les élèves retirés depuis ; le nombre de payés, seulement ceux de la liste. */
+export function centreStats(studentIds: string[], month: CentreMonth, prices: Prices): CentreStats {
+  const payers = new Set(month.paid.map((row) => row.id));
+  const paid = studentIds.filter((id) => payers.has(id)).length;
+  return { students: studentIds.length, paid, unpaid: studentIds.length - paid, money: monthMoney(month, prices).total, noPrice: !prices.solo && month.paid.some((row) => row.amount === 0) };
 }
 
 const FIRST_MONTH = "2026-01";

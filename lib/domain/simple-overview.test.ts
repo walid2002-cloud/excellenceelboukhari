@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedGain, gainForOwner, monthAfterSalaries, paymentsOfDay, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
+import { combinedGain, gainForOwner, monthAfterSalaries, ownerPocket, paymentsOfDay, overviewCharges, attributeRevenue, computeSimpleOverview, splitAmount, studentsInDarija, type TeacherInput } from "./simple-overview";
 
 const base = {
   day: "2026-12-23", month: "2026-12-01", monthTo: "2026-12-23",
@@ -196,6 +196,11 @@ describe("bloc du mois : charges et salaires des profs, sauf El Boukhari", () =>
 
   it("le reste du mois est égal au total du propriétaire", () => {
     expect(monthAfterSalaries(overview).left).toBe(overview.owner.total);
+  });
+
+  it("autres profs + sa matière − charges + reste = son total", () => {
+    const pocket = ownerPocket(overview);
+    expect(pocket.fromTeachers + pocket.subject - pocket.charges + pocket.other).toBe(overview.owner.total);
   });
 });
 

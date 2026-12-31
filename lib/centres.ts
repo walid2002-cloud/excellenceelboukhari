@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import sharp from "sharp";
 import { requireViewer } from "@/lib/auth";
 import { encodeName, encodeOption, latest, makeSlug, plainPassword, readLogin, recordFile, readRecord, toCentres, toStudents, CENTRE_ID, THEMES, type Centre, type CentreRole, type CentreStudent, type RecordKind, type StudentOption } from "@/lib/domain/centres";
-import { encodeAbsence, encodePaid, encodePrices, readPrices, toMonth, type CentreMonth, type Prices } from "@/lib/domain/centre-month";
+import { encodeAbsence, encodePaid, encodePrices, readPrices, toMonth, withoutPack, type CentreMonth, type Prices } from "@/lib/domain/centre-month";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serviceKey } from "@/lib/supabase/env";
 import { readWijdane } from "@/lib/wijdane";
@@ -167,7 +167,10 @@ export const setAbsent = (centreId: string, day: string, studentId: string, abse
 
 /** Les deux prix du centre, choisis par le propriétaire. Ceux de « وجدان أكاديمي » sont connus. */
 export async function centrePrices(centreId: string): Promise<Prices> {
-  return readPrices(latest(await files(CONFIG)).get(centreId)?.m?.value) ?? (centreId === WIJDANE ? { pack: 125, solo: 140 } : { pack: 0, solo: 0 });
+  const names = await files(CONFIG);
+  const prices = readPrices(latest(names).get(centreId)?.m?.value) ?? (centreId === WIJDANE ? { pack: 125, solo: 140 } : { pack: 0, solo: 0 });
+  const name = toCentres(names).find((centre) => centre.id === centreId)?.name ?? "";
+  return withoutPack(name) ? { pack: 0, solo: prices.solo || prices.pack, single: true } : prices;
 }
 export const setPrices = (centreId: string, prices: Prices) => write(CONFIG, centreId, "m", encodePrices(prices));
 

@@ -7,7 +7,7 @@ import { requireViewer } from "@/lib/auth";
 import { addNames, centreStudents, changePassword, clearPhoto, createCentre, hideCentre, leaveCentre, listCentres, openCentre, passwords, removeStudentFiles, renameCentre, centrePrices, setAbsent, setAllPaid, setPaid, setPhoto, setPrices, setValue, type Access, type Opened } from "@/lib/centres";
 import { cleanName, cleanPhone, encodeName, encodeOption, encodePhone, fullName, isOption, isPassword, MAX_STUDENTS, plainName, plainPassword, type StudentOption } from "@/lib/domain/centres";
 import { todayInCasablanca } from "@/lib/dates";
-import { isDay, isMonth, MAX_PRICE, type CentreList } from "@/lib/domain/centre-month";
+import { isDay, isMonth, isSingle, MAX_PRICE, type CentreList } from "@/lib/domain/centre-month";
 import { parseWijdane } from "@/lib/domain/wijdane";
 import { WIJDANE_SEED } from "@/lib/wijdane-seed";
 
@@ -170,8 +170,11 @@ export async function markPaid(access: Access, studentId: string, month: string,
     if (!isMonth(month, todayInCasablanca()) || (choice !== null && choice !== "pack" && choice !== "solo")) return FAILED;
     const student = await find(centreId, studentId);
     if (!student) return GONE;
-    await setPaid(centreId, month, student.id, choice ? { pack: choice === "pack", amount: (await centrePrices(centreId))[choice] } : null);
-    return { ok: choice ? `${student.name} خلّص ${choice === "pack" ? "PACK" : "SANS PACK"}.` : `الخلاص ديال ${student.name} تحيد.` };
+    const prices = await centrePrices(centreId);
+    const single = isSingle(prices);
+    const pack = choice === "pack" && !single;
+    await setPaid(centreId, month, student.id, choice ? { pack, amount: pack ? prices.pack : prices.solo } : null);
+    return { ok: choice ? `${student.name} خلّص${single ? "" : pack ? " PACK" : " SANS PACK"}.` : `الخلاص ديال ${student.name} تحيد.` };
   });
 }
 

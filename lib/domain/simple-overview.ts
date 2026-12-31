@@ -251,6 +251,13 @@ export function gainForOwner(teacher: SimpleTeacher) {
   return teacher.isOwner ? teacher.revenue : teacher.centerShare;
 }
 
+/** Ce qui reste au propriétaire dans Excellence : sa part chez les autres profs, sa matière entière, moins les charges. « other » : le reste, pour que la somme soit exacte. */
+export function ownerPocket({ teachers, net, owner }: Pick<SimpleOverview, "teachers" | "net" | "owner">) {
+  const fromTeachers = teachers.reduce((sum, teacher) => (teacher.isOwner ? sum : sum + teacher.centerShare), 0);
+  const subject = teachers.reduce((sum, teacher) => (teacher.isOwner ? sum + teacher.revenue : sum), 0);
+  return { fromTeachers, subject, charges: net.charges, total: owner.total, other: owner.total - (fromTeachers + subject - net.charges) };
+}
+
 export function combinedGain(teachers: SimpleTeacher[]) {
   return teachers.reduce((sum, teacher) => sum + gainForOwner(teacher), 0);
 }

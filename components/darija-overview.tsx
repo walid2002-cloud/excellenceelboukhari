@@ -13,7 +13,7 @@ import { formatDay, formatMonth } from "@/lib/dates";
 import type { SlotRoster } from "@/lib/domain/slot-roster";
 import type { ShortStudent } from "@/lib/domain/teacher-sheet";
 import { levelLabel } from "@/lib/format";
-import { combinedGain, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
+import { combinedGain, ownerPocket, gainForOwner, monthAfterSalaries, studentsInDarija, type DailyOverview, type SimpleTeacher } from "@/lib/domain/simple-overview";
 
 const Money = ({ value }: { value: number }) => (
   <span className="ch-money"><bdi dir="ltr"><CountUp value={value} whenVisible /></bdi> <small>درهم</small></span>
@@ -168,6 +168,7 @@ export function DarijaOverview({ overview, groups, day, today, month: openMonth,
   const { teachers, net, owner } = overview;
   const gain = combinedGain(teachers);
   const month = monthAfterSalaries(overview);
+  const pocket = ownerPocket(overview);
 
   return (
     <main className="ch-page ch-show" dir="rtl" lang="ar-MA">
@@ -225,19 +226,29 @@ export function DarijaOverview({ overview, groups, day, today, month: openMonth,
         </Title>
         <div className="ch-win">
           <PartyCard className={`ch-total${owner.total < 0 ? " is-loss" : ""}`} party={owner.total > 0}>
-            <span className="ch-name"><Crown size={24} aria-hidden="true" /> المجموع ديالك</span>
+            <span className="ch-name"><Crown size={24} aria-hidden="true" /> شاط ليك فجيبك</span>
             <Money value={owner.total} />
-            <span className="ch-hint">الصافي ديال Centre مع خلصتك</span>
+            <span className="ch-hint">من Excellence، من بعد كلشي</span>
           </PartyCard>
           <dl className="ch-parts">
-            <div className={resultTone(net.profit).trim() || undefined}>
-              <dt>الصافي ديال Centre <small>من بعد مصاريف Centre وخلصة كاع الأساتذة</small></dt>
-              <dd><Money value={net.profit} /></dd>
+            <div className={resultTone(pocket.fromTeachers).trim() || undefined}>
+              <dt>رباحك من الأساتذة <small>من بعد الخلصة ديالهم</small></dt>
+              <dd><Money value={pocket.fromTeachers} /></dd>
             </div>
-            <div className={resultTone(owner.salary).trim() || undefined}>
-              <dt><span aria-hidden="true">+</span> خلصتك كأستاذ</dt>
-              <dd><Money value={owner.salary} /></dd>
+            <div className={resultTone(pocket.subject).trim() || undefined}>
+              <dt><span aria-hidden="true">+</span> رباحك فمادتك SVT <small>فلوس تلامذك كاملة</small></dt>
+              <dd><Money value={pocket.subject} /></dd>
             </div>
+            <div className="is-neg">
+              <dt><span aria-hidden="true">−</span> مصاريف Centre</dt>
+              <dd><Money value={pocket.charges} /></dd>
+            </div>
+            {pocket.other !== 0 ? (
+              <div className={resultTone(pocket.other).trim() || undefined}>
+                <dt>{pocket.other > 0 ? "+" : "−"} فلوس بلا سمية الأستاذ <small>خاصها تتراجع</small></dt>
+                <dd><Money value={Math.abs(pocket.other)} /></dd>
+              </div>
+            ) : null}
           </dl>
         </div>
         <dl className="ch-rows ch-before">

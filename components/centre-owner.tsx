@@ -141,15 +141,15 @@ export function CentrePrices({ access, prices }: { access: Access; prices: Price
       <form className="ct-prices" onSubmit={(event) => {
         event.preventDefault();
         startSaving(async () => {
-          const next = await changePrices(access, Number(pack), Number(solo)).catch(() => LOST);
+          const next = await changePrices(access, prices.single ? 0 : Number(pack), Number(solo)).catch(() => LOST);
           setResult(next);
           if (next.ok) router.refresh();
         });
       }}>
-        {field("PACK", pack, setPack)}
-        {field("SANS PACK", solo, setSolo)}
+        {prices.single ? null : field("PACK", pack, setPack)}
+        {field(prices.single ? "الثمن ديال تلميذ واحد" : "SANS PACK", solo, setSolo)}
         <button type="submit" className="ct-main" disabled={saving || !solo}>{saving ? "كنسجلو…" : "سجّل الثمن"}</button>
-        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? "نتا بوحدك كتشوف الثمن. إلا ما كاينش PACK، خلي PACK خاوي."}</p>
+        <p className={result?.error ? "ct-msg is-error" : "ct-msg"} role="status">{result?.error ?? result?.ok ?? (prices.single ? "نتا بوحدك كتشوف الثمن." : "نتا بوحدك كتشوف الثمن. إلا ما كاينش PACK، خلي PACK خاوي.")}</p>
       </form>
     </details>
   );

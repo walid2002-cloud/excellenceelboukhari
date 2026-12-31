@@ -4,10 +4,9 @@ import { CentreBoard } from "@/components/centre-board";
 import { CentreAbsences, CentrePay, type MonthView } from "@/components/centre-book";
 import { centreMonth, centrePrices, centreStudents, type Access } from "@/lib/centres";
 import { todayInCasablanca } from "@/lib/dates";
-import { isDay, isMonth, isSingle, monthMoney, moveDay, moveMonth } from "@/lib/domain/centre-month";
+import { isDay, isMonth, isSingle, monthLabel, monthMoney, moveDay, moveMonth } from "@/lib/domain/centre-month";
 
 const ZONE = "Africa/Casablanca";
-const monthName = new Intl.DateTimeFormat("ar-MA", { month: "long", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("ar-MA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const short = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: ZONE });
 
@@ -26,7 +25,6 @@ export async function CentreTeam({ access, centreId, owner, base, path, search }
   const known = new Set(students.map((student) => student.id));
   const removed = book.paid.filter((paid) => !known.has(paid.id)).length;
   const next = moveMonth(month, 1);
-  const monthDate = new Date(`${month}-01T12:00:00Z`);
   return (
     <>
       <nav className="ct-tabs" aria-label="Centre">
@@ -37,7 +35,7 @@ export async function CentreTeam({ access, centreId, owner, base, path, search }
       {tab === "liste" ? <CentreBoard access={access} students={students} base={base} month={view} /> : null}
       {tab === "khlas" ? (
         <CentrePay key={month} access={access} students={students} base={base} month={month} view={view} step={{
-          label: `شهر ${monthDate.getUTCMonth() + 1} · ${monthName.format(monthDate)} ${month.slice(0, 4)}`,
+          label: monthLabel(month),
           previous: `${path}?v=khlas&mois=${moveMonth(month, -1)}`, next: isMonth(next, today) ? `${path}?v=khlas&mois=${next}` : null,
         }}>
           {money ? (

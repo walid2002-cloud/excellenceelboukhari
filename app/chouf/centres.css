@@ -14,7 +14,6 @@
 .ct-centres a:active { transform: scale(.98); }
 .ct-centres strong { font-size: 27px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .ct-centres a > span:not(.ct-badge) { font-size: 18px; }
-.ct-go { position: absolute; top: 26px; left: 22px; }
 .ct-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; padding: 26px; border-radius: 28px; background: linear-gradient(130deg, var(--c), var(--c2)); color: #fff; }
 .ch-show .ct-hero h1 { margin: 0; color: #fff; font-size: clamp(27px, 6vw, 42px); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .ct-hero > div { flex: 1; min-width: 0; }
@@ -283,3 +282,36 @@
   .ct-list > li:nth-child(n + 4) { animation-delay: .15s; }
 }
 @keyframes ct-in { from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(-18deg); } }
+
+/* Statistiques : le total, puis une carte par centre */
+.ct-all { --c: #1b1764; --tint: #e7e5fb; }
+.ct-sum { margin-bottom: 20px; padding: 28px 24px 22px; border-radius: 30px; background: linear-gradient(130deg, #1b1764, #3a2f9c); color: #fff; text-align: center; box-shadow: 0 7px 0 #100d44, 0 26px 40px -26px #1b1764; }
+.ch-show .ct-sum h2 { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; color: #fff; font-size: 22px; font-weight: 700; }
+.ct-sum-money { margin: 6px 0 0; color: #fdbc44; font-size: clamp(50px, 13vw, 84px); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.ct-sum-money small { font-size: .38em; color: #fff; }
+.ct-sum-before { margin: 0; font-size: 18px; }
+.ct-sum dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0 0; padding-top: 18px; border-top: 1px solid rgb(255 255 255 / 25%); }
+.ct-sum dl div + div { border-inline-start: 1px solid rgb(255 255 255 / 25%); }
+.ct-sum dt { font-size: 17px; }
+.ct-sum dd { margin: 0; font-size: 36px; font-weight: 800; line-height: 1.2; }
+.ct-centres { gap: 18px; margin-bottom: 22px; }
+.ct-centres a { align-content: start; gap: 16px; height: 100%; min-height: 0; padding: 22px; border-radius: 28px; box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 32%); }
+.ct-centres a:active { transform: translateY(5px); box-shadow: 0 2px 0 color-mix(in srgb, var(--c), #000 32%); }
+.ct-top { display: flex; align-items: center; gap: 14px; }
+.ct-top strong { flex: 1; min-width: 0; font-size: 22px; }
+.ct-top > svg { flex: none; }
+.ct-cash { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.ct-cash b { font-size: 40px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ct-cash small { font-size: .5em; }
+.ct-bar { overflow: hidden; height: 12px; border-radius: 99px; background: rgb(0 0 0 / 28%); }
+.ct-bar i { display: block; height: 100%; border-radius: 99px; background: #fff; }
+.ct-nums { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
+.ct-nums svg { display: inline; vertical-align: -3px; }
+.ct-nums b { font-size: 21px; font-weight: 800; }
+.ct-warn { padding: 9px 14px; border-radius: 14px; background: #fff0cf; color: #5f3a00; font-weight: 700; }
+@media (max-width: 640px) { .ct-centres a { padding: 20px 18px; } .ct-top strong { font-size: 20px; } .ct-centres a > .ct-nums, .ct-centres a > .ct-warn { font-size: 17px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ct-sum { animation: ct-in .6s cubic-bezier(.2, .9, .2, 1) backwards; }
+  .ct-bar i { animation: ct-grow 1s .35s cubic-bezier(.2, .8, .2, 1) backwards; }
+}
+@keyframes ct-grow { from { width: 0; } }

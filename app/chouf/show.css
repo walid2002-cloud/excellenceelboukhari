@@ -70,7 +70,7 @@
 .ch-party i { position: absolute; width: 30px; height: 12px; border-radius: 12px 2px 12px 2px; background: #fa3970; opacity: 0; }
 .ch-party i:nth-child(3n) { background: #524efd; }
 .ch-party i:nth-child(3n + 1) { background: #fff; }
-.ch-show .ch-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ch-show .ch-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .ch-show .ch-parts > div { padding: 18px 20px; border: 0; border-radius: 26px 8px 26px 8px; background: var(--mist); }
 
 /* Les profs : une carte chacun */

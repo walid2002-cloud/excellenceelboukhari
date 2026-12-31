@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { encodeAbsence, encodePaid, encodePrices, isDay, isMonth, isSingle, monthMoney, moveDay, moveMonth, readList, readPrices, toMonth } from "./centre-month";
+import { centreStats, withoutPack, encodeAbsence, encodePaid, encodePrices, isDay, isMonth, isSingle, monthMoney, moveDay, moveMonth, readList, readPrices, toMonth } from "./centre-month";
 import { recordFile, toStudents } from "./centres";
 
 const T = 1767000000000;
@@ -35,4 +35,16 @@ it("lit une liste donnée dans un lien, et un centre à prix unique", () => {
   expect(readList(code)).toEqual({ name: "Centre Test", names: ["Élève Un", "تلميذ جوج"], option: "svt", month: "2026-12", price: 110 });
   expect([readList("x"), readList(""), readList(Buffer.from("{}").toString("base64url"))]).toEqual([null, null, null]);
   expect([{ pack: 0, solo: 110 }, { pack: 125, solo: 140 }, { pack: 0, solo: 0 }].map(isSingle)).toEqual([true, false, false]);
+});
+
+it("chiffres d'un centre : payés de la liste, argent de tous, prix manquant signalé", () => {
+  const month = toMonth([paid(1, "student01", false, 110), paid(1, "student02", false, 0), paid(1, "retire001", false, 110)]);
+  expect(centreStats(["student01", "student02", "student03"], month, { pack: 0, solo: 100 })).toEqual({ students: 3, paid: 2, unpaid: 1, money: 320, noPrice: false });
+  expect(centreStats(["student01", "student02"], month, { pack: 0, solo: 0 })).toMatchObject({ money: 220, noPrice: true });
+});
+
+it("PACK n'existe pas à Errahma et Sidi Moumen", () => {
+  expect(["ERRAHMA-CENTRE OUMAIMA", "SIDI MOUMEN-CENTRE GSM", "الرحمة", "سيدي مومن"].every(withoutPack)).toBe(true);
+  expect(["وجدان أكاديمي", "MOHAMMEDIA -EXO AYOUB", "Abderrahmane"].some(withoutPack)).toBe(false);
+  expect(isSingle({ pack: 0, solo: 0, single: true })).toBe(true);
 });
