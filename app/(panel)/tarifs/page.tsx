@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { createPlanAction, createSubjectAction, updatePlanAction } from "@/lib/actions";
 import { requireRoles } from "@/lib/auth";
-import { getLevels, getPlans, getSubjects } from "@/lib/data";
+import { getLevels, getSubjects } from "@/lib/data";
+import { MissingTrios } from "@/components/missing-trios";
+import { plansWithPairs } from "@/lib/combos";
+import { missingCombos } from "@/lib/domain/combos";
 import { formatDh, levelLabel } from "@/lib/format";
 import { LevelBadge, StateForm, Submit } from "@/components/ui";
 
@@ -10,11 +13,13 @@ export default async function TariffsPage({
 }: {
   searchParams: Promise<{ niveau?: string; nouveau?: string }>;
 }) {
-  const { supabase } = await requireRoles(["admin"]);
+  const { supabase, profile } = await requireRoles(["admin"]);
   const params = await searchParams;
-  const [levels, plans, subjects] = await Promise.all([getLevels(supabase), getPlans(supabase), getSubjects(supabase)]);
+  const [levels, subjects] = await Promise.all([getLevels(supabase), getSubjects(supabase)]);
+  const plans = await plansWithPairs(supabase, levels, profile.id);
   const selectedLevel = params.niveau || levels[0]?.id || "";
   const visible = plans.filter((plan) => !selectedLevel || plan.level_id === selectedLevel);
+  const trios = missingCombos(visible);
   return (
     <>
       <div className="page-head">
@@ -106,6 +111,12 @@ export default async function TariffsPage({
           </section>
         );
       })}
+      {trios.length > 0 ? (
+        <section className="tariff-section">
+          <h2 className="tariff-section-title">ناقصهم الثمن <span className="muted">{trios.length}</span></h2>
+          <MissingTrios key={selectedLevel} levelId={selectedLevel} combos={trios} />
+        </section>
+      ) : null}
       {visible.length === 0 ? <p className="muted">ما كاين حتى عرض فهاد المستوى.</p> : null}
       <section className="card" style={{ marginTop: 16 }}>
         <h2>زيد مادة</h2>

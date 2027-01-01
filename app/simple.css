@@ -45,6 +45,20 @@ body.locale-ar .nav-label { padding-top: .22em; }
 .nf-pick strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
 .nf-pick small { display: block; font-size: 15px; color: #56527f; }
 .nf-pick b { flex: none; font-size: 18px; }
+.nf-group { display: grid; gap: 12px; margin-top: 8px; }
+.nf-group h3 { margin: 0; }
+.nf-group h3 small { color: #56527f; font-size: 15px; font-weight: 500; }
+.nf-pick.is-missing { border-style: dashed; border-color: #a9a4dc; background: #faf9ff; }
+.nf-pick.is-missing .nf-tick { border-color: #524efd; color: #524efd; }
+.nf-pick.is-missing b { color: #4338ca; }
+.nf-price { display: grid; gap: 10px; padding: 16px; border: 2px solid #524efd; border-radius: 16px; background: #fff; }
+.nf-price strong { font-size: 19px; }
+.nf-price label { display: grid; gap: 6px; font-size: 16px; font-weight: 700; }
+.nf-price input { width: 100%; min-height: 54px; padding: 0 14px; border: 2px solid #dcd9f2; border-radius: 12px; font: inherit; font-size: 21px; }
+.nf-price input:focus { border-color: #524efd; outline: 0; }
+.nf-price small { color: #56527f; font-size: 15px; }
+.nf-price p { margin: 0; color: #a12a14; font-weight: 700; }
+.nf-price > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .nf-pick[aria-pressed="true"] { border-color: #12a67f; background: #e2f7ef; }
 .nf-tick { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 2px solid #bdb9e0; border-radius: 8px; color: #fff; }
 .nf-pick[aria-pressed="true"] .nf-tick { border-color: #087a5c; background: #087a5c; }

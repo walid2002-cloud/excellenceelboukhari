@@ -2,7 +2,8 @@ import { getWorkingMonth, monthChoices, pageMonth } from "@/lib/billing-months";
 import { formatMonth, todayInCasablanca } from "@/lib/dates";
 import { monthForNew } from "@/lib/domain/money-month";
 import { requireRoles } from "@/lib/auth";
-import { getLevels, getPlans, getSettings, listGroups } from "@/lib/data";
+import { getLevels, getSettings, listGroups } from "@/lib/data";
+import { plansWithPairs } from "@/lib/combos";
 import { StudentForm } from "@/components/student-form";
 
 export default async function NewStudentPage({
@@ -12,14 +13,14 @@ export default async function NewStudentPage({
 }) {
   const { supabase, profile } = await requireRoles(["admin", "secretary"]);
   const params = await searchParams;
-  const [month, working, settings, levels, plans, groups] = await Promise.all([
+  const [month, working, settings, levels, groups] = await Promise.all([
     pageMonth(params.mois ?? params.date),
     getWorkingMonth(),
     getSettings(supabase),
     getLevels(supabase),
-    getPlans(supabase),
     listGroups(supabase),
   ]);
+  const plans = await plansWithPairs(supabase, levels, profile.id);
   // Au centre, l'argent donné à partir du 22 compte sur le mois suivant : c'est proposé d'avance, l'administrateur peut changer.
   const choices = monthChoices(working);
   const proposed = params.mois || params.date ? month : monthForNew(todayInCasablanca(), working);

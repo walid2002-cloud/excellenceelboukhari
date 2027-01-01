@@ -7,6 +7,8 @@ import { formatMonth, todayInCasablanca } from "@/lib/dates";
 import { PayFields } from "@/components/pay-panel";
 import { formatDh, levelLabel } from "@/lib/format";
 import type { GroupItem, Level, Plan } from "@/lib/data";
+import { MissingTrios } from "@/components/missing-trios";
+import { missingCombos } from "@/lib/domain/combos";
 import { SlotButtons } from "@/components/slot-picker";
 import { canBeFree, slotsFor } from "@/lib/domain/class-slots";
 import { PhotoField } from "@/components/photo-field";
@@ -44,6 +46,9 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, choices, de
   const levelPlans = plans.filter((plan) => plan.level_id === levelId && plan.active);
   const subjectPlans = levelPlans.filter((plan) => plan.kind === "subject");
   const packs = levelPlans.filter((plan) => plan.kind === "pack");
+  // Deux matières, puis trois, puis le pack complet : chacun sous son titre.
+  const packSizes = [...new Set(packs.map((plan) => plan.subjects.length))].sort((a, b) => a - b);
+  const trios = allowFree && !free ? missingCombos(plans.filter((plan) => plan.level_id === levelId)).filter((combo) => combo.subjectIds.length === 3) : [];
   const levelCode = levels.find((level) => level.id === levelId)?.code ?? "";
   const freePlan = allowFree ? subjectPlans.find((plan) => canBeFree(levelCode, plan.subjects.map((subject) => subject.code))) : undefined;
   const chosen = levelPlans.filter((plan) => selected.includes(plan.id));
@@ -124,7 +129,18 @@ export function StudentForm({ levels, plans, groups, defaultLevelId, choices, de
             </button>
           ) : null}
           {free ? <input type="hidden" name="free" value="1" /> : <div className="nf-picks">{subjectPlans.map(planButton)}</div>}
-          {!free && packs.length > 0 ? <><h3>ولا باك</h3><div className="nf-picks">{packs.map(planButton)}</div></> : null}
+          {free ? null : packSizes.map((size) => (
+            <div key={size} className="nf-group">
+              <h3>{size === 2 ? "ولا جوج مواد" : size >= subjectPlans.length && size > 2 ? "ولا المواد كاملين" : `ولا ${size} ديال المواد`}</h3>
+              <div className="nf-picks">{packs.filter((plan) => plan.subjects.length === size).map(planButton)}</div>
+            </div>
+          ))}
+          {trios.length > 0 ? (
+            <div className="nf-group">
+              <h3>3 ديال المواد <small>كتب الثمن مرة وحدة وكيبقى مسجل</small></h3>
+              <MissingTrios key={levelId} levelId={levelId} combos={trios} />
+            </div>
+          ) : null}
           {subjectIds.filter((id) => groupsOf(id).length > 1).map((id) => (
             <label key={id} className="field">
               <span>شمن كروب ديال <bdi>{groupsOf(id)[0].subject.name}</bdi>؟</span>

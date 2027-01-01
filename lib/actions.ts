@@ -1,6 +1,8 @@
 "use server";
 
-import { getDoubleStudents, getMonthReview } from "@/lib/data";
+import { clearRefCache, getDoubleStudents, getMonthReview, getPlans } from "@/lib/data";
+import { addCombo } from "@/lib/combos";
+import { comboKey, missingCombos } from "@/lib/domain/combos";
 import { timingSafeEqual } from "node:crypto";
 import { canBeFree } from "@/lib/domain/class-slots";
 import { defaultNextDue, dueDayOf, isPayKind, keepsRest, payNote, proposedAmount, readPayNote, type PayKind } from "@/lib/domain/pay-kind";
@@ -1879,6 +1881,7 @@ export async function updatePlan(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
+  clearRefCache();
   return { ok: "الثمن تسجل. الشهورة اللي فاتو ما كيتبدلوش." };
 }
 
@@ -1893,7 +1896,27 @@ export async function createPlan(formData: FormData) {
   });
   if (error) return { error: dbMessage(error) };
   revalidatePath("/parametres");
+  clearRefCache();
   return { ok: "العرض تزاد." };
+}
+
+/** Une combinaison sans prix (trois matières) : l'administrateur écrit le sien, une seule fois. */
+export async function saveCombo(levelId: string, subjectIds: string[], price: number): Promise<ActionState> {
+  const { supabase, profile } = await requireRoles(["admin"]);
+  if (!Number.isInteger(price) || price <= 0 || price > 99_999) return { error: "كتب الثمن بالدرهم." };
+  if (!Array.isArray(subjectIds)) return { error: "هاد العرض ما كاينش." };
+  clearRefCache();
+  const combo = missingCombos(await getPlans(supabase, String(levelId))).find((item) => comboKey(item.subjectIds) === comboKey(subjectIds.map(String)));
+  if (!combo) return { error: "هاد العرض كاين ديجا. عاود حمّل الصفحة." };
+  const id = await addCombo(String(levelId), combo, price, profile.id).catch((error) => {
+    console.error("Combinaison :", error instanceof Error ? error.message : error);
+    return null;
+  });
+  clearRefCache();
+  if (!id) return { error: "ما تسجلش. عاود." };
+  revalidatePath("/tarifs");
+  revalidatePath("/eleves/nouveau");
+  return { ok: "الثمن تسجل." };
 }
 
 export async function createSubject(formData: FormData) {
